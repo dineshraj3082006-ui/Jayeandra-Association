@@ -1,0 +1,19 @@
+name: Automatic Weekly & 2-Day Due Reminder Emails
+
+on:
+  schedule:
+    # Runs automatically every day at 03:30 UTC (09:00 AM IST)
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  send-auto-emails:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Supabase auto-weekly-emails Edge Function
+        run: |
+          curl --fail-with-body -X POST \
+            "https://msderwhvfqztqhfwcyjc.supabase.co/functions/v1/auto-weekly-emails" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -d '{"campaignType": "auto"}'

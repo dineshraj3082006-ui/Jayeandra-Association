@@ -1,0 +1,198 @@
+- generic [ref=f61e3]:
+  - navigation [ref=f61e4]:
+    - generic [ref=f61e5]:
+      - link "Jayeandra Alumni Logo JAYEANDRA ASSOCIATION Sri Jayeandra Saraswathy Vidyaalayaa • Villupuram" [ref=f61e6] [cursor=pointer]:
+        - /url: /
+        - img "Jayeandra Alumni Logo" [ref=f61e8]
+        - generic [ref=f61e9]:
+          - generic [ref=f61e10]: JAYEANDRA ASSOCIATION
+          - generic [ref=f61e11]: Sri Jayeandra Saraswathy Vidyaalayaa • Villupuram
+      - generic [ref=f61e13]:
+        - link "Home" [ref=f61e14] [cursor=pointer]:
+          - /url: /
+        - link "About Association" [ref=f61e15] [cursor=pointer]:
+          - /url: /#about
+        - link "Members" [ref=f61e16] [cursor=pointer]:
+          - /url: /members
+        - link "Payment Status" [ref=f61e19] [cursor=pointer]:
+          - /url: /payment-status
+        - link "Contact Us" [ref=f61e22] [cursor=pointer]:
+          - /url: /#contact
+        - generic [ref=f61e23]:
+          - button "Member Login" [ref=f61e24] [cursor=pointer]
+          - button "Admin Portal" [ref=f61e27] [cursor=pointer]
+  - generic [ref=f61e30]:
+    - img "Jayeandra Alumni Official Logo" [ref=f61e33]
+    - generic [ref=f61e34]: Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric. Hr. Sec. School, Villupuram
+    - heading "Jayeandra Association" [level=1] [ref=f61e39]
+    - paragraph [ref=f61e40]: A lifelong fellowship honoring our alma mater, cultivating camaraderie, and championing mutual support across generations of scholars.
+    - generic [ref=f61e41]: Together We Grow • Together We Stand
+    - generic [ref=f61e42]:
+      - button "Join Association" [ref=f61e43] [cursor=pointer]
+      - button "Member Directory" [ref=f61e46] [cursor=pointer]
+      - button "Payment Status" [ref=f61e51] [cursor=pointer]
+  - generic [ref=f61e58]:
+    - generic "Click to log in and view members" [ref=f61e60] [cursor=pointer]:
+      - heading "0" [level=3] [ref=f61e64]
+      - generic [ref=f61e65]: Registered Alumni
+    - generic "Click to log in and view payments" [ref=f61e67] [cursor=pointer]:
+      - heading "₹0" [level=3] [ref=f61e71]
+      - generic [ref=f61e72]: December Collections
+    - generic [ref=f61e74]:
+      - heading "₹100" [level=3] [ref=f61e78]
+      - generic [ref=f61e79]: Monthly Dues
+    - generic [ref=f61e81]:
+      - heading "Villupuram" [level=3] [ref=f61e85]
+      - generic [ref=f61e86]: "PIN: 605 601"
+  - generic [ref=f61e90]:
+    - generic [ref=f61e91]:
+      - generic [ref=f61e92]: About Association
+      - heading "Our Unity. Our Strength. Our Future." [level=2] [ref=f61e93]
+      - paragraph [ref=f61e94]: Time may change our paths, careers, and destinations, but the bond we forged at Sri Jayeandra Saraswathy Vidyaalayaa endures. Our association provides a dignified forum to rekindle enduring friendships, extend mentorship to one another, and build a lasting welfare foundation.
+      - paragraph [ref=f61e95]: We believe that even the smallest contribution, combined with collective dedication, fosters enduring generational progress.
+    - generic [ref=f61e97]:
+      - paragraph [ref=f61e100]: "\"The strength of an association is not measured by how many people belong to it, but by how strongly its members stand together.\""
+      - text: — Jayeandra Association
+  - generic [ref=f61e103]:
+    - generic [ref=f61e105]:
+      - heading "Our Mission" [level=3] [ref=f61e109]
+      - paragraph [ref=f61e110]: To cultivate a unified, dignified, and proactive association where every alumnus feels acknowledged, supported, and connected. We foster lifelong professional mentorship, mutual assistance, and concerted initiatives for our school community.
+    - generic [ref=f61e112]:
+      - heading "Our Vision" [level=3] [ref=f61e116]
+      - paragraph [ref=f61e117]: To establish an association that stands resilient through decades — an institution founded upon mutual honor, fiscal integrity, and collective responsibility, actively empowering current and future alumni.
+  - generic [ref=f61e120]:
+    - generic [ref=f61e121]:
+      - generic [ref=f61e122]: Civic Responsibility
+      - heading "One Community. One Responsibility." [level=2] [ref=f61e123]
+      - paragraph [ref=f61e124]:
+        - text: Every alumnus forms an essential link in our collective chain. The monthly contribution of
+        - strong [ref=f61e125]: ₹100
+        - text: is a testament of steadfast commitment, active fellowship, and joint stewardship of our shared heritage.
+      - paragraph [ref=f61e126]: When all members contribute consistently, small individual actions solidify into an unyielding financial pillar for upcoming generations.
+      - generic [ref=f61e127]:
+        - button "View Payment Status" [ref=f61e128] [cursor=pointer]
+        - button "Browse Alumni Directory" [ref=f61e133] [cursor=pointer]
+    - generic [ref=f61e137]:
+      - generic [ref=f61e138]: Transparent & Audited
+      - heading "Monthly Contribution" [level=4] [ref=f61e139]
+      - generic [ref=f61e140]: ₹100
+      - paragraph [ref=f61e141]: per member, each calendar month
+      - paragraph [ref=f61e142]: A humble, structured commitment ensuring our welfare corpus remains ready to assist members in need and support school initiatives.
+  - generic [ref=f61e145]:
+    - generic [ref=f61e147]:
+      - generic [ref=f61e148]: Association Activities
+      - heading "Fellowship, Directory & Digital Stewardship" [level=3] [ref=f61e149]
+      - generic [ref=f61e150]:
+        - generic [ref=f61e152]:
+          - generic [ref=f61e155]: Verified Alumni Directory
+          - generic [ref=f61e156]: Connect across batches and school groups (Computer Science, Commerce, Bio Maths, Pure Science).
+        - generic [ref=f61e158]:
+          - generic [ref=f61e161]: Weekly & Monthly Contributions
+          - generic [ref=f61e162]: Flexible ₹25/week or ₹100/month contributions via Razorpay Checkout with instant digital receipts.
+    - generic [ref=f61e164]:
+      - generic [ref=f61e165]:
+        - generic [ref=f61e166]: Important Notice
+        - generic [ref=f61e169]: Week 1
+      - heading "December 2026 Collection Window" [level=4] [ref=f61e170]
+      - paragraph [ref=f61e171]:
+        - text: "Current cycle:"
+        - strong [ref=f61e172]: Week 1 (Dec 1 – Dec 7)
+        - text: . 4 day(s) remaining (due by Dec 7, 2026).
+      - button "Member Login & Contribute" [ref=f61e173] [cursor=pointer]
+  - generic [ref=f61e177]:
+    - generic [ref=f61e178]:
+      - generic [ref=f61e179]: Institutional Pillars
+      - heading "What Makes Us Strong?" [level=2] [ref=f61e180]
+      - paragraph [ref=f61e181]: The principled values governing our alumni brotherhood.
+    - generic [ref=f61e182]:
+      - generic [ref=f61e188]:
+        - heading "Unity" [level=5] [ref=f61e189]
+        - paragraph [ref=f61e190]: Standing firm together regardless of graduation year, background, or geographic distance.
+      - generic [ref=f61e196]:
+        - heading "Trust" [level=5] [ref=f61e197]
+        - paragraph [ref=f61e198]: Practicing absolute transparency, publishing monthly dues, and maintaining fiscal integrity.
+      - generic [ref=f61e204]:
+        - heading "Support" [level=5] [ref=f61e205]
+        - paragraph [ref=f61e206]: Assisting brethren in times of need, cheering personal triumphs, and sharing career pathways.
+      - generic [ref=f61e212]:
+        - heading "Commitment" [level=5] [ref=f61e213]
+        - paragraph [ref=f61e214]: Contributing consistently towards our shared goals and upholding the school’s esteemed reputation.
+      - generic [ref=f61e220]:
+        - heading "Growth" [level=5] [ref=f61e221]
+        - paragraph [ref=f61e222]: Mentoring junior scholars, celebrating alumni achievements, and investing in our collective future.
+  - generic [ref=f61e225]:
+    - heading "Our Members. Our Strength." [level=2] [ref=f61e226]
+    - paragraph [ref=f61e227]: Every member brings irreplaceable value to our fraternity. Let us preserve our association as an honorable sanctuary where no alumnus feels forgotten, where mutual respect thrives, and where brotherhood remains our greatest emblem.
+    - generic [ref=f61e228]: Let's stay connected • Let's support each other • Let's build something that lasts
+    - heading "# Together, We Are Stronger" [level=3] [ref=f61e230]
+    - generic [ref=f61e231]:
+      - button "Register as Member Today" [ref=f61e232] [cursor=pointer]
+      - button "Meet Active Members" [ref=f61e233] [cursor=pointer]
+  - generic [ref=f61e238]:
+    - generic [ref=f61e244]:
+      - heading "Sri Jayeandra Saraswathy Vidyaalayaa" [level=6] [ref=f61e245]
+      - text: Sri Jayeandra Saraswathy Road, Jayeandrapuri, Villupuram — 605 601
+    - generic [ref=f61e247]:
+      - link "+91 99447 59759" [ref=f61e248] [cursor=pointer]:
+        - /url: tel:+919944759759
+      - link "office@sjsv.in" [ref=f61e251] [cursor=pointer]:
+        - /url: mailto:office@sjsv.in
+      - link "sjsv.in" [ref=f61e254] [cursor=pointer]:
+        - /url: https://sjsv.in
+  - contentinfo [ref=f61e257]:
+    - generic [ref=f61e258]:
+      - generic [ref=f61e259]:
+        - generic [ref=f61e260]:
+          - generic [ref=f61e261]:
+            - img "Jayeandra Alumni Logo" [ref=f61e263]
+            - generic [ref=f61e264]:
+              - heading "Jayeandra Association" [level=5] [ref=f61e265]
+              - text: Sri Jayeandra Saraswathy Vidyaalayaa
+          - paragraph [ref=f61e266]: Connecting alumni across generations. Diamond Jubilee Matric. Hr. Sec. School, Villupuram. Fostering fellowship, empowering students, and building our community.
+          - 'link "Official School Portal: sjsv.in" [ref=f61e267] [cursor=pointer]':
+            - /url: https://sjsv.in
+        - generic [ref=f61e270]:
+          - heading "Quick Links" [level=5] [ref=f61e271]
+          - list [ref=f61e272]:
+            - listitem [ref=f61e273]:
+              - link "Home" [ref=f61e274] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f61e275]:
+              - link "Members" [ref=f61e276] [cursor=pointer]:
+                - /url: /members
+            - listitem [ref=f61e277]:
+              - link "Payment Status" [ref=f61e278] [cursor=pointer]:
+                - /url: /payment-status
+            - listitem [ref=f61e279]:
+              - link "Join Association" [ref=f61e280] [cursor=pointer]:
+                - /url: /member/register
+            - listitem [ref=f61e281]:
+              - link "Member Login" [ref=f61e282] [cursor=pointer]:
+                - /url: /member/login
+        - generic [ref=f61e283]:
+          - heading "Admin" [level=5] [ref=f61e284]
+          - list [ref=f61e285]:
+            - listitem [ref=f61e286]:
+              - link "Admin Login" [ref=f61e287] [cursor=pointer]:
+                - /url: /admin/login
+            - listitem [ref=f61e288]:
+              - link "Dashboard" [ref=f61e289] [cursor=pointer]:
+                - /url: /admin/dashboard
+            - listitem [ref=f61e290]:
+              - link "Manage Payments" [ref=f61e291] [cursor=pointer]:
+                - /url: /admin/payments
+            - listitem [ref=f61e292]:
+              - link "Manage Members" [ref=f61e293] [cursor=pointer]:
+                - /url: /admin/members
+            - listitem [ref=f61e294]:
+              - link "Reports" [ref=f61e295] [cursor=pointer]:
+                - /url: /admin/reports
+        - generic [ref=f61e296]:
+          - heading "Contact Us" [level=5] [ref=f61e297]
+          - generic [ref=f61e298]:
+            - generic [ref=f61e299]: Sri Jayeandra Saraswathy Road, Jayeandrapuri, Villupuram — 605 601
+            - link "+91 99447 59759" [ref=f61e306] [cursor=pointer]:
+              - /url: tel:+919944759759
+            - link "office@sjsv.in" [ref=f61e310] [cursor=pointer]:
+              - /url: mailto:office@sjsv.in
+      - paragraph [ref=f61e312]: © 2026 Jayeandra Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. | Built with pride for our alumni fraternity.

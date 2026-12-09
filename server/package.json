@@ -1,0 +1,18 @@
+{
+  "name": "alumni-association-payment-server",
+  "version": "1.0.0",
+  "description": "Razorpay Payment Gateway backend for Jayeandra Alumni Association",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "razorpay": "^2.9.4"
+  }
+}

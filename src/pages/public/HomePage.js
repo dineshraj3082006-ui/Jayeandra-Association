@@ -245,9 +245,9 @@ export default function HomePage() {
                 <div style={{ color: '#dfb74c', marginBottom: 6 }}>
                   <FaUsers size={24} />
                 </div>
-                <h3 className="academic-title mb-1" style={{ fontSize: 'clamp(1.3rem, 3.5vw, 2rem)', color: '#ffffff' }}>
+                <div className="fw-bold tabular-nums mb-1" style={{ fontSize: 'clamp(1.35rem, 3.5vw, 2rem)', color: '#ffffff', lineHeight: 1.15 }}>
                   {statsStatus === 'loading' ? '...' : memberCount !== null ? memberCount : '—'}
-                </h3>
+                </div>
                 <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                   Registered Alumni
                 </div>
@@ -272,9 +272,9 @@ export default function HomePage() {
                 <div style={{ color: '#10b981', marginBottom: 6 }}>
                   <FaRupeeSign size={24} />
                 </div>
-                <h3 className="academic-title mb-1" style={{ fontSize: 'clamp(1.2rem, 3.3vw, 2rem)', color: '#ffffff' }}>
+                <div className="fw-bold tabular-nums mb-1" style={{ fontSize: 'clamp(1.25rem, 3.3vw, 2rem)', color: '#ffffff', lineHeight: 1.15 }}>
                   {statsStatus === 'loading' ? '...' : totalCollected !== null ? `₹${totalCollected.toLocaleString()}` : '—'}
-                </h3>
+                </div>
                 <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                   {recentMonth} Collections
                 </div>
@@ -291,7 +291,7 @@ export default function HomePage() {
                 <div style={{ color: '#dfb74c', marginBottom: 6 }}>
                   <FaHandHoldingHeart size={24} />
                 </div>
-                <h3 className="academic-title mb-1" style={{ fontSize: 'clamp(1.4rem, 3.8vw, 2rem)', color: '#ffffff' }}>₹100</h3>
+                <div className="fw-bold tabular-nums mb-1" style={{ fontSize: 'clamp(1.35rem, 3.5vw, 2rem)', color: '#ffffff', lineHeight: 1.15 }}>₹100</div>
                 <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                   Monthly Dues
                 </div>
@@ -303,7 +303,7 @@ export default function HomePage() {
                 <div style={{ color: '#06b6d4', marginBottom: 6 }}>
                   <FaSchool size={24} />
                 </div>
-                <h3 className="academic-title mb-1" style={{ fontSize: 'clamp(1.2rem, 3vw, 1.7rem)', color: '#ffffff' }}>Villupuram</h3>
+                <div className="fw-bold mb-1" style={{ fontSize: 'clamp(1.2rem, 3vw, 1.7rem)', color: '#ffffff', lineHeight: 1.15 }}>Villupuram</div>
                 <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                   PIN: 605 601
                 </div>
@@ -550,7 +550,7 @@ export default function HomePage() {
                     {pillar.icon}
                   </div>
                   <div>
-                    <h5 className="academic-title mb-2" style={{ fontSize: '1.15rem', color: '#ffffff' }}>{pillar.title}</h5>
+                    <h5 className="fw-bold mb-2" style={{ fontSize: '1.1rem', color: '#ffffff' }}>{pillar.title}</h5>
                     <p className="small mb-0" style={{ color: '#94a3b8', lineHeight: 1.65 }}>
                       {pillar.desc}
                     </p>
@@ -581,7 +581,7 @@ export default function HomePage() {
             </div>
 
             <h3 className="academic-title gold-gradient-title mb-4" style={{ fontSize: 'clamp(1.3rem, 3.5vw, 1.8rem)' }}>
-              # Together, We Are Stronger
+              Together, We Are Stronger
             </h3>
 
             <div className="d-flex flex-column flex-sm-row justify-content-center gap-2 gap-sm-3">

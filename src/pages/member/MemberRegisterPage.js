@@ -15,7 +15,7 @@ import ProfessionalStatusFields from '../../components/ProfessionalStatusFields'
 import {
   FaUser, FaEnvelope, FaLock, FaPhone, FaCalendarAlt,
   FaUserPlus, FaCamera, FaTrash, FaGraduationCap, FaLayerGroup,
-  FaExclamationTriangle, FaEye, FaEyeSlash, FaBriefcase, FaBirthdayCake
+  FaExclamationTriangle, FaEye, FaEyeSlash, FaBriefcase, FaBirthdayCake, FaCheckCircle
 } from 'react-icons/fa';
 
 const BATCH_OPTIONS = (() => {
@@ -376,8 +376,10 @@ export default function MemberRegisterPage() {
                   border: '1.5px solid rgba(16, 185, 129, 0.65)',
                 }}
               >
-                <div style={{ fontSize: '2.5rem', marginBottom: 8 }}>🎉</div>
-                <h4 className="fw-bold text-white mb-2" style={{ fontFamily: 'Cinzel, Georgia, serif' }}>
+                <div className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style={{ width: 56, height: 56, background: 'rgba(16, 185, 129, 0.16)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.4)' }}>
+                  <FaCheckCircle size={26} />
+                </div>
+                <h4 className="fw-bold text-white mb-2">
                   Registration Successful!
                 </h4>
                 <p className="mb-2 text-success fw-bold" style={{ fontSize: '1.05rem' }}>
@@ -894,7 +896,7 @@ export default function MemberRegisterPage() {
                           type="button"
                           className="btn btn-outline-secondary"
                           onClick={() => setShowPassword(!showPassword)}
-                          style={{ borderColor: '#1f293d', color: '#94a3b8', background: '#0b101c' }}
+                          style={{ borderColor: 'var(--border-navy)', color: '#94a3b8', background: 'var(--bg-input)', minWidth: 44 }}
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
                         >
                           {showPassword ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
@@ -930,7 +932,7 @@ export default function MemberRegisterPage() {
                           type="button"
                           className="btn btn-outline-secondary"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          style={{ borderColor: '#1f293d', color: '#94a3b8', background: '#0b101c' }}
+                          style={{ borderColor: 'var(--border-navy)', color: '#94a3b8', background: 'var(--bg-input)', minWidth: 44 }}
                           aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                         >
                           {showConfirmPassword ? <FaEyeSlash size={14} /> : <FaEye size={14} />}

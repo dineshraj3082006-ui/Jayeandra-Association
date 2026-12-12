@@ -171,7 +171,7 @@ export default function TransactionHistory() {
 
       {/* Table */}
       <div className="dark-card overflow-hidden">
-        <div className="p-3 border-bottom d-flex justify-content-between align-items-center" style={{ borderColor: 'var(--border-navy)', background: 'var(--surface-elevated)' }}>
+        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center">
           <span className="fw-bold text-white small d-inline-flex align-items-center gap-2">
             <FaReceipt className="text-warning" /> Online Gateway Transaction Ledger ({filtered.length})
           </span>
@@ -182,7 +182,7 @@ export default function TransactionHistory() {
             <Spinner animation="border" variant="warning" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-5 text-muted small">
+          <div className="ui-empty-state small">
             No matching online transactions found.
           </div>
         ) : (

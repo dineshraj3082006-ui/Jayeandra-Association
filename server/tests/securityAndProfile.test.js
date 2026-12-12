@@ -217,6 +217,7 @@ describe('Phase 1.1 Express Auth, Privacy, Approval, Revocation & Concurrency Te
 
   const queryLog = [];
   let forceEmailFallbackError = false;
+  let forcePermissionDeniedError = false;
 
   function makeSupabaseQuery(table) {
     const state = {
@@ -265,6 +266,12 @@ describe('Phase 1.1 Express Auth, Privacy, Approval, Revocation & Concurrency Te
       single() { state.singleMode = 'single'; return builder; },
       then(resolve) {
         queryLog.push({ table, op: state.op, colsQueried: [...state.colsQueried] });
+        if (forcePermissionDeniedError && table === 'members') {
+          return Promise.resolve({
+            data: null,
+            error: { code: '42501', message: 'permission denied for table members' },
+          }).then(resolve);
+        }
         if (forceEmailFallbackError && table === 'members' && state.colsQueried.includes('eq:email')) {
           return Promise.resolve({ data: null, error: { message: 'Simulated fallback DB error' } }).then(resolve);
         }
@@ -597,6 +604,20 @@ describe('Phase 1.1 Express Auth, Privacy, Approval, Revocation & Concurrency Te
       assert.equal(errPayRes.status, 403);
     } finally {
       forceEmailFallbackError = false;
+    }
+  });
+
+  it('11) Returns 503 when backend database client lacks table permissions instead of false 403 ownership error', async () => {
+    forcePermissionDeniedError = true;
+    try {
+      const statusRes = await fetch(`${baseUrl}/api/payments/status?memberId=ALM001&month=12&year=2026`, {
+        headers: { Authorization: 'Bearer token-member' },
+      });
+      assert.equal(statusRes.status, 503);
+      const body = await statusRes.json();
+      assert.match(body.error, /SUPABASE_SERVICE_ROLE_KEY/i);
+    } finally {
+      forcePermissionDeniedError = false;
     }
   });
 });

@@ -66,7 +66,8 @@ export default function Reports() {
       headerActions={
         <Button
           variant="outline-warning"
-          className="d-inline-flex align-items-center gap-2 rounded-pill px-4 py-2 btn-sm fw-semibold"
+          className="d-inline-flex align-items-center gap-2 px-3 py-2 btn-sm fw-semibold"
+          style={{ minHeight: 38 }}
           onClick={exportCSV}
         >
           <FaDownload /> Export CSV Audit
@@ -87,9 +88,9 @@ export default function Reports() {
             </Form.Select>
           </Col>
           <Col xs={12} md={8} className="text-start text-md-end">
-            <div className="d-inline-block p-3 px-4 rounded-4 w-100 w-sm-auto" style={{ background: '#0b101c', border: '1px solid #1f293d' }}>
+            <div className="d-inline-block p-3 px-4 rounded-3 w-100 w-sm-auto" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-navy)' }}>
               <div className="small" style={{ color: '#94a3b8' }}>Total {selectedYear} Collection</div>
-              <div className="fs-3 fw-bolder text-gold-gradient">₹{totalYearCollections.toLocaleString()}</div>
+              <div className="fs-3 fw-bold tabular-nums text-gold-gradient">₹{totalYearCollections.toLocaleString()}</div>
             </div>
           </Col>
         </Row>
@@ -97,7 +98,7 @@ export default function Reports() {
 
       {/* ── Report Table ── */}
       <div className="dark-card overflow-hidden">
-        <div className="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2" style={{ borderColor: '#1f293d !important', background: '#0e1422' }}>
+        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
           <span className="fw-bold text-white small">Annual Summary — {selectedYear}</span>
           <small style={{ color: '#94a3b8' }}>12-Month aggregation ledger</small>
         </div>

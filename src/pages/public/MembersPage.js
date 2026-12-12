@@ -6,7 +6,7 @@ import {
 import PublicNavbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import { subscribeToDirectoryMembers } from '../../services/memberService';
-import { FaGraduationCap, FaLayerGroup, FaCalendarAlt, FaBriefcase, FaSearch } from 'react-icons/fa';
+import { FaGraduationCap, FaLayerGroup, FaCalendarAlt, FaBriefcase, FaSearch, FaUsers } from 'react-icons/fa';
 
 function getInitials(name) {
   if (!name) return 'AL';
@@ -66,16 +66,17 @@ export default function MembersPage() {
     });
 
   return (
-    <div style={{ backgroundColor: '#090d16', minHeight: '100vh', color: '#f3f4f6', overflowX: 'hidden' }}>
+    <div style={{ backgroundColor: 'var(--bg-deep)', minHeight: '100vh', color: 'var(--text-primary)', overflowX: 'hidden' }}>
       <PublicNavbar />
 
       {/* Header Banner */}
-      <div style={{ background: '#0b101c', borderBottom: '1px solid #1a2336', padding: '32px 0 24px' }}>
+      <div style={{ background: '#0a0f1c', borderBottom: '1px solid var(--border-navy)', padding: '28px 0 22px' }}>
         <Container>
           <div className="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3">
             <div>
-              <h1 className="fw-bolder text-white mb-1" style={{ fontFamily: 'Cinzel, Georgia, serif', fontSize: 'clamp(1.4rem, 4vw, 1.85rem)' }}>
-                🎓 Alumni Directory
+              <h1 className="fw-bold text-white mb-1 d-flex align-items-center gap-2" style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.85rem)' }}>
+                <FaUsers className="text-warning flex-shrink-0" />
+                <span>Alumni Directory</span>
               </h1>
               <p className="mb-0 small" style={{ color: '#94a3b8' }}>
                 Browse all enrolled alumni of Sri Jayeandra Saraswathy Vidyaalayaa
@@ -161,10 +162,10 @@ export default function MembersPage() {
             <p className="mt-3 text-muted">Loading alumni directory...</p>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-5 dark-card p-4 p-sm-5">
-            <div style={{ fontSize: '3rem' }}>👥</div>
+          <div className="ui-empty-state dark-card p-4 p-sm-5">
+            <FaUsers size={36} className="text-warning opacity-75" />
             <h5 className="mt-3 text-white fw-bold">No Alumni Found</h5>
-            <p className="text-muted small">No members match your current search or filter criteria.</p>
+            <p className="text-muted small mb-0">No members match your current search or filter criteria.</p>
           </div>
         ) : (
           <Row className="g-3 g-md-4">

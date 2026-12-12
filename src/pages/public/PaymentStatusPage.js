@@ -22,7 +22,7 @@ import {
   FaSearch, FaCheckCircle,
   FaClock, FaTimesCircle,
   FaCalendarAlt, FaInfoCircle, FaQrcode,
-  FaExclamationTriangle, FaBell
+  FaExclamationTriangle, FaBell, FaCreditCard
 } from 'react-icons/fa';
 
 const MONTH_NAMES = [
@@ -177,17 +177,18 @@ export default function PaymentStatusPage() {
     });
 
   return (
-    <div style={{ backgroundColor: '#090d16', minHeight: '100vh', color: '#f3f4f6', overflowX: 'hidden' }}>
+    <div style={{ backgroundColor: 'var(--bg-deep)', minHeight: '100vh', color: 'var(--text-primary)', overflowX: 'hidden' }}>
       <PublicNavbar />
 
       {/* ── Page Header ── */}
-      <div style={{ background: '#0b101c', borderBottom: '1px solid #1a2336', padding: '32px 0 24px' }}>
+      <div style={{ background: '#0a0f1c', borderBottom: '1px solid var(--border-navy)', padding: '28px 0 22px' }}>
         <Container>
           <div className="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3">
             <div>
               <div className="d-flex align-items-center gap-2 mb-1">
-                <h1 className="fw-bolder text-white mb-0" style={{ fontSize: 'clamp(1.35rem, 4vw, 1.85rem)' }}>
-                  💳 Payment Status &amp; Weekly Collections
+                <h1 className="fw-bold text-white mb-0 d-flex align-items-center gap-2" style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.85rem)' }}>
+                  <FaCreditCard className="text-warning flex-shrink-0" />
+                  <span>Payment Status &amp; Weekly Collections</span>
                 </h1>
               </div>
               <p className="mb-0 small" style={{ color: '#94a3b8' }}>
@@ -351,35 +352,35 @@ export default function PaymentStatusPage() {
           </Row>
         </div>
 
-        {/* ── Summary Cards (5-grid) ── */}
-        <Row className="g-2 g-sm-3 mb-4">
-          <Col xs={6} md={2}>
-            <div className="stat-box-modern text-center p-3">
-              <div className="fw-bolder fs-4 text-white mb-1">{members.length}</div>
+        {/* ── Summary Cards (Balanced 5-grid) ── */}
+        <Row className="row-cols-2 row-cols-md-3 row-cols-xl-5 g-2 g-sm-3 mb-4">
+          <Col>
+            <div className="kpi-card text-center p-3">
+              <div className="fw-bold fs-4 text-white mb-1">{members.length}</div>
               <div className="small fw-semibold" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Total Members</div>
             </div>
           </Col>
-          <Col xs={6} md={2}>
-            <div className="stat-box-modern text-center p-3">
-              <div className="fw-bolder fs-4 text-success mb-1">{fullPaidCount}</div>
+          <Col>
+            <div className="kpi-card text-center p-3">
+              <div className="fw-bold fs-4 text-success mb-1">{fullPaidCount}</div>
               <div className="small fw-semibold" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Fully Paid (₹100)</div>
             </div>
           </Col>
-          <Col xs={6} md={2}>
-            <div className="stat-box-modern text-center p-3">
-              <div className="fw-bolder fs-4 text-warning mb-1">{partialPaidCount}</div>
+          <Col>
+            <div className="kpi-card text-center p-3">
+              <div className="fw-bold fs-4 text-warning mb-1">{partialPaidCount}</div>
               <div className="small fw-semibold" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Weekly / Partial</div>
             </div>
           </Col>
-          <Col xs={6} md={3}>
-            <div className="stat-box-modern text-center p-3">
-              <div className="fw-bolder fs-4 text-danger mb-1">{unpaidCount}</div>
+          <Col>
+            <div className="kpi-card text-center p-3">
+              <div className="fw-bold fs-4 text-danger mb-1">{unpaidCount}</div>
               <div className="small fw-semibold" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Unpaid Members</div>
             </div>
           </Col>
-          <Col xs={12} md={3}>
-            <div className="stat-box-modern text-center p-3">
-              <div className="fw-bolder fs-4 text-warning mb-1">
+          <Col xs={12}>
+            <div className="kpi-card text-center p-3">
+              <div className="fw-bold fs-4 text-warning mb-1">
                 ₹{totalCollected.toLocaleString()} <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontWeight: 500 }}>/ ₹{totalTarget.toLocaleString()}</span>
               </div>
               <div className="small fw-semibold" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
@@ -396,7 +397,7 @@ export default function PaymentStatusPage() {
           </div>
         ) : (
           <div className="dark-card overflow-hidden">
-            <div className="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2" style={{ borderColor: '#1f293d !important', background: '#0e1422' }}>
+            <div className="ui-table-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
               <div className="d-flex align-items-center gap-2">
                 <FaCalendarAlt className="text-warning" />
                 <span className="fw-bold text-white small">Payment Ledger — {MONTH_NAMES[selectedMonth - 1]} {selectedYear}</span>
@@ -404,7 +405,7 @@ export default function PaymentStatusPage() {
               <small style={{ color: '#94a3b8' }}>Showing {rows.length} of {members.length} members</small>
             </div>
             {rows.length === 0 ? (
-              <div className="text-center py-5 text-muted small">
+              <div className="ui-empty-state small">
                 No members found matching the selected filters.
               </div>
             ) : (
@@ -695,14 +696,14 @@ export default function PaymentStatusPage() {
                                 isFullPaid ? (
                                   <span className="text-success small fw-semibold">✓ Cleared</span>
                                 ) : (
-                                  <Button
-                                    size="sm"
-                                    className="hero-btn-primary py-1 px-2 d-inline-flex align-items-center gap-1"
-                                    style={{ minHeight: 30, fontSize: '0.76rem' }}
-                                    onClick={() => setShowPayModal(true)}
-                                  >
-                                    <FaQrcode size={11} /> Pay Now
-                                  </Button>
+                                    <Button
+                                      size="sm"
+                                      className="hero-btn-primary py-1 px-2 d-inline-flex align-items-center gap-1"
+                                      style={{ minHeight: 34, fontSize: '0.76rem' }}
+                                      onClick={() => setShowPayModal(true)}
+                                    >
+                                      <FaQrcode size={11} /> Pay Now
+                                    </Button>
                                 )
                               ) : (
                                 <span className="text-muted small">—</span>

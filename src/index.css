@@ -2,34 +2,54 @@
 @import 'bootstrap/dist/css/bootstrap.min.css';
 
 /* ==========================================================================
-   ACADEMIC HERITAGE DESIGN SYSTEM (Jayeandra Alumni Association)
+   DESIGN SYSTEM (Jayeandra Alumni Association)
    Typography:
-     - Headings & Crest: 'Cinzel' (Classic Academic Serif, Dignified, Timeless)
-     - Body Text: 'Plus Jakarta Sans' & 'Inter' (Crisp, High Contrast, Legible)
+     - UI & Body Text: 'Inter' (Crisp, tabular numerals, high-contrast legibility)
+     - Heritage Brand Display: 'Cinzel' (Reserved strictly for association crest & display titles)
    ========================================================================== */
 
 :root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Cinzel', Georgia, serif;
+
   --primary-gold: #c59b27;
   --gold-light: #dfb74c;
-  --gold-glow: rgba(197, 155, 39, 0.25);
+  --gold-soft: rgba(223, 183, 76, 0.14);
+  --gold-glow: rgba(197, 155, 39, 0.22);
+
   --bg-deep: #07090e;
-  --bg-surface: #0d121c;
-  --bg-surface-elevated: #131b2c;
+  --bg-navy: #0a101d;
+  --bg-sidebar: #090e19;
+  --bg-surface: #0d1320;
+  --surface-card: #0e1525;
+  --bg-surface-elevated: #141d31;
+  --surface-elevated: #141d31;
+  --bg-input: #0a101b;
+
   --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-navy: #1d2940;
   --border-gold: rgba(197, 155, 39, 0.35);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-card: 16px;
+  --radius-lg: 20px;
+
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
   --success: #10b981;
+  --warning: #f59e0b;
   --danger: #ef4444;
 
   /* Bootstrap 5.3 Dark Mode Overrides for Complete Readability */
+  --bs-body-font-family: var(--font-sans);
   --bs-body-color: #f8fafc;
   --bs-body-color-rgb: 248, 250, 252;
   --bs-body-bg: #07090e;
   --bs-body-bg-rgb: 7, 9, 14;
   --bs-card-color: #f8fafc;
-  --bs-card-bg: #0d121c;
+  --bs-card-bg: #0e1525;
   --bs-secondary-color: #94a3b8;
   --bs-secondary-color-rgb: 148, 163, 184;
   --bs-tertiary-color: #94a3b8;
@@ -50,28 +70,51 @@ html, body {
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
   background-color: var(--bg-deep);
   color: var(--text-primary);
   margin: 0;
   padding: 0;
-  line-height: 1.65;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Regal Academic Serif Headings */
-h1, h2, h3, .academic-title {
-  font-family: 'Cinzel', Georgia, serif;
-  letter-spacing: 0.03em;
+/* Clean UI Typography Hierarchy */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
   font-weight: 700;
   color: #ffffff;
 }
 
-h4, h5, h6 {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  letter-spacing: -0.01em;
-  font-weight: 600;
+/* Heritage serif reserved for brand/editorial headlines */
+.academic-title,
+.display-heading {
+  font-family: var(--font-display);
+  letter-spacing: 0.025em;
+  font-weight: 700;
   color: #ffffff;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.section-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 /* Subtle Scrollbar */
@@ -114,7 +157,7 @@ small.text-muted {
 
 ::placeholder,
 .form-control::placeholder {
-  color: #64748b !important;
+  color: #7c8aa0 !important;
   opacity: 1;
 }
 
@@ -217,16 +260,26 @@ small.text-muted {
 .public-navbar .btn-academic-gold,
 .public-navbar .btn-academic-outline,
 .public-navbar .nav-auth-btn {
-  min-height: 38px !important;
-  height: 38px !important;
+  min-height: 44px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0 14px !important;
-  font-size: 0.85rem !important;
+  font-size: 0.86rem !important;
   border-radius: 10px !important;
   white-space: nowrap !important;
   flex-shrink: 0;
+}
+
+@media (min-width: 992px) {
+  .public-navbar .btn-academic-gold,
+  .public-navbar .btn-academic-outline,
+  .public-navbar .nav-auth-btn {
+    min-height: 38px !important;
+    height: 38px !important;
+    padding: 0 13px !important;
+    font-size: 0.84rem !important;
+  }
 }
 
 .public-navbar .user-nav-dropdown .dropdown-toggle {
@@ -317,38 +370,38 @@ textarea:focus-visible,
   }
 }
 
-/* ---- Hero Section: Prestigious Editorial Staging ---- */
+/* ---- Hero Section: Restrained Editorial Staging ---- */
 .hero-section {
-  background: radial-gradient(circle at 50% 20%, rgba(197, 155, 39, 0.12) 0%, transparent 60%),
-              linear-gradient(180deg, rgba(7, 9, 14, 0.88) 0%, rgba(7, 9, 14, 0.98) 100%),
+  background: radial-gradient(circle at 50% 15%, rgba(197, 155, 39, 0.09) 0%, transparent 55%),
+              linear-gradient(180deg, rgba(7, 9, 14, 0.9) 0%, rgba(7, 9, 14, 0.99) 100%),
               url('./assets/school-bg.jpg') center/cover no-repeat scroll;
-  padding: 44px 0 42px;
+  padding: 40px 0 38px;
   position: relative;
 }
 
 @media (min-width: 992px) {
   .hero-section {
     background-attachment: fixed;
-    padding: 96px 0 76px;
+    padding: 84px 0 68px;
   }
 }
 
 .hero-editorial-card {
-  background: rgba(13, 18, 28, 0.76);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: rgba(13, 19, 32, 0.84);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-gold);
-  border-radius: 20px;
-  padding: 30px 18px;
-  max-width: 960px;
+  border-radius: var(--radius-lg);
+  padding: 28px 18px;
+  max-width: 920px;
   margin: 0 auto;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85), inset 0 0 40px rgba(197, 155, 39, 0.03);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
 }
 
 @media (min-width: 768px) {
   .hero-editorial-card {
-    border-radius: 24px;
-    padding: 56px 40px;
+    border-radius: 22px;
+    padding: 48px 40px;
   }
 }
 
@@ -384,27 +437,28 @@ textarea:focus-visible,
 .hero-btn-primary {
   background: linear-gradient(135deg, #dfb74c 0%, #c59b27 100%);
   color: #07090e !important;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-sans);
   font-weight: 700;
-  font-size: 0.95rem;
-  letter-spacing: 0.02em;
-  padding: 12px 28px;
-  border-radius: 10px;
+  font-size: 0.92rem;
+  letter-spacing: 0.01em;
+  padding: 10px 22px;
+  border-radius: var(--radius-sm);
   border: none;
-  box-shadow: 0 8px 25px rgba(197, 155, 39, 0.35);
-  transition: all 0.25s ease;
+  box-shadow: 0 6px 20px rgba(197, 155, 39, 0.28);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   text-decoration: none;
 }
 
 .btn-academic-gold:hover,
 .hero-btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 30px rgba(197, 155, 39, 0.5);
-  background: linear-gradient(135deg, #fef08a 0%, #dfb74c 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(197, 155, 39, 0.42);
+  background: linear-gradient(135deg, #f3d271 0%, #dfb74c 100%);
   color: #07090e !important;
 }
 
@@ -416,18 +470,19 @@ textarea:focus-visible,
 .btn-academic-outline {
   background: rgba(255, 255, 255, 0.03);
   color: #f1f5f9 !important;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-sans);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  padding: 11px 24px;
-  border-radius: 10px;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
   backdrop-filter: blur(6px);
-  transition: all 0.25s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   text-decoration: none;
 }
 
@@ -435,7 +490,7 @@ textarea:focus-visible,
   border-color: var(--gold-light);
   color: var(--gold-light) !important;
   background: rgba(197, 155, 39, 0.08);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .btn-academic-outline:active {
@@ -550,11 +605,12 @@ textarea:focus-visible,
 
 /* Form Controls dark theme */
 .form-control, .form-select {
-  background-color: #0b101c !important;
-  border-color: #1f293d !important;
+  background-color: var(--bg-input) !important;
+  border-color: var(--border-navy) !important;
   color: #f3f4f6 !important;
-  border-radius: 8px !important;
+  border-radius: var(--radius-sm) !important;
   min-height: 44px;
+  font-size: 0.92rem;
 }
 
 .form-control:focus, .form-select:focus {
@@ -563,50 +619,81 @@ textarea:focus-visible,
 }
 
 .input-group-text {
-  background-color: #0e1424 !important;
-  border-color: #1f293d !important;
+  background-color: #0e1525 !important;
+  border-color: var(--border-navy) !important;
   color: #94a3b8 !important;
-  border-radius: 8px 0 0 8px !important;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm) !important;
+  min-height: 44px;
+}
+
+/* Reusable Empty / Surface State Helpers */
+.loading-overlay {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-deep);
+  padding: 24px;
+}
+
+.ui-surface-subcard {
+  background: var(--bg-input);
+  border: 1px solid var(--border-navy);
+  border-radius: var(--radius-md);
+}
+
+.ui-table-header {
+  background: #101727;
+  border-bottom: 1px solid var(--border-navy);
+}
+
+.ui-empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text-muted);
 }
 
 /* Tables */
 .table-dark-custom {
-  background: var(--bg-surface);
+  background: var(--surface-card);
   color: #e2e8f0;
   width: 100%;
+  font-variant-numeric: tabular-nums;
 }
 
 .table-dark-custom th {
-  background: #111726 !important;
-  color: var(--gold-light);
-  font-family: 'Cinzel', serif;
+  background: #101727 !important;
+  color: #dfb74c;
+  font-family: var(--font-sans);
   font-weight: 700;
-  font-size: 0.85rem;
-  letter-spacing: 0.04em;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 12px 10px;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  border-bottom: 1px solid var(--border-navy);
+  padding: 13px 12px;
   white-space: nowrap;
 }
 
 @media (min-width: 768px) {
   .table-dark-custom th {
-    font-size: 0.9rem;
-    padding: 18px 16px;
+    font-size: 0.76rem;
+    padding: 14px 16px;
   }
 }
 
 .table-dark-custom td {
-  background: var(--bg-surface);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  padding: 12px 10px;
+  background: var(--surface-card);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 12px;
   vertical-align: middle;
   font-size: 0.88rem;
 }
 
 @media (min-width: 768px) {
   .table-dark-custom td {
-    padding: 16px;
-    font-size: 0.92rem;
+    padding: 14px 16px;
+    font-size: 0.9rem;
   }
 }
 
@@ -649,11 +736,13 @@ textarea:focus-visible,
 }
 
 .site-footer h5 {
-  font-family: 'Cinzel', serif;
-  color: #ffffff;
-  letter-spacing: 0.05em;
-  margin-bottom: 16px;
-  font-size: 1.15rem;
+  font-family: var(--font-sans);
+  color: var(--gold-light);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 14px;
+  font-size: 0.8rem;
 }
 
 .site-footer ul li a {
@@ -698,16 +787,8 @@ textarea:focus-visible,
 }
 
 /* ==========================================================================
-   PORTAL SHELL, SIDEBAR & UNIFIED ASSOCIATION UI COMPONENTS (Phase 2)
+   PORTAL SHELL, SIDEBAR & UNIFIED ASSOCIATION UI COMPONENTS
    ========================================================================== */
-:root {
-  --bg-navy: #0a101d;
-  --bg-sidebar: #090e19;
-  --surface-card: #0e1525;
-  --surface-elevated: #141d31;
-  --border-navy: #1d2940;
-  --radius-card: 16px;
-}
 
 .portal-shell {
   display: flex;
@@ -779,6 +860,7 @@ textarea:focus-visible,
   background: rgba(197, 155, 39, 0.14);
   color: #fde68a;
   border-color: rgba(197, 155, 39, 0.42);
+  box-shadow: inset 3px 0 0 #dfb74c;
   font-weight: 600;
 }
 
@@ -791,6 +873,7 @@ textarea:focus-visible,
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   position: relative;
   overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
 
 .kpi-card:hover {
@@ -883,7 +966,7 @@ textarea:focus-visible,
   border-radius: 10px;
   color: #94a3b8;
   text-decoration: none;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 600;
   padding: 4px 2px;
   cursor: pointer;

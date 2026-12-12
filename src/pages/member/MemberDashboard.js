@@ -182,24 +182,49 @@ export default function MemberDashboard() {
       return;
     }
 
+    if (currentUser.memberProfile?.memberId) {
+      setMemberProfile(currentUser.memberProfile);
+      setLoading(false);
+      return;
+    }
+
     const isUuid = (id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    const emailConfirmed = Boolean(currentUser.email_confirmed_at || currentUser.confirmed_at);
+    const cleanEmail = currentUser.email ? currentUser.email.trim().toLowerCase() : '';
 
     const loadProfile = async () => {
       try {
-        let query = supabase.from('members').select('*');
-        if (isUuid(currentUser.id) && currentUser.email) {
-          query = query.or(`user_id.eq.${currentUser.id},email.eq.${currentUser.email}`);
-        } else if (currentUser.email) {
-          query = query.eq('email', currentUser.email);
-        } else if (isUuid(currentUser.id)) {
-          query = query.eq('user_id', currentUser.id);
-        }
-        const { data, error: profileErr } = await query.maybeSingle();
+        let row = null;
+        if (isUuid(currentUser.id)) {
+          const { data: byUid } = await supabase
+            .from('members')
+            .select('*')
+            .eq('user_id', currentUser.id)
+            .maybeSingle();
+          row = byUid || null;
 
-        if (profileErr || !data) {
+          if (!row && cleanEmail && emailConfirmed) {
+            const { data: unlinked } = await supabase
+              .from('members')
+              .select('*')
+              .is('user_id', null)
+              .eq('email', cleanEmail)
+              .maybeSingle();
+            row = unlinked || null;
+          }
+        } else if (cleanEmail) {
+          const { data: byEmail } = await supabase
+            .from('members')
+            .select('*')
+            .eq('email', cleanEmail)
+            .maybeSingle();
+          row = byEmail || null;
+        }
+
+        if (!row) {
           setError('Member profile not found. Please contact the association administrator.');
         } else {
-          setMemberProfile(toAppMember(data));
+          setMemberProfile(toAppMember(row));
         }
       } catch (err) {
         console.error('Profile load error:', err);
@@ -226,6 +251,7 @@ export default function MemberDashboard() {
     const merged = [];
     const seen = new Set();
     for (const tx of [...(serverStatus?.transactions || []), ...(dbTxs || [])]) {
+      if (tx?.member_id && tx.member_id !== memberId) continue;
       const key = tx?.razorpay_payment_id || `${tx?.razorpay_order_id || ''}:${tx?.status || ''}` || tx?.id;
       if (key && seen.has(key)) continue;
       if (key) seen.add(key);
@@ -446,7 +472,7 @@ export default function MemberDashboard() {
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pb-3 mb-3 border-bottom" style={{ borderColor: 'var(--border-navy)' }}>
           <div>
             <div className="d-flex align-items-center gap-2 flex-wrap">
-              <h4 className="academic-title text-white mb-0" style={{ fontSize: '1.15rem' }}>
+              <h4 className="fw-bold text-white mb-0" style={{ fontSize: '1.12rem' }}>
                 {MONTHS[viewMonth - 1]} {viewYear} Contribution
               </h4>
               {selectedMonthFull ? (
@@ -588,29 +614,29 @@ export default function MemberDashboard() {
   function renderTransactionHistoryTable() {
     return (
       <div className="dark-card overflow-hidden mb-4">
-        <div className="p-3 border-bottom d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-2" style={{ borderColor: 'var(--border-navy)', background: 'var(--surface-elevated)' }}>
+        <div className="ui-table-header p-3 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-2">
           <div className="d-flex align-items-center gap-2">
             <FaReceipt style={{ color: '#dfb74c' }} />
-            <span className="academic-title text-white" style={{ fontSize: '0.98rem' }}>
+            <span className="fw-bold text-white" style={{ fontSize: '0.96rem' }}>
               Transaction History ({filteredTransactions.length})
             </span>
           </div>
 
           <div className="d-flex flex-wrap gap-2">
-            <InputGroup size="sm" style={{ width: 210 }}>
-              <InputGroup.Text><FaSearch size={11} /></InputGroup.Text>
+            <InputGroup size="sm" className="flex-grow-1 flex-sm-grow-0" style={{ minWidth: 190, maxWidth: 240 }}>
+              <InputGroup.Text style={{ minHeight: 40 }}><FaSearch size={12} /></InputGroup.Text>
               <Form.Control
                 placeholder="Payment / Order / Month"
                 value={txSearch}
                 onChange={(e) => setTxSearch(e.target.value)}
-                style={{ minHeight: 34 }}
+                style={{ minHeight: 40 }}
               />
             </InputGroup>
             <Form.Select
               size="sm"
               value={txStatusFilter}
               onChange={(e) => setTxStatusFilter(e.target.value)}
-              style={{ width: 130, minHeight: 34 }}
+              style={{ width: 'auto', minWidth: 125, minHeight: 40 }}
             >
               <option value="all">All Status</option>
               <option value="captured">Paid</option>
@@ -621,7 +647,7 @@ export default function MemberDashboard() {
               size="sm"
               value={txSort}
               onChange={(e) => setTxSort(e.target.value)}
-              style={{ width: 140, minHeight: 34 }}
+              style={{ width: 'auto', minWidth: 135, minHeight: 40 }}
             >
               <option value="newest">Newest First</option>
               <option value="oldest">Oldest First</option>
@@ -757,17 +783,17 @@ export default function MemberDashboard() {
   function renderMonthlyLedgerTable() {
     return (
       <div className="dark-card overflow-hidden mb-4">
-        <div className="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2" style={{ borderColor: 'var(--border-navy)', background: 'var(--surface-elevated)' }}>
+        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div className="d-flex align-items-center gap-2">
             <FaCalendarCheck style={{ color: '#dfb74c' }} />
-            <span className="academic-title text-white" style={{ fontSize: '0.98rem' }}>
+            <span className="fw-bold text-white" style={{ fontSize: '0.96rem' }}>
               Contribution Records ({payments.length} Month{payments.length !== 1 ? 's' : ''})
             </span>
           </div>
         </div>
 
         {payments.length === 0 ? (
-          <div className="text-center py-5 text-muted small">
+          <div className="ui-empty-state small">
             No contribution records recorded yet for your account. Click <strong>Pay Now</strong> above to make your first contribution.
           </div>
         ) : (
@@ -911,7 +937,7 @@ export default function MemberDashboard() {
                           <Button
                             size="sm"
                             className="hero-btn-primary py-1 px-2 d-inline-flex align-items-center gap-1"
-                            style={{ minHeight: 30, fontSize: '0.76rem' }}
+                            style={{ minHeight: 34, fontSize: '0.76rem' }}
                             onClick={() => openPayModal(p.month, p.year, null)}
                           >
                             <FaCreditCard size={11} /> Pay Now (₹{balanceDue})
@@ -1081,7 +1107,7 @@ export default function MemberDashboard() {
           <div className="dark-card p-4">
             <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
               <div>
-                <h4 className="academic-title text-white mb-1">Alumni Membership Information</h4>
+                <h4 className="fw-bold text-white mb-1" style={{ fontSize: '1.12rem' }}>Alumni Membership Information</h4>
                 <div className="small text-muted">
                   View and keep your academic and current professional details up to date.
                 </div>
@@ -1291,7 +1317,7 @@ export default function MemberDashboard() {
         {/* Active Section: NOTIFICATIONS */}
         {activeSection === 'notifications' && (
           <div className="dark-card p-4">
-            <h4 className="academic-title text-white mb-3">Weekly Schedule &amp; Payment Alerts</h4>
+            <h4 className="fw-bold text-white mb-3" style={{ fontSize: '1.12rem' }}>Weekly Schedule &amp; Payment Alerts</h4>
             {dueStatus.isFullMonthPaid ? (
               <Alert variant="success" className="mb-3">
                 All 4 weeks for <strong>{MONTHS[currentMonth - 1]} {currentYear}</strong> (₹{MONTHLY_AMOUNT}) are paid. No action required.

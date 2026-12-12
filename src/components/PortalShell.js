@@ -54,11 +54,11 @@ export default function PortalShell({
           <div className="overflow-hidden">
             <div
               className="fw-bold text-white text-truncate"
-              style={{ fontFamily: 'Cinzel, Georgia, serif', fontSize: '0.94rem', letterSpacing: '0.02em' }}
+              style={{ fontSize: '0.96rem', letterSpacing: '-0.01em' }}
             >
               {portalTitle}
             </div>
-            <div className="text-truncate" style={{ fontSize: '0.7rem', color: '#dfb74c' }}>
+            <div className="text-truncate" style={{ fontSize: '0.72rem', color: '#dfb74c' }}>
               {portalSubtitle}
             </div>
           </div>
@@ -206,7 +206,7 @@ export default function PortalShell({
               <div className="overflow-hidden">
                 <h1
                   className="mb-0 fw-bold text-white text-truncate"
-                  style={{ fontSize: 'clamp(1.05rem, 3vw, 1.4rem)', fontFamily: 'Cinzel, Georgia, serif' }}
+                  style={{ fontSize: 'clamp(1.1rem, 2.5vw, 1.4rem)', letterSpacing: '-0.015em' }}
                 >
                   {headerTitle || portalTitle}
                 </h1>

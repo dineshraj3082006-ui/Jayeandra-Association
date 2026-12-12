@@ -1,15 +1,15 @@
 {
-  "short_name": "Alumni Assoc",
-  "name": "Alumni Association Management",
+  "short_name": "Jayeandra Alumni",
+  "name": "Jayeandra Association Management Portal",
   "icons": [
     {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "logo.png",
+      "sizes": "512x512 192x192 64x64 32x32 24x24 16x16",
+      "type": "image/png"
     }
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#0d6efd",
-  "background_color": "#ffffff"
+  "theme_color": "#c59b27",
+  "background_color": "#07090e"
 }

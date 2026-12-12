@@ -2,11 +2,20 @@ import React, { useState, useRef } from 'react';
 import { Container, Card, Form, Button, Spinner, Row, Col } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabase';
-import { generateMemberId } from '../../services/memberService';
+import {
+  generateMemberId,
+  buildProfileDbColumns,
+  safeMemberMutation,
+} from '../../services/memberService';
+import {
+  SCHOOL_GROUPS,
+  validateMemberProfileForm,
+} from '../../services/profileSchema';
+import ProfessionalStatusFields from '../../components/ProfessionalStatusFields';
 import {
   FaUser, FaEnvelope, FaLock, FaPhone, FaCalendarAlt,
   FaUserPlus, FaCamera, FaTrash, FaGraduationCap, FaLayerGroup,
-  FaExclamationTriangle, FaEye, FaEyeSlash
+  FaExclamationTriangle, FaEye, FaEyeSlash, FaBriefcase, FaBirthdayCake
 } from 'react-icons/fa';
 
 const BATCH_OPTIONS = (() => {
@@ -21,39 +30,96 @@ const BATCH_OPTIONS = (() => {
   return list;
 })();
 
-const SCHOOL_GROUPS = [
-  'Computer Science',
-  'Commerce',
-  'Bio Maths',
-  'Pure Science'
-];
+const darkInputStyle = {
+  background: '#07090e',
+  borderColor: '#1f293d',
+  color: '#f8fafc',
+};
+
+function SectionHeader({ number, icon, title, subtitle }) {
+  return (
+    <div
+      className="pb-2 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+      style={{ borderBottom: '1px solid rgba(197, 155, 39, 0.25)' }}
+    >
+      <div className="d-flex align-items-center gap-2">
+        <span
+          className="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold"
+          style={{
+            width: 26,
+            height: 26,
+            fontSize: '0.78rem',
+            background: 'rgba(223, 183, 76, 0.16)',
+            color: '#dfb74c',
+            border: '1px solid rgba(223, 183, 76, 0.45)',
+          }}
+        >
+          {number}
+        </span>
+        <span style={{ color: '#dfb74c' }}>{icon}</span>
+        <h3 className="h6 mb-0 fw-bold text-white" style={{ letterSpacing: '0.02em' }}>
+          {title}
+        </h3>
+      </div>
+      {subtitle && <span className="small text-muted">{subtitle}</span>}
+    </div>
+  );
+}
 
 export default function MemberRegisterPage() {
   const [form, setForm] = useState({
+    // Section 1: Personal
     name: '',
     email: '',
     phone: '',
-    password: '',
-    confirmPassword: '',
+    dateOfBirth: '',
+    // Section 2: Academic
     batch: '23-24',
     customBatch: '',
     group: 'Computer Science',
     joiningDate: new Date().toISOString().split('T')[0],
-    notes: ''
+    institutionName: '',
+    degree: '',
+    department: '',
+    expectedGraduationYear: '',
+    registerNumber: '',
+    // Section 3: Current Professional Status & dynamic fields
+    currentStatus: '',
+    currentYearOfStudy: '',
+    collegeLocation: '',
+    companyName: '',
+    jobTitle: '',
+    industry: '',
+    workLocation: '',
+    businessName: '',
+    businessCategory: '',
+    profession: '',
+    startupName: '',
+    specialization: '',
+    skills: '',
+    preferredJobDomain: '',
+    currentOccupation: '',
+    additionalDescription: '',
+    professionalWebsite: '',
+    notes: '',
+    // Section 4: Account
+    password: '',
+    confirmPassword: '',
   });
 
-  const [photoURL, setPhotoURL]                 = useState('');
-  const [photoError, setPhotoError]             = useState('');
-  const [showPassword, setShowPassword]         = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [photoURL, setPhotoURL] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [error, setError]                       = useState('');
-  const [resetSent, setResetSent]               = useState(false);
-  const [success, setSuccess]                   = useState('');
+  const [error, setError] = useState('');
+  const [resetSent, setResetSent] = useState(false);
+  const [success, setSuccess] = useState('');
   const [registeredMemberId, setRegisteredMemberId] = useState('');
-  const [loading, setLoading]                   = useState(false);
-  const fileInputRef                            = useRef(null);
-  const errorRef                                = useRef(null);
-  const navigate                                = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const fileInputRef = useRef(null);
+  const errorRef = useRef(null);
+  const navigate = useNavigate();
 
   async function handleSendResetEmail() {
     if (!form.email.trim()) return;
@@ -65,14 +131,22 @@ export default function MemberRegisterPage() {
       if (resetErr) throw resetErr;
       setResetSent(true);
     } catch (e) {
-      console.error(e);
       setError(e.message || 'Could not send reset email.');
     }
   }
 
+  function updateField(name, value) {
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  }
+
   function handleChange(e) {
-    const { name, value } = e.target;
-    setForm(prev => ({ ...prev, [name]: value }));
+    updateField(e.target.name, e.target.value);
   }
 
   function handlePhotoSelect(e) {
@@ -135,49 +209,44 @@ export default function MemberRegisterPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (loading) return;
+
     setError('');
     setSuccess('');
 
-    if (!form.name.trim()) {
-      setError('Full name is required.');
-      setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
-      return;
-    }
-    if (form.phone && !/^\d{10}$/.test(form.phone.replace(/\s/g, ''))) {
-      setError('Please enter a valid 10-digit mobile number.');
-      setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
-      return;
-    }
-    if (form.password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
-      return;
-    }
-    if (form.password !== form.confirmPassword) {
-      setError('Passwords do not match.');
+    const { valid, errors, sanitized } = validateMemberProfileForm(form, {
+      requirePassword: true,
+      requireStatus: true,
+      requireBatch: true,
+    });
+
+    if (!valid) {
+      setFieldErrors(errors);
+      const firstMsg = Object.values(errors)[0] || 'Please fix the highlighted fields.';
+      setError(firstMsg);
       setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
       return;
     }
 
-    const finalBatch = form.batch === 'other' ? (form.customBatch.trim() || 'Alumni') : form.batch;
-    const cleanEmail = form.email.trim().toLowerCase();
+    setFieldErrors({});
+    const finalBatch = sanitized.batch === 'other' ? (sanitized.customBatch.trim() || 'Alumni') : sanitized.batch;
+    const cleanEmail = sanitized.email.trim().toLowerCase();
     setLoading(true);
 
     try {
-      // 1. Sign up user with Supabase Auth
+      // 1. Sign up user with authoritative Supabase Auth
       let authUser = null;
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email: cleanEmail,
         password: form.password,
         options: {
           data: {
-            display_name: form.name.trim(),
-          }
-        }
+            display_name: sanitized.name.trim(),
+          },
+        },
       });
 
       if (signUpError) {
-        // If already registered, attempt login with the provided password
         const isExistingUser =
           signUpError.message?.toLowerCase().includes('already registered') ||
           signUpError.message?.toLowerCase().includes('already exists') ||
@@ -191,7 +260,7 @@ export default function MemberRegisterPage() {
           });
 
           if (loginError) {
-            throw new Error(`This email is already registered with a different password. Please sign in or reset your password.`);
+            throw new Error('This email is already registered with a different password. Please sign in or reset your password.');
           }
           authUser = loginData.user;
         } else {
@@ -201,27 +270,28 @@ export default function MemberRegisterPage() {
         authUser = signUpData.user;
       }
 
-      // 2. Generate clean Member ID
+      // 2. Generate clean unique Member ID
       const memberId = await generateMemberId();
 
-      // 3. Upsert member record into Supabase "members" table
+      // 3. Persist member record (never accepting admin-controlled fields)
+      const profileCols = buildProfileDbColumns(sanitized);
       const memberPayload = {
         user_id: authUser ? authUser.id : null,
         member_id: memberId,
-        name: form.name.trim(),
+        name: sanitized.name.trim(),
         email: cleanEmail,
-        phone: form.phone.trim(),
+        phone: sanitized.phone.trim(),
         photo_url: photoURL || '',
         batch: finalBatch,
-        school_group: form.group || 'Computer Science',
-        joining_date: form.joiningDate || new Date().toISOString().split('T')[0],
+        school_group: sanitized.group || 'Computer Science',
+        joining_date: sanitized.joiningDate || new Date().toISOString().split('T')[0],
         is_active: true,
         role: 'member',
-        notes: form.notes.trim(),
+        notes: (sanitized.notes || '').trim(),
+        ...profileCols,
         updated_at: new Date().toISOString(),
       };
 
-      // Check if profile already exists for this email
       const { data: existingProfile } = await supabase
         .from('members')
         .select('id, member_id')
@@ -229,24 +299,20 @@ export default function MemberRegisterPage() {
         .maybeSingle();
 
       if (existingProfile) {
-        await supabase
-          .from('members')
-          .update(memberPayload)
-          .eq('id', existingProfile.id);
+        const updatePayload = { ...memberPayload };
+        delete updatePayload.member_id;
+        delete updatePayload.role;
+        delete updatePayload.is_active;
+        await safeMemberMutation('update', updatePayload, existingProfile.id);
         setRegisteredMemberId(existingProfile.member_id || memberId);
       } else {
-        const { error: insertErr } = await supabase
-          .from('members')
-          .insert([memberPayload]);
-        if (insertErr) throw insertErr;
+        await safeMemberMutation('insert', memberPayload);
         setRegisteredMemberId(memberId);
       }
 
       setSuccess('Registration successful! Now you have joined the association.');
       setTimeout(() => navigate('/'), 1200);
-
     } catch (err) {
-      console.error('Registration error:', err);
       setError(err.message || 'Registration failed. Please check your details and try again.');
       setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
     } finally {
@@ -254,22 +320,27 @@ export default function MemberRegisterPage() {
     }
   }
 
+  const isStudentSelected = form.currentStatus === 'Student';
+
   return (
     <div className="auth-bg d-flex align-items-center justify-content-center min-vh-100 py-4 py-sm-5 px-2">
-      <Container style={{ maxWidth: 580 }}>
+      <Container style={{ maxWidth: 680 }}>
         {/* Header with Official Emblem */}
         <div className="text-center mb-3 mb-sm-4">
-          <div 
+          <div
             className="rounded-circle overflow-hidden shadow-lg mx-auto mb-3"
             style={{
-              width: 76, height: 76,
+              width: 76,
+              height: 76,
               border: '2px solid rgba(197, 155, 39, 0.75)',
-              background: '#07090e'
+              background: '#07090e',
             }}
           >
             <img src="/logo.png" alt="Emblem" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
-          <h2 className="academic-title text-white mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.85rem)' }}>Member Registration</h2>
+          <h2 className="academic-title text-white mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.85rem)' }}>
+            Member Registration
+          </h2>
           <p style={{ color: '#dfb74c', fontSize: '0.82rem', fontWeight: 500 }}>
             Sri Jayeandra Saraswathy Vidyaalayaa • Alumni Association
           </p>
@@ -278,11 +349,11 @@ export default function MemberRegisterPage() {
         <Card className="dark-card border-0 shadow-lg p-1 p-sm-3">
           <Card.Body className="p-3 p-sm-4">
             {success && (
-              <div 
-                className="p-4 mb-4 text-center rounded-4 shadow-lg animate__animated animate__fadeIn"
+              <div
+                className="p-4 mb-4 text-center rounded-4 shadow-lg"
                 style={{
                   background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(7, 9, 14, 0.95) 100%)',
-                  border: '1.5px solid rgba(16, 185, 129, 0.65)'
+                  border: '1.5px solid rgba(16, 185, 129, 0.65)',
                 }}
               >
                 <div style={{ fontSize: '2.5rem', marginBottom: 8 }}>🎉</div>
@@ -293,14 +364,14 @@ export default function MemberRegisterPage() {
                   Now you have joined the association!
                 </p>
                 {registeredMemberId && (
-                  <div 
-                    className="badge px-3 py-2 rounded-pill my-2" 
-                    style={{ 
-                      background: '#07090e', 
-                      color: '#dfb74c', 
+                  <div
+                    className="badge px-3 py-2 rounded-pill my-2"
+                    style={{
+                      background: '#07090e',
+                      color: '#dfb74c',
                       border: '1.5px solid rgba(197, 155, 39, 0.5)',
                       fontSize: '0.92rem',
-                      letterSpacing: '0.04em'
+                      letterSpacing: '0.04em',
                     }}
                   >
                     Member ID: {registeredMemberId}
@@ -313,24 +384,24 @@ export default function MemberRegisterPage() {
               </div>
             )}
 
-            <Form onSubmit={handleSubmit}>
+            <Form onSubmit={handleSubmit} noValidate>
               {/* Profile Photo Area */}
-              <div 
+              <div
                 className="p-3 mb-4 rounded-3 text-center"
                 style={{
                   background: 'rgba(255, 255, 255, 0.02)',
-                  border: '1px dashed rgba(197, 155, 39, 0.4)'
+                  border: '1px dashed rgba(197, 155, 39, 0.4)',
                 }}
               >
                 <div className="position-relative d-inline-block mb-2">
                   <div
                     className="rounded-circle overflow-hidden shadow-sm d-flex align-items-center justify-content-center"
                     style={{
-                      width: 96,
-                      height: 96,
+                      width: 90,
+                      height: 90,
                       margin: '0 auto',
                       background: '#07090e',
-                      border: '2.5px solid #dfb74c'
+                      border: '2.5px solid #dfb74c',
                     }}
                   >
                     {photoURL ? (
@@ -340,7 +411,7 @@ export default function MemberRegisterPage() {
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     ) : (
-                      <FaUser size={40} style={{ color: '#64748b' }} />
+                      <FaUser size={36} style={{ color: '#64748b' }} />
                     )}
                   </div>
                   <button
@@ -348,15 +419,16 @@ export default function MemberRegisterPage() {
                     onClick={() => fileInputRef.current && fileInputRef.current.click()}
                     className="position-absolute bottom-0 end-0 btn btn-sm rounded-circle d-flex align-items-center justify-content-center p-0"
                     style={{
-                      width: 32,
-                      height: 32,
+                      width: 30,
+                      height: 30,
                       background: '#dfb74c',
                       color: '#07090e',
-                      border: '2px solid #07090e'
+                      border: '2px solid #07090e',
                     }}
                     title="Upload or Change Photo"
+                    aria-label="Upload or change profile photo"
                   >
-                    <FaCamera size={14} />
+                    <FaCamera size={13} />
                   </button>
                 </div>
 
@@ -393,226 +465,485 @@ export default function MemberRegisterPage() {
                   )}
                 </div>
                 <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: 6 }}>
-                  Upload passport-size or casual photo (JPG, PNG). Resized automatically.
+                  Optional passport or casual photo (JPG, PNG). Resized automatically.
                 </div>
-                {photoError && (
-                  <div className="text-danger small mt-1">{photoError}</div>
-                )}
+                {photoError && <div className="text-danger small mt-1">{photoError}</div>}
               </div>
 
-              {/* Full Name */}
-              <Form.Group className="mb-3">
-                <Form.Label className="fw-semibold small text-white">Full Name *</Form.Label>
-                <div className="input-group">
-                  <span className="input-group-text">
-                    <FaUser style={{ color: '#dfb74c' }} />
-                  </span>
+              {/* ── SECTION 1: Personal Information ────────────────────────────── */}
+              <div className="p-3 p-sm-4 rounded-3 mb-4" style={{ background: '#0b101c', border: '1px solid #1a2336' }}>
+                <SectionHeader
+                  number="1"
+                  icon={<FaUser size={14} />}
+                  title="SECTION 1 – Personal Information"
+                  subtitle="Fields marked * are required"
+                />
+                <Row className="g-3">
+                  <Col xs={12} sm={6}>
+                    <Form.Group controlId="reg-name">
+                      <Form.Label className="fw-semibold small text-white">
+                        Full Name <span className="text-danger">*</span>
+                      </Form.Label>
+                      <div className="input-group">
+                        <span className="input-group-text">
+                          <FaUser style={{ color: '#dfb74c' }} />
+                        </span>
+                        <Form.Control
+                          name="name"
+                          type="text"
+                          placeholder="Enter your full name"
+                          value={form.name}
+                          onChange={handleChange}
+                          isInvalid={Boolean(fieldErrors.name)}
+                          required
+                        />
+                      </div>
+                      {fieldErrors.name && (
+                        <Form.Control.Feedback type="invalid" className="d-block">
+                          {fieldErrors.name}
+                        </Form.Control.Feedback>
+                      )}
+                    </Form.Group>
+                  </Col>
+
+                  <Col xs={12} sm={6}>
+                    <Form.Group controlId="reg-email">
+                      <Form.Label className="fw-semibold small text-white">
+                        Email Address <span className="text-danger">*</span>
+                      </Form.Label>
+                      <div className="input-group">
+                        <span className="input-group-text">
+                          <FaEnvelope style={{ color: '#dfb74c' }} />
+                        </span>
+                        <Form.Control
+                          name="email"
+                          type="email"
+                          placeholder="name@example.com"
+                          value={form.email}
+                          onChange={handleChange}
+                          isInvalid={Boolean(fieldErrors.email)}
+                          required
+                        />
+                      </div>
+                      {fieldErrors.email && (
+                        <Form.Control.Feedback type="invalid" className="d-block">
+                          {fieldErrors.email}
+                        </Form.Control.Feedback>
+                      )}
+                    </Form.Group>
+                  </Col>
+
+                  <Col xs={12} sm={6}>
+                    <Form.Group controlId="reg-phone">
+                      <Form.Label className="fw-semibold small text-white">
+                        Mobile Number <span className="text-danger">*</span>
+                      </Form.Label>
+                      <div className="input-group">
+                        <span className="input-group-text">
+                          <FaPhone style={{ color: '#dfb74c' }} />
+                        </span>
+                        <Form.Control
+                          name="phone"
+                          type="tel"
+                          placeholder="10-digit mobile number"
+                          value={form.phone}
+                          onChange={handleChange}
+                          isInvalid={Boolean(fieldErrors.phone)}
+                          required
+                        />
+                      </div>
+                      {fieldErrors.phone && (
+                        <Form.Control.Feedback type="invalid" className="d-block">
+                          {fieldErrors.phone}
+                        </Form.Control.Feedback>
+                      )}
+                    </Form.Group>
+                  </Col>
+
+                  <Col xs={12} sm={6}>
+                    <Form.Group controlId="reg-dob">
+                      <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                        <span>Date of Birth</span>
+                        <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                      </Form.Label>
+                      <div className="input-group">
+                        <span className="input-group-text">
+                          <FaBirthdayCake style={{ color: '#dfb74c' }} />
+                        </span>
+                        <Form.Control
+                          name="dateOfBirth"
+                          type="date"
+                          value={form.dateOfBirth}
+                          onChange={handleChange}
+                          isInvalid={Boolean(fieldErrors.dateOfBirth)}
+                        />
+                      </div>
+                      {fieldErrors.dateOfBirth && (
+                        <Form.Control.Feedback type="invalid" className="d-block">
+                          {fieldErrors.dateOfBirth}
+                        </Form.Control.Feedback>
+                      )}
+                    </Form.Group>
+                  </Col>
+                </Row>
+              </div>
+
+              {/* ── SECTION 2: Academic Information ────────────────────────────── */}
+              <div className="p-3 p-sm-4 rounded-3 mb-4" style={{ background: '#0b101c', border: '1px solid #1a2336' }}>
+                <SectionHeader
+                  number="2"
+                  icon={<FaGraduationCap size={15} />}
+                  title="SECTION 2 – Academic Information"
+                  subtitle="School batch & higher education"
+                />
+                <Row className="g-3">
+                  <Col xs={12} sm={6}>
+                    <Form.Group controlId="reg-batch">
+                      <Form.Label className="fw-semibold small text-white d-flex align-items-center gap-1">
+                        <FaGraduationCap style={{ color: '#dfb74c' }} /> School Batch (e.g. 23-24){' '}
+                        <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Select
+                        name="batch"
+                        value={form.batch}
+                        onChange={handleChange}
+                        isInvalid={Boolean(fieldErrors.batch)}
+                        style={darkInputStyle}
+                        required
+                      >
+                        <option value="">-- Select Batch --</option>
+                        {BATCH_OPTIONS.map((batchCode) => (
+                          <option key={batchCode} value={batchCode}>
+                            {batchCode}
+                          </option>
+                        ))}
+                        <option value="other">Other / Custom</option>
+                      </Form.Select>
+                      {fieldErrors.batch && (
+                        <Form.Control.Feedback type="invalid" className="d-block">
+                          {fieldErrors.batch}
+                        </Form.Control.Feedback>
+                      )}
+                    </Form.Group>
+                  </Col>
+
+                  <Col xs={12} sm={6}>
+                    <Form.Group controlId="reg-group">
+                      <Form.Label className="fw-semibold small text-white d-flex align-items-center gap-1">
+                        <FaLayerGroup style={{ color: '#dfb74c' }} /> School Group{' '}
+                        <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Select
+                        name="group"
+                        value={form.group}
+                        onChange={handleChange}
+                        isInvalid={Boolean(fieldErrors.group)}
+                        style={darkInputStyle}
+                        required
+                      >
+                        <option value="">-- Select Group --</option>
+                        {SCHOOL_GROUPS.map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </Form.Select>
+                      {fieldErrors.group && (
+                        <Form.Control.Feedback type="invalid" className="d-block">
+                          {fieldErrors.group}
+                        </Form.Control.Feedback>
+                      )}
+                    </Form.Group>
+                  </Col>
+
+                  {form.batch === 'other' && (
+                    <Col xs={12}>
+                      <Form.Group controlId="reg-customBatch">
+                        <Form.Label className="fw-semibold small text-white">
+                          Specify Custom Batch <span className="text-danger">*</span>
+                        </Form.Label>
+                        <Form.Control
+                          name="customBatch"
+                          type="text"
+                          placeholder="e.g. 1978-79 or Batch 1975"
+                          value={form.customBatch}
+                          onChange={handleChange}
+                          isInvalid={Boolean(fieldErrors.customBatch)}
+                          style={darkInputStyle}
+                          required
+                        />
+                        {fieldErrors.customBatch && (
+                          <Form.Control.Feedback type="invalid" className="d-block">
+                            {fieldErrors.customBatch}
+                          </Form.Control.Feedback>
+                        )}
+                      </Form.Group>
+                    </Col>
+                  )}
+
+                  <Col xs={12} sm={6}>
+                    <Form.Group controlId="reg-joiningDate">
+                      <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                        <span>Association Joining Date</span>
+                        <span className="text-muted" style={{ fontSize: '0.72rem' }}>Default Today</span>
+                      </Form.Label>
+                      <div className="input-group">
+                        <span className="input-group-text">
+                          <FaCalendarAlt style={{ color: '#dfb74c' }} />
+                        </span>
+                        <Form.Control
+                          name="joiningDate"
+                          type="date"
+                          value={form.joiningDate}
+                          onChange={handleChange}
+                        />
+                      </div>
+                    </Form.Group>
+                  </Col>
+
+                  {isStudentSelected ? (
+                    <Col xs={12} sm={6} className="d-flex align-items-center">
+                      <div
+                        className="small p-2 rounded-3 w-100"
+                        style={{
+                          background: 'rgba(223, 183, 76, 0.08)',
+                          border: '1px solid rgba(223, 183, 76, 0.25)',
+                          color: '#cbd5e1',
+                        }}
+                      >
+                        Your current college, degree, department, and expected graduation year are collected under{' '}
+                        <strong style={{ color: '#dfb74c' }}>Student Details</strong> below.
+                      </div>
+                    </Col>
+                  ) : (
+                    <>
+                      <Col xs={12} sm={6}>
+                        <Form.Group controlId="reg-institutionName">
+                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                            <span>College / Institution</span>
+                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                          </Form.Label>
+                          <Form.Control
+                            name="institutionName"
+                            type="text"
+                            placeholder="e.g. Anna University / NIT Trichy"
+                            value={form.institutionName}
+                            onChange={handleChange}
+                            style={darkInputStyle}
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={12} sm={6}>
+                        <Form.Group controlId="reg-degree">
+                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                            <span>Degree / Course</span>
+                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                          </Form.Label>
+                          <Form.Control
+                            name="degree"
+                            type="text"
+                            placeholder="e.g. B.E. / B.Com / M.Sc"
+                            value={form.degree}
+                            onChange={handleChange}
+                            style={darkInputStyle}
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={12} sm={6}>
+                        <Form.Group controlId="reg-department">
+                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                            <span>Department</span>
+                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                          </Form.Label>
+                          <Form.Control
+                            name="department"
+                            type="text"
+                            placeholder="e.g. Computer Science / Commerce"
+                            value={form.department}
+                            onChange={handleChange}
+                            style={darkInputStyle}
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={12} sm={6}>
+                        <Form.Group controlId="reg-expectedGraduationYear">
+                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                            <span>Graduation Year</span>
+                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                          </Form.Label>
+                          <Form.Control
+                            name="expectedGraduationYear"
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={4}
+                            placeholder="e.g. 2024"
+                            value={form.expectedGraduationYear}
+                            onChange={handleChange}
+                            isInvalid={Boolean(fieldErrors.expectedGraduationYear)}
+                            style={darkInputStyle}
+                          />
+                          {fieldErrors.expectedGraduationYear && (
+                            <Form.Control.Feedback type="invalid" className="d-block">
+                              {fieldErrors.expectedGraduationYear}
+                            </Form.Control.Feedback>
+                          )}
+                        </Form.Group>
+                      </Col>
+                      <Col xs={12} sm={6}>
+                        <Form.Group controlId="reg-registerNumber">
+                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                            <span>Register Number</span>
+                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                          </Form.Label>
+                          <Form.Control
+                            name="registerNumber"
+                            type="text"
+                            placeholder="College / University Register No."
+                            value={form.registerNumber}
+                            onChange={handleChange}
+                            style={darkInputStyle}
+                          />
+                        </Form.Group>
+                      </Col>
+                    </>
+                  )}
+                </Row>
+              </div>
+
+              {/* ── SECTION 3: Current Professional Information ──────────────── */}
+              <div className="p-3 p-sm-4 rounded-3 mb-4" style={{ background: '#0b101c', border: '1px solid #1a2336' }}>
+                <SectionHeader
+                  number="3"
+                  icon={<FaBriefcase size={14} />}
+                  title="SECTION 3 – Current Professional Information"
+                  subtitle="Tailored to your status"
+                />
+
+                <ProfessionalStatusFields
+                  form={form}
+                  onFieldChange={updateField}
+                  fieldErrors={fieldErrors}
+                  idPrefix="reg-prof"
+                />
+
+                <Form.Group className="mt-3" controlId="reg-notes">
+                  <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                    <span>General Remarks / Alumni Bio</span>
+                    <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                  </Form.Label>
                   <Form.Control
-                    name="name"
-                    type="text"
-                    placeholder="Enter your full name"
-                    value={form.name}
+                    as="textarea"
+                    name="notes"
+                    rows={2}
+                    placeholder="Any short note or city you would like fellow alumni to see"
+                    value={form.notes}
                     onChange={handleChange}
-                    required
-                  />
-                </div>
-              </Form.Group>
-
-              {/* Email */}
-              <Form.Group className="mb-3">
-                <Form.Label className="fw-semibold small text-white">Email Address *</Form.Label>
-                <div className="input-group">
-                  <span className="input-group-text">
-                    <FaEnvelope style={{ color: '#dfb74c' }} />
-                  </span>
-                  <Form.Control
-                    name="email"
-                    type="email"
-                    placeholder="name@example.com"
-                    value={form.email}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-              </Form.Group>
-
-              {/* Mobile Phone Number */}
-              <Form.Group className="mb-3">
-                <Form.Label className="fw-semibold small text-white">Mobile Phone Number</Form.Label>
-                <div className="input-group">
-                  <span className="input-group-text">
-                    <FaPhone style={{ color: '#dfb74c' }} />
-                  </span>
-                  <Form.Control
-                    name="phone"
-                    type="tel"
-                    placeholder="10-digit mobile number"
-                    value={form.phone}
-                    onChange={handleChange}
-                  />
-                </div>
-              </Form.Group>
-
-              {/* Batch & Group Row */}
-              <Row className="g-3 mb-3">
-                <Col xs={12} sm={6}>
-                  <Form.Group>
-                    <Form.Label className="fw-semibold small text-white d-flex align-items-center gap-1">
-                      <FaGraduationCap style={{ color: '#dfb74c' }} /> Batch (e.g. 23-24) *
-                    </Form.Label>
-                    <Form.Select
-                      name="batch"
-                      value={form.batch}
-                      onChange={handleChange}
-                      style={{ background: '#07090e', borderColor: '#1f293d', color: '#f8fafc' }}
-                      required
-                    >
-                      <option value="">-- Select Batch --</option>
-                      {BATCH_OPTIONS.map(batchCode => (
-                        <option key={batchCode} value={batchCode}>
-                          {batchCode}
-                        </option>
-                      ))}
-                      <option value="other">Other / Custom</option>
-                    </Form.Select>
-                  </Form.Group>
-                </Col>
-
-                <Col xs={12} sm={6}>
-                  <Form.Group>
-                    <Form.Label className="fw-semibold small text-white d-flex align-items-center gap-1">
-                      <FaLayerGroup style={{ color: '#dfb74c' }} /> School Group *
-                    </Form.Label>
-                    <Form.Select
-                      name="group"
-                      value={form.group}
-                      onChange={handleChange}
-                      style={{ background: '#07090e', borderColor: '#1f293d', color: '#f8fafc' }}
-                    >
-                      <option value="">-- Select Group --</option>
-                      {SCHOOL_GROUPS.map(g => (
-                        <option key={g} value={g}>{g}</option>
-                      ))}
-                    </Form.Select>
-                  </Form.Group>
-                </Col>
-              </Row>
-
-              {form.batch === 'other' && (
-                <Form.Group className="mb-3">
-                  <Form.Label className="fw-semibold small text-white">Specify Custom Batch *</Form.Label>
-                  <Form.Control
-                    name="customBatch"
-                    type="text"
-                    placeholder="e.g. 1978-79 or Batch 1975"
-                    value={form.customBatch}
-                    onChange={handleChange}
-                    required
+                    style={darkInputStyle}
                   />
                 </Form.Group>
-              )}
+              </div>
 
-              {/* Date of Joining */}
-              <Form.Group className="mb-3">
-                <Form.Label className="fw-semibold small text-white">Date of Joining</Form.Label>
-                <div className="input-group">
-                  <span className="input-group-text">
-                    <FaCalendarAlt style={{ color: '#dfb74c' }} />
-                  </span>
-                  <Form.Control
-                    name="joiningDate"
-                    type="date"
-                    value={form.joiningDate}
-                    onChange={handleChange}
-                  />
-                </div>
-              </Form.Group>
-
-              {/* Password Row */}
-              <Row className="g-3 mb-3">
-                <Col xs={12} sm={6}>
-                  <Form.Group>
-                    <Form.Label className="fw-semibold small text-white">Password *</Form.Label>
-                    <div className="input-group">
-                      <span className="input-group-text">
-                        <FaLock style={{ color: '#dfb74c' }} />
-                      </span>
-                      <Form.Control
-                        name="password"
-                        type={showPassword ? 'text' : 'password'}
-                        placeholder="Min 6 chars"
-                        value={form.password}
-                        onChange={handleChange}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary"
-                        onClick={() => setShowPassword(!showPassword)}
-                        style={{ borderColor: '#1f293d', color: '#94a3b8', background: '#0b101c' }}
-                        title={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
-                      </button>
-                    </div>
-                  </Form.Group>
-                </Col>
-                <Col xs={12} sm={6}>
-                  <Form.Group>
-                    <Form.Label className="fw-semibold small text-white">Confirm Password *</Form.Label>
-                    <div className="input-group">
-                      <span className="input-group-text">
-                        <FaLock style={{ color: '#dfb74c' }} />
-                      </span>
-                      <Form.Control
-                        name="confirmPassword"
-                        type={showConfirmPassword ? 'text' : 'password'}
-                        placeholder="Repeat password"
-                        value={form.confirmPassword}
-                        onChange={handleChange}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        style={{ borderColor: '#1f293d', color: '#94a3b8', background: '#0b101c' }}
-                        title={showConfirmPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showConfirmPassword ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
-                      </button>
-                    </div>
-                  </Form.Group>
-                </Col>
-              </Row>
-
-              {/* Current Occupation */}
-              <Form.Group className="mb-4">
-                <Form.Label className="fw-semibold small text-white">Current Occupation / Remarks (Optional)</Form.Label>
-                <Form.Control
-                  as="textarea"
-                  name="notes"
-                  rows={2}
-                  placeholder="e.g. Software Engineer at Bangalore / Pursuing MBA"
-                  value={form.notes}
-                  onChange={handleChange}
+              {/* ── SECTION 4: Account Information ───────────────────────────── */}
+              <div className="p-3 p-sm-4 rounded-3 mb-4" style={{ background: '#0b101c', border: '1px solid #1a2336' }}>
+                <SectionHeader
+                  number="4"
+                  icon={<FaLock size={14} />}
+                  title="SECTION 4 – Account Information"
+                  subtitle="Secure portal login"
                 />
-              </Form.Group>
+                <Row className="g-3">
+                  <Col xs={12} sm={6}>
+                    <Form.Group controlId="reg-password">
+                      <Form.Label className="fw-semibold small text-white">
+                        Password <span className="text-danger">*</span>
+                      </Form.Label>
+                      <div className="input-group">
+                        <span className="input-group-text">
+                          <FaLock style={{ color: '#dfb74c' }} />
+                        </span>
+                        <Form.Control
+                          name="password"
+                          type={showPassword ? 'text' : 'password'}
+                          placeholder="Min 6 characters"
+                          value={form.password}
+                          onChange={handleChange}
+                          isInvalid={Boolean(fieldErrors.password)}
+                          required
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary"
+                          onClick={() => setShowPassword(!showPassword)}
+                          style={{ borderColor: '#1f293d', color: '#94a3b8', background: '#0b101c' }}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
+                        </button>
+                      </div>
+                      {fieldErrors.password && (
+                        <Form.Control.Feedback type="invalid" className="d-block">
+                          {fieldErrors.password}
+                        </Form.Control.Feedback>
+                      )}
+                    </Form.Group>
+                  </Col>
+
+                  <Col xs={12} sm={6}>
+                    <Form.Group controlId="reg-confirmPassword">
+                      <Form.Label className="fw-semibold small text-white">
+                        Confirm Password <span className="text-danger">*</span>
+                      </Form.Label>
+                      <div className="input-group">
+                        <span className="input-group-text">
+                          <FaLock style={{ color: '#dfb74c' }} />
+                        </span>
+                        <Form.Control
+                          name="confirmPassword"
+                          type={showConfirmPassword ? 'text' : 'password'}
+                          placeholder="Repeat password"
+                          value={form.confirmPassword}
+                          onChange={handleChange}
+                          isInvalid={Boolean(fieldErrors.confirmPassword)}
+                          required
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          style={{ borderColor: '#1f293d', color: '#94a3b8', background: '#0b101c' }}
+                          aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                        >
+                          {showConfirmPassword ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
+                        </button>
+                      </div>
+                      {fieldErrors.confirmPassword && (
+                        <Form.Control.Feedback type="invalid" className="d-block">
+                          {fieldErrors.confirmPassword}
+                        </Form.Control.Feedback>
+                      )}
+                    </Form.Group>
+                  </Col>
+                </Row>
+              </div>
 
               {/* Monthly Contribution Notice */}
-              <div className="rounded-3 p-3 mb-4 small" style={{ background: '#07090e', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <strong style={{ color: '#dfb74c' }}>Monthly Contribution:</strong> ₹100 per member every month, 
-                audited and dedicated towards alumni welfare initiatives.
+              <div
+                className="rounded-3 p-3 mb-4 small"
+                style={{ background: '#07090e', border: '1px solid rgba(255,255,255,0.06)' }}
+              >
+                <strong style={{ color: '#dfb74c' }}>Monthly Contribution:</strong> ₹100 per member every month
+                (₹25/week option), audited and dedicated towards alumni welfare initiatives.
               </div>
 
               {/* Error Box */}
               {error && !success && (
-                <div 
+                <div
                   ref={errorRef}
                   className="rounded-3 p-3 mb-3 shadow"
+                  role="alert"
                   style={{
                     background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(7, 9, 14, 0.95))',
-                    border: '1.5px solid #ef4444'
+                    border: '1.5px solid #ef4444',
                   }}
                 >
                   <div className="d-flex align-items-start gap-2">
@@ -625,11 +956,11 @@ export default function MemberRegisterPage() {
                         {error}
                       </div>
                       <div className="d-flex gap-2 flex-wrap pt-1">
-                        <Link 
-                          to="/member/login" 
+                        <Link
+                          to="/member/login"
                           className="btn btn-sm btn-warning text-dark fw-bold text-decoration-none px-3 py-1 d-inline-flex align-items-center gap-1"
                         >
-                          👉 Sign In Now
+                          Sign In Now
                         </Link>
                         <Button
                           type="button"
@@ -653,17 +984,29 @@ export default function MemberRegisterPage() {
                 className="btn-academic-gold w-100 py-3 d-flex align-items-center justify-content-center gap-2"
                 disabled={loading}
               >
-                {loading
-                  ? <><Spinner size="sm" className="me-2" />Processing registration...</>
-                  : <><FaUserPlus /> Complete Member Registration</>
-                }
+                {loading ? (
+                  <>
+                    <Spinner size="sm" className="me-2" />
+                    Processing registration...
+                  </>
+                ) : (
+                  <>
+                    <FaUserPlus /> Complete Member Registration
+                  </>
+                )}
               </Button>
             </Form>
 
             <hr className="my-3 my-sm-4" style={{ borderColor: 'rgba(255,255,255,0.08)' }} />
             <div className="text-center">
-              <p className="small mb-2" style={{ color: '#94a3b8' }}>Already have an enrolled account?</p>
-              <Link to="/member/login" className="btn-academic-outline py-2 px-4 d-inline-block text-decoration-none" style={{ fontSize: '0.85rem' }}>
+              <p className="small mb-2" style={{ color: '#94a3b8' }}>
+                Already have an enrolled account?
+              </p>
+              <Link
+                to="/member/login"
+                className="btn-academic-outline py-2 px-4 d-inline-block text-decoration-none"
+                style={{ fontSize: '0.85rem' }}
+              >
                 Sign In
               </Link>
             </div>
@@ -671,7 +1014,9 @@ export default function MemberRegisterPage() {
         </Card>
 
         <div className="text-center mt-3 mt-sm-4">
-          <Link to="/" className="text-muted small text-decoration-none hover-underline">← Back to Home Page</Link>
+          <Link to="/" className="text-muted small text-decoration-none hover-underline">
+            ← Back to Home Page
+          </Link>
         </div>
       </Container>
     </div>

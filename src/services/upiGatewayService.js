@@ -17,7 +17,14 @@ let edgeFunctionUnavailable = false;
 
 export function getGatewayConfig() {
   const keyId = (process.env.REACT_APP_RAZORPAY_KEY_ID || '').trim();
-  const apiBaseUrl = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
+  // Leave blank to use relative same-origin /api routes (CRA proxy locally, Vercel Serverless in production).
+  // Set REACT_APP_API_BASE_URL only when hosting the Express server on a separate origin.
+  const apiBaseUrl = (process.env.REACT_APP_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  const displayOrigin =
+    apiBaseUrl ||
+    (typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : '');
   const configuredMode = (process.env.REACT_APP_UPI_GATEWAY_MODE || 'razorpay').trim().toLowerCase();
   const associationName = (process.env.REACT_APP_ASSOCIATION_UPI_NAME || 'Jayeandra Alumni Association').trim();
 
@@ -27,6 +34,7 @@ export function getGatewayConfig() {
   return {
     keyId,
     apiBaseUrl,
+    displayOrigin,
     configuredMode,
     associationName,
     isLiveKey,
@@ -247,7 +255,7 @@ export async function prepareUpiOrder({ member, month, year, weekKeys, customAmo
   }
 
   throw new Error(
-    `Payment backend server (${config.apiBaseUrl}) is not running. Start the backend server with "npm run server" so Razorpay orders and HMAC SHA256 signatures are verified securely.`
+    `Payment backend API (${config.displayOrigin ? `${config.displayOrigin}/api` : '/api'}) is not reachable. Locally, start the backend with "npm run dev"; in production, verify Vercel /api serverless functions and backend environment variables.`
   );
 }
 

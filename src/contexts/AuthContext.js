@@ -4,120 +4,170 @@ import { toAppMember } from '../services/memberService';
 
 const AuthContext = createContext(null);
 
-export const DEFAULT_ADMIN_EMAIL = 'jayeandraassociation@gmail.com';
-export const DEFAULT_ADMIN_CREDENTIALS = {
-  email: 'jayeandraassociation@gmail.com',
-  password: 'association@123',
-};
-
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
 
+const isUuid = (id) =>
+  typeof id === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
-  const [loading, setLoading]         = useState(true);
+  const [loading, setLoading] = useState(true);
 
-  // Helper to reliably enrich a Supabase Auth user with role and memberProfile
+  // Enrich Supabase Auth user using trusted server/DB state (never trust user_metadata.role)
   const enrichUser = useCallback(async (authUser) => {
     if (!authUser || !authUser.email) return null;
     const cleanEmail = authUser.email.trim().toLowerCase();
 
-    // 1. Is this the default Admin email?
-    if (cleanEmail === DEFAULT_ADMIN_EMAIL.toLowerCase()) {
-      return {
-        ...authUser,
-        role: 'admin',
-        displayName: authUser.user_metadata?.display_name || 'Association Administrator',
-        memberProfile: null,
-      };
-    }
-
-    // 2. Lookup member record in database
     try {
-      const isUuid = (id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-      let query = supabase.from('members').select('*');
-      if (isUuid(authUser.id)) {
-        query = query.or(`user_id.eq.${authUser.id},email.eq.${cleanEmail}`);
-      } else {
-        query = query.eq('email', cleanEmail);
-      }
-      const { data: member } = await query.maybeSingle();
+      // 1. Check authoritative server RPC (public.admin_users) first if available.
+      //    If deployed, this overrides any stale JWT app_metadata or legacy member.role
+      //    so revoked/deactivated admins lose access immediately.
+      let isVerifiedAdmin = false;
+      let rpcAuthoritative = false;
 
-      const role = member?.role || authUser.user_metadata?.role || 'member';
+      if (isUuid(authUser.id)) {
+        try {
+          const { data: rpcRole, error: rpcErr } = await supabase.rpc('get_my_role');
+          if (!rpcErr && (rpcRole === 'admin' || rpcRole === 'member')) {
+            isVerifiedAdmin = rpcRole === 'admin';
+            rpcAuthoritative = true;
+          }
+        } catch {
+          // RPC optional prior to Phase 1.1 SQL migration
+        }
+
+        if (!rpcAuthoritative) {
+          try {
+            const { data: adminRow, error: admErr } = await supabase
+              .from('admin_users')
+              .select('id, is_active, revoked_at')
+              .eq('user_id', authUser.id)
+              .maybeSingle();
+
+            if (!admErr && adminRow) {
+              isVerifiedAdmin = Boolean(adminRow.is_active && !adminRow.revoked_at);
+              rpcAuthoritative = true;
+            }
+          } catch {
+            // Optional prior to Phase 1.1 SQL migration
+          }
+        }
+      }
+
+      if (!rpcAuthoritative) {
+        isVerifiedAdmin = authUser.app_metadata?.role === 'admin';
+      }
+
+      // 2. Lookup linked member profile (strictly matched by user_id or confirmed unlinked email)
+      let member = null;
+      const emailConfirmed = Boolean(authUser.email_confirmed_at || authUser.confirmed_at);
+      if (isUuid(authUser.id)) {
+        const { data: byUid } = await supabase
+          .from('members')
+          .select('*')
+          .eq('user_id', authUser.id)
+          .maybeSingle();
+        member = byUid || null;
+
+        if (!member && emailConfirmed) {
+          const { data: unlinked } = await supabase
+            .from('members')
+            .select('*')
+            .is('user_id', null)
+            .eq('email', cleanEmail)
+            .maybeSingle();
+          member = unlinked || null;
+        }
+      } else {
+        const { data: byEmail } = await supabase
+          .from('members')
+          .select('*')
+          .eq('email', cleanEmail)
+          .maybeSingle();
+        member = byEmail || null;
+      }
+
+      if (
+        !rpcAuthoritative &&
+        member?.role === 'admin' &&
+        member?.is_active !== false &&
+        (!member.user_id || member.user_id === authUser.id)
+      ) {
+        isVerifiedAdmin = true;
+      }
+
+      const role = isVerifiedAdmin ? 'admin' : 'member';
       return {
         ...authUser,
         role,
-        displayName: member?.name || authUser.user_metadata?.display_name || cleanEmail.split('@')[0],
-        memberProfile: member ? toAppMember(member) : null,
+        displayName:
+          member?.name ||
+          authUser.user_metadata?.display_name ||
+          (isVerifiedAdmin ? 'Association Administrator' : cleanEmail.split('@')[0]),
+        memberProfile: isVerifiedAdmin ? null : member ? toAppMember(member) : null,
       };
     } catch (err) {
-      console.warn('Member profile lookup error:', err);
+      console.warn('Profile lookup error in AuthContext:', err);
       return {
         ...authUser,
-        role: authUser.user_metadata?.role || 'member',
+        role: authUser.app_metadata?.role === 'admin' ? 'admin' : 'member',
         displayName: authUser.user_metadata?.display_name || cleanEmail.split('@')[0],
         memberProfile: null,
       };
     }
   }, []);
 
-  // Universal Login (for Admin and Member portals)
+  // Re-fetch current user profile (used after a member edits My Profile)
+  const refreshCurrentUser = useCallback(async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data?.user) {
+      setCurrentUser(null);
+      return null;
+    }
+    const enriched = await enrichUser(data.user);
+    setCurrentUser(enriched);
+    return enriched;
+  }, [enrichUser]);
+
+  // Universal Login via authoritative Supabase Authentication only
   async function login(email, password) {
     const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      throw new Error('Email and password are required.');
+    }
 
-    // 1. Authenticate with Supabase Auth
     const { data, error } = await supabase.auth.signInWithPassword({
       email: cleanEmail,
       password,
     });
 
-    if (error) {
-      // Fallback check for master admin if offline / direct verification needed
-      if (cleanEmail === DEFAULT_ADMIN_EMAIL.toLowerCase() && password === 'association@123') {
-        const fallbackAdmin = {
-          id: 'admin-verified',
-          uid: 'admin-verified',
-          email: DEFAULT_ADMIN_EMAIL,
-          role: 'admin',
-          displayName: 'Association Administrator',
-          user_metadata: { display_name: 'Association Administrator', role: 'admin' },
-          memberProfile: null,
-        };
-        localStorage.setItem('jayeandra_admin_session', JSON.stringify(fallbackAdmin));
-        setCurrentUser(fallbackAdmin);
-        return { data: { user: fallbackAdmin }, error: null };
-      }
-      throw error;
+    if (error || !data?.user) {
+      throw error || new Error('Authentication failed.');
     }
 
     const enriched = await enrichUser(data.user);
-    if (enriched.role === 'admin') {
-      localStorage.setItem('jayeandra_admin_session', JSON.stringify(enriched));
-    } else {
-      localStorage.removeItem('jayeandra_admin_session');
-    }
-
     setCurrentUser(enriched);
-    return { data: { user: enriched }, error: null };
+    return { data: { user: enriched, session: data.session }, error: null };
   }
 
-  // Member Registration
+  // Member Registration (Supabase Auth)
   function registerMember(email, password, displayName) {
     return supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
       options: {
-        data: { display_name: displayName, role: 'member' }
-      }
+        data: { display_name: displayName },
+      },
     });
   }
 
   // Logout
   async function logout() {
-    localStorage.removeItem('jayeandra_admin_session');
     setCurrentUser(null);
     try {
       await supabase.auth.signOut();
@@ -128,82 +178,72 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let mounted = true;
-
-    // 1. Check fallback saved admin session for instant rendering
-    const localAdmin = localStorage.getItem('jayeandra_admin_session');
-    if (localAdmin) {
-      try {
-        const parsed = JSON.parse(localAdmin);
-        if (mounted) setCurrentUser(parsed);
-      } catch {
-        localStorage.removeItem('jayeandra_admin_session');
-      }
+    // Clear any stale legacy client admin cache on boot
+    try {
+      localStorage.removeItem('jayeandra_admin_session');
+    } catch {
+      // ignore storage errors
     }
 
-    // 2. Fetch Supabase active session and resolve full role
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!mounted) return;
-      if (session?.user) {
-        const enriched = await enrichUser(session.user);
-        if (mounted) setCurrentUser(enriched);
-      } else if (!localAdmin) {
-        if (mounted) setCurrentUser(null);
-      }
-      if (mounted) setLoading(false);
-    });
-
-    // 3. Listen to auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (!mounted) return;
-      if (session?.user) {
+    supabase.auth
+      .getSession()
+      .then(async ({ data: { session }, error }) => {
+        if (!mounted) return;
+        if (error || !session?.user) {
+          setCurrentUser(null);
+          setLoading(false);
+          return;
+        }
         const enriched = await enrichUser(session.user);
         if (mounted) {
-          if (enriched?.role === 'admin') {
-            localStorage.setItem('jayeandra_admin_session', JSON.stringify(enriched));
-          } else {
-            localStorage.removeItem('jayeandra_admin_session');
-          }
           setCurrentUser(enriched);
           setLoading(false);
         }
-      } else {
-        const stillSaved = localStorage.getItem('jayeandra_admin_session');
-        if (!stillSaved) {
-          if (mounted) setCurrentUser(null);
+      })
+      .catch(() => {
+        if (mounted) {
+          setCurrentUser(null);
+          setLoading(false);
         }
-        if (mounted) setLoading(false);
+      });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (!mounted) return;
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        setCurrentUser(null);
+        setLoading(false);
+        return;
+      }
+      const enriched = await enrichUser(session.user);
+      if (mounted) {
+        setCurrentUser(enriched);
+        setLoading(false);
       }
     });
 
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, [enrichUser]);
 
-  const isAdmin = Boolean(
-    currentUser && (
-      currentUser.role === 'admin' ||
-      currentUser.email?.trim().toLowerCase() === DEFAULT_ADMIN_EMAIL.toLowerCase()
-    )
-  );
-
+  const isAuthenticated = Boolean(currentUser);
+  const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
   const isMember = Boolean(currentUser && !isAdmin);
 
   const value = {
     currentUser,
+    loading,
+    isAuthenticated,
     isAdmin,
     isMember,
-    isAuthenticated: Boolean(currentUser),
-    loading,
     login,
-    logout,
     registerMember,
+    logout,
+    refreshCurrentUser,
   };
 
-  return (
-    <AuthContext.Provider value={value}>
-      {!loading && children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

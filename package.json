@@ -2,6 +2,7 @@
   "name": "alumni-association",
   "version": "1.0.0",
   "private": true,
+  "proxy": "http://localhost:5000",
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
     "@testing-library/jest-dom": "^5.17.0",
@@ -24,6 +25,7 @@
     "server": "npm --prefix server start",
     "dev": "node scripts/dev.js",
     "build": "react-scripts build",
+    "postbuild": "node scripts/generate-sitemap.js",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
   },

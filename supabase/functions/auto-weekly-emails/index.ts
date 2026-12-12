@@ -1,4 +1,5 @@
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
+import { isAuthorizedInternalOrAdmin, requireAuthenticatedUser } from '../_shared/auth.ts';
 import {
   getAdminSupabase,
   MONTHLY_AMOUNT,
@@ -112,6 +113,17 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Enforce authorization: allow only verified Admin JWT or internal CRON_SECRET/service_role
+    if (!isAuthorizedInternalOrAdmin(req)) {
+      const authResult = await requireAuthenticatedUser(req);
+      if (!authResult.auth) {
+        return jsonResponse({ error: authResult.errorMessage || 'Authentication required.' }, authResult.errorStatus || 401);
+      }
+      if (!authResult.auth.isAdmin) {
+        return jsonResponse({ error: 'Forbidden: Administrator privileges are required.' }, 403);
+      }
+    }
+
     let body: Record<string, any> = {};
     try {
       body = await req.json();

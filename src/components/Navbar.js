@@ -419,13 +419,23 @@ export default function PublicNavbar() {
                   </div>
                 </>
               ) : (
-                /* Unauthenticated Auth Buttons - Perfectly Height Aligned */
-                <div className="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 ms-lg-2 mt-3 mt-lg-0 flex-shrink-0">
+                /* Unauthenticated Auth Buttons - Consistent Height & Touch Targets */
+                <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 ms-lg-2 mt-3 mt-lg-0 flex-shrink-0">
+                  <Button
+                    as={Link}
+                    to="/member/register"
+                    onClick={() => setExpanded(false)}
+                    className="btn-academic-outline text-nowrap d-lg-none"
+                    style={{ minHeight: 44 }}
+                  >
+                    Register as Member
+                  </Button>
                   <Button
                     as={Link}
                     to="/member/login"
                     onClick={() => setExpanded(false)}
                     className="btn-academic-gold text-nowrap"
+                    style={{ minHeight: 44 }}
                   >
                     <FaUserGraduate size={13} className="me-1" /> Member Login
                   </Button>
@@ -434,6 +444,7 @@ export default function PublicNavbar() {
                     to="/admin/login"
                     onClick={() => setExpanded(false)}
                     className="btn-academic-outline text-nowrap"
+                    style={{ minHeight: 44 }}
                   >
                     Admin
                   </Button>

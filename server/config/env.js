@@ -19,15 +19,26 @@ const supabaseKey = (
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
   .split(',')
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
+
+function getVercelOrigins() {
+  return [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]
+    .map((host) => (host || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, ''))
+    .filter(Boolean)
+    .map((host) => `https://${host}`);
+}
 
 function getMissingConfigErrors() {
   const missing = [];
-  if (!razorpayKeyId) missing.push('RAZORPAY_KEY_ID in server/.env');
-  if (!razorpayKeySecret) missing.push('RAZORPAY_KEY_SECRET in server/.env');
-  if (!supabaseUrl) missing.push('SUPABASE_URL in server/.env');
-  if (!supabaseKey) missing.push('SUPABASE_ANON_KEY or SUPABASE_SERVICE_ROLE_KEY in server/.env');
+  if (!razorpayKeyId) missing.push('RAZORPAY_KEY_ID');
+  if (!razorpayKeySecret) missing.push('RAZORPAY_KEY_SECRET');
+  if (!supabaseUrl) missing.push('SUPABASE_URL');
+  if (!supabaseKey) missing.push('SUPABASE_SERVICE_ROLE_KEY or SUPABASE_ANON_KEY');
   return missing;
 }
 
@@ -56,6 +67,7 @@ module.exports = {
   supabaseUrl,
   supabaseKey,
   allowedOrigins,
+  getVercelOrigins,
   isTestMode,
   razorpay,
   supabase,

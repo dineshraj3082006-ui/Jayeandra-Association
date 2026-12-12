@@ -383,6 +383,22 @@ async function recordAttemptStatus({
   mode = 'test',
   errorReason = null,
 }) {
+  if (!transactionsTableUnavailable && razorpayPaymentId) {
+    try {
+      const { data: existing, error } = await supabase
+        .from(TRANSACTIONS_TABLE)
+        .select('*')
+        .eq('razorpay_payment_id', razorpayPaymentId)
+        .eq('status', status)
+        .maybeSingle();
+      if (!error && existing?.id) {
+        return existing;
+      }
+    } catch {
+      // Optional table fallback below
+    }
+  }
+
   return saveTransactionRecord({
     member_id: memberId,
     member_name: memberName || memberId,

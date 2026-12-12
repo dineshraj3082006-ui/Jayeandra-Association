@@ -14,8 +14,8 @@ export default function GatewaySetupModal({ show, onHide }) {
     }
   }, [show]);
 
-  const webhookEndpoint = `${config.apiBaseUrl}/api/razorpay/webhook`;
-  const backendCmd = 'npm run server';
+  const webhookEndpoint = `${config.displayOrigin}/api/razorpay/webhook`;
+  const backendCmd = 'npm run dev';
 
   function handleCopy(id, text) {
     navigator.clipboard.writeText(text);
@@ -49,15 +49,15 @@ export default function GatewaySetupModal({ show, onHide }) {
               {config.isTestKey
                 ? 'Razorpay Standard Checkout (Test Mode • Official Node SDK)'
                 : config.isLiveKey
-                ? 'Razorpay Live Mode'
-                : 'Sandbox Preview'}
+                  ? 'Razorpay Live Mode'
+                  : 'Sandbox Preview'}
             </div>
             <div className="small text-muted mt-1">
-              Backend Server (<code>{config.apiBaseUrl}</code>):{' '}
+              Backend Server (<code>{config.displayOrigin}/api</code>):{' '}
               {health?.reachable ? (
                 <span className="text-success fw-semibold">Connected ({health.mode?.toUpperCase()})</span>
               ) : (
-                <span className="text-warning fw-semibold">Offline — Run &quot;npm run server&quot;</span>
+                <span className="text-warning fw-semibold">Offline — Run &quot;npm run dev&quot; locally or check /api deployment</span>
               )}
             </div>
           </div>
@@ -87,7 +87,7 @@ export default function GatewaySetupModal({ show, onHide }) {
               <FaDatabase /> 2. Optional SQL Columns &amp; Transaction Table
             </div>
             <p className="text-muted mb-0">
-              Run <code>add_upi_gateway_payments.sql</code> in Supabase SQL Editor to persist <code>weeks</code>, <code>razorpay_order_id</code>, <code>razorpay_payment_id</code>, and itemized <code>payment_transactions</code> rows.
+              Run <code>supabase/sql/add_upi_gateway_payments.sql</code> in Supabase SQL Editor to persist <code>weeks</code>, <code>razorpay_order_id</code>, <code>razorpay_payment_id</code>, and itemized <code>payment_transactions</code> rows.
             </p>
           </div>
 

@@ -24,6 +24,7 @@ export default function PortalShell({
   children,
 }) {
   const [showMobileNav, setShowMobileNav] = useState(false);
+  const quickMobileItems = navItems.slice(0, 4);
 
   function renderNavList(isMobile = false) {
     return (
@@ -184,7 +185,10 @@ export default function PortalShell({
       </aside>
 
       {/* Main Portal Content */}
-      <div className="portal-main">
+      <div className={`portal-main ${navItems.length > 0 ? 'portal-main-with-bottom-nav' : ''}`}>
+        <a href="#portal-main-content" className="skip-link">
+          Skip to portal content
+        </a>
         {/* Top Bar */}
         <header className="portal-topbar">
           <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
@@ -195,7 +199,7 @@ export default function PortalShell({
                 className="d-lg-none d-inline-flex align-items-center justify-content-center"
                 onClick={() => setShowMobileNav(true)}
                 aria-label="Open portal navigation"
-                style={{ width: 38, height: 38, borderRadius: 10 }}
+                style={{ width: 44, height: 44, borderRadius: 10 }}
               >
                 <FaBars />
               </Button>
@@ -221,12 +225,59 @@ export default function PortalShell({
         </header>
 
         {/* Page Body */}
-        <main className="flex-grow-1 p-3 p-md-4 subtle-fade-in">
+        <main id="portal-main-content" className="flex-grow-1 p-3 p-md-4 subtle-fade-in">
           <div className="mx-auto" style={{ maxWidth: 1180 }}>
             {children}
           </div>
         </main>
       </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      {quickMobileItems.length > 0 && (
+        <nav className="portal-bottom-nav d-lg-none" aria-label="Quick portal navigation">
+          {quickMobileItems.map((item) => {
+            const isActive = activeKey === item.key;
+            const inner = (
+              <>
+                <span aria-hidden="true" style={{ fontSize: '1rem', lineHeight: 1 }}>{item.icon}</span>
+                <span className="text-truncate" style={{ maxWidth: '100%' }}>
+                  {item.mobileLabel || item.label.split(' ')[0]}
+                </span>
+              </>
+            );
+            if (item.to) {
+              return (
+                <Link
+                  key={`bot-${item.key}`}
+                  to={item.to}
+                  className={`portal-bottom-nav-item ${isActive ? 'active' : ''}`}
+                >
+                  {inner}
+                </Link>
+              );
+            }
+            return (
+              <button
+                key={`bot-${item.key}`}
+                type="button"
+                onClick={() => onSelectNav && onSelectNav(item.key)}
+                className={`portal-bottom-nav-item ${isActive ? 'active' : ''}`}
+              >
+                {inner}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setShowMobileNav(true)}
+            className="portal-bottom-nav-item"
+            aria-label="Open full navigation menu"
+          >
+            <FaBars aria-hidden="true" style={{ fontSize: '1rem', lineHeight: 1 }} />
+            <span>Menu</span>
+          </button>
+        </nav>
+      )}
 
       {/* Mobile Navigation Offcanvas Drawer */}
       <Offcanvas

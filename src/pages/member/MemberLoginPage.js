@@ -3,25 +3,25 @@ import { Container, Card, Form, Button, Spinner, Alert } from 'react-bootstrap';
 import { Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { supabase } from '../../supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { 
-  FaEnvelope, FaLock, FaSignInAlt, FaInfoCircle, 
+import {
+  FaEnvelope, FaLock, FaSignInAlt, FaInfoCircle,
   FaExclamationTriangle, FaEye, FaEyeSlash, FaKey,
   FaShieldAlt, FaSignOutAlt
 } from 'react-icons/fa';
 
 export default function MemberLoginPage() {
   const { login, logout, isAuthenticated, isAdmin, currentUser } = useAuth();
-  const [email, setEmail]               = useState('');
-  const [password, setPassword]         = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError]               = useState('');
+  const [error, setError] = useState('');
   const [resetMessage, setResetMessage] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
-  const [loading, setLoading]           = useState(false);
-  const navigate                        = useNavigate();
-  const location                        = useLocation();
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  const promptMessage  = location.state?.message || '';
+  const promptMessage = location.state?.message || '';
   const redirectTarget = location.state?.from || '/member/dashboard';
 
   // If already logged in as Member, redirect directly to dashboard
@@ -108,11 +108,15 @@ export default function MemberLoginPage() {
           }
         ]);
       } else if (!member.user_id && user.id) {
-        // Link user_id if not already set
-        await supabase
-          .from('members')
-          .update({ user_id: user.id })
-          .eq('id', member.id);
+        // Link user_id safely (via SECURITY DEFINER RPC when deployed, with update fallback)
+        try {
+          const { error: rpcErr } = await supabase.rpc('link_my_member_profile');
+          if (rpcErr) {
+            await supabase.from('members').update({ user_id: user.id }).eq('id', member.id);
+          }
+        } catch {
+          await supabase.from('members').update({ user_id: user.id }).eq('id', member.id);
+        }
       }
 
       navigate(redirectTarget, { replace: true });
@@ -137,7 +141,7 @@ export default function MemberLoginPage() {
       <div className="auth-bg d-flex align-items-center justify-content-center min-vh-100 py-4 py-sm-5 px-2">
         <Container style={{ maxWidth: 480 }}>
           <div className="text-center mb-3 mb-sm-4">
-            <div 
+            <div
               className="rounded-circle overflow-hidden shadow-lg mx-auto mb-3"
               style={{
                 width: 76, height: 76,
@@ -155,7 +159,7 @@ export default function MemberLoginPage() {
 
           <Card className="dark-card border-0 shadow-lg p-2 p-sm-3" style={{ border: '1px solid rgba(197, 155, 39, 0.4)' }}>
             <Card.Body className="p-3 p-sm-4 text-center">
-              <div 
+              <div
                 className="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3"
                 style={{ width: 56, height: 56, background: 'rgba(245, 158, 11, 0.15)', border: '1.5px solid #f59e0b', color: '#f59e0b' }}
               >
@@ -209,7 +213,7 @@ export default function MemberLoginPage() {
       <Container style={{ maxWidth: 460 }}>
         {/* Brand Header */}
         <div className="text-center mb-3 mb-sm-4">
-          <div 
+          <div
             className="rounded-circle overflow-hidden shadow-lg mx-auto mb-3"
             style={{
               width: 76, height: 76,
@@ -298,7 +302,7 @@ export default function MemberLoginPage() {
               </Form.Group>
 
               {error && (
-                <div 
+                <div
                   className="rounded-3 p-3 my-3 d-flex flex-column gap-2"
                   style={{
                     background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(7, 9, 14, 0.95))',

@@ -237,8 +237,8 @@ export default function EmailReminderModal({
             {!autoSettings.autoEnabled
               ? 'Paused'
               : config.isConfigured
-              ? 'Auto-Send Active (EmailJS)'
-              : 'Auto-Ready (Connect Provider Once)'}
+                ? 'Auto-Send Active (EmailJS)'
+                : 'Auto-Ready (Connect Provider Once)'}
           </Badge>
         </Modal.Title>
       </Modal.Header>
@@ -370,7 +370,7 @@ export default function EmailReminderModal({
                 <FaServer /> Option 2: 24/7 Background Cron (Sends at 9:00 AM IST Even When Browser is Closed)
               </div>
               <p className="text-muted mb-2" style={{ fontSize: '0.75rem' }}>
-                Run <code>add_auto_email_scheduler.sql</code> in Supabase SQL Editor and deploy <code>auto-weekly-emails</code> Edge Function (supports Resend API or EmailJS secrets):
+                Run <code>supabase/sql/add_auto_email_scheduler.sql</code> in Supabase SQL Editor and deploy <code>auto-weekly-emails</code> Edge Function (supports Resend API or EmailJS secrets):
               </p>
               <div className="d-flex align-items-center justify-content-between gap-2 p-2 rounded mb-1" style={{ background: '#05070b' }}>
                 <code className="text-info text-break" style={{ fontSize: '0.72rem' }}>{cronSecretsCmd}</code>
@@ -438,8 +438,8 @@ export default function EmailReminderModal({
               {sendResult.message
                 ? sendResult.message
                 : sendResult.mode === 'sandbox'
-                ? `Auto-Schedule Preview: Generated ${sendResult.sent?.length || 0} personalized email(s) (₹100 paid members skipped).`
-                : `Automatic Scheduler Checked: Sent ${sendResult.sentCount || 0} email(s) via ${sendResult.mode}.`}
+                  ? `Auto-Schedule Preview: Generated ${sendResult.sent?.length || 0} personalized email(s) (₹100 paid members skipped).`
+                  : `Automatic Scheduler Checked: Sent ${sendResult.sentCount || 0} email(s) via ${sendResult.mode}.`}
             </div>
           </Alert>
         )}

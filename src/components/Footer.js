@@ -14,7 +14,7 @@ export default function Footer() {
           {/* ── Brand ── */}
           <Col xs={12} md={4}>
             <div className="d-flex align-items-center gap-3 mb-3">
-              <div 
+              <div
                 className="rounded-circle overflow-hidden flex-shrink-0"
                 style={{
                   width: 48,
@@ -33,7 +33,7 @@ export default function Footer() {
               </div>
             </div>
             <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem', lineHeight: 1.75 }}>
-              Connecting alumni across generations. Diamond Jubilee Matric. Hr. Sec. School, Villupuram. 
+              Connecting alumni across generations. Diamond Jubilee Matric. Hr. Sec. School, Villupuram.
               Fostering fellowship, empowering students, and building our community.
             </p>
             <a
@@ -52,22 +52,19 @@ export default function Footer() {
             <h5>Quick Links</h5>
             <ul className="list-unstyled mb-0">
               <li className="mb-2"><Link to="/">Home</Link></li>
-              <li className="mb-2"><Link to="/members">Members</Link></li>
+              <li className="mb-2"><Link to="/members">Members Directory</Link></li>
               <li className="mb-2"><Link to="/payment-status">Payment Status</Link></li>
-              <li className="mb-2"><Link to="/member/register">Join Association</Link></li>
-              <li className="mb-2"><Link to="/member/login">Member Login</Link></li>
+              <li className="mb-2"><Link to="/member/register">Register as Member</Link></li>
             </ul>
           </Col>
 
-          {/* ── Admin ── */}
+          {/* ── Portals ── */}
           <Col xs={6} md={2}>
-            <h5>Admin</h5>
+            <h5>Portals</h5>
             <ul className="list-unstyled mb-0">
-              <li className="mb-2"><Link to="/admin/login">Admin Login</Link></li>
-              <li className="mb-2"><Link to="/admin/dashboard">Dashboard</Link></li>
-              <li className="mb-2"><Link to="/admin/payments">Manage Payments</Link></li>
-              <li className="mb-2"><Link to="/admin/members">Manage Members</Link></li>
-              <li className="mb-2"><Link to="/admin/reports">Reports</Link></li>
+              <li className="mb-2"><Link to="/member/login">Member Login</Link></li>
+              <li className="mb-2"><Link to="/member/dashboard">Member Dashboard</Link></li>
+              <li className="mb-2"><Link to="/admin/login">Admin Sign In</Link></li>
             </ul>
           </Col>
 

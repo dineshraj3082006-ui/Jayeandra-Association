@@ -612,4 +612,91 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     const failBody = await failWh.json();
     assert.equal(failBody.recordedFailure, true);
   });
+
+  it('Vercel serverless adapters (api/index.js & api/razorpay/webhook.js) handle /api/health and raw-body HMAC webhooks', async () => {
+    const http = require('node:http');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const apiHandlerPath = require.resolve('../../api/index.js');
+    const whHandlerPath = require.resolve('../../api/razorpay/webhook.js');
+    delete require.cache[apiHandlerPath];
+    delete require.cache[whHandlerPath];
+
+    const apiHandler = require('../../api/index.js');
+    const whHandler = require('../../api/razorpay/webhook.js');
+    assert.equal(whHandler.config?.api?.bodyParser, false);
+
+    const apiServer = http.createServer((req, res) => apiHandler(req, res));
+    const whServer = http.createServer((req, res) => whHandler(req, res));
+    await new Promise((resolve) => apiServer.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => whServer.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const apiAddr = apiServer.address();
+      const whAddr = whServer.address();
+
+      const healthRes = await fetch(`http://127.0.0.1:${apiAddr.port}/api/health`);
+      assert.equal(healthRes.status, 200);
+      const healthJson = await healthRes.json();
+      assert.equal(healthJson.mode, 'test');
+
+      // Ensure raw Buffer HMAC verification works cleanly via api/razorpay/webhook.js
+      const whPayload = JSON.stringify({
+        event: 'payment.captured',
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_wh_serverless_001',
+              order_id: 'order_wh_serverless_001',
+              amount: 2500,
+              method: 'upi',
+              vpa: 'serverless@okicici',
+              notes: {
+                memberId: 'ALM002',
+                memberName: 'Member Two',
+                month: '10',
+                year: '2026',
+                weekKeys: JSON.stringify(['w1']),
+              },
+            },
+          },
+        },
+      });
+      const whSig = crypto
+        .createHmac('sha256', TEST_WEBHOOK_SECRET)
+        .update(Buffer.from(whPayload, 'utf8'))
+        .digest('hex');
+
+      const badRes = await fetch(`http://127.0.0.1:${whAddr.port}/api/razorpay/webhook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': 'deadbeef' },
+        body: whPayload,
+      });
+      assert.equal(badRes.status, 401);
+
+      const okRes = await fetch(`http://127.0.0.1:${whAddr.port}/api/razorpay/webhook`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-razorpay-signature': whSig,
+          'x-razorpay-event-id': 'evt_serverless_1',
+        },
+        body: whPayload,
+      });
+      assert.equal(okRes.status, 200);
+      const okJson = await okRes.json();
+      assert.equal(okJson.received, true);
+      assert.equal(okJson.processed, true);
+
+      const vercelCfg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../vercel.json'), 'utf8'));
+      assert.equal(vercelCfg.outputDirectory, 'build');
+      assert.ok(vercelCfg.rewrites.some((r) => r.source === '/api/razorpay/webhook'));
+      assert.ok(vercelCfg.rewrites.some((r) => r.source === '/api/(.*)'));
+    } finally {
+      await Promise.all([
+        new Promise((resolve) => apiServer.close(resolve)),
+        new Promise((resolve) => whServer.close(resolve)),
+      ]);
+    }
+  });
 });

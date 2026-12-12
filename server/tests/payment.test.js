@@ -246,6 +246,10 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
   let server;
   let baseUrl;
   let capturedOriginals = {};
+  let nextOrderCreateError = null;
+  let nextOrderFetchError = null;
+  let nextPaymentFetchError = null;
+  let nextPaymentCaptureError = null;
 
   before(async () => {
     for (const p of [envPath, authPath, servicePath, paymentRoutesPath, webhookRoutesPath, indexPath]) {
@@ -264,16 +268,40 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
       razorpay: {
         orders: {
           create: async (opts) => {
+            if (nextOrderCreateError) {
+              const err = nextOrderCreateError;
+              nextOrderCreateError = null;
+              throw err;
+            }
             const id = `order_mock_${nextSeq++}`;
             const order = { id, ...opts, status: 'created' };
             mockOrders.set(id, order);
             return order;
           },
-          fetch: async (id) => mockOrders.get(id) || null,
+          fetch: async (id) => {
+            if (nextOrderFetchError) {
+              const err = nextOrderFetchError;
+              nextOrderFetchError = null;
+              throw err;
+            }
+            return mockOrders.get(id) || null;
+          },
         },
         payments: {
-          fetch: async (id) => mockPayments.get(id) || null,
+          fetch: async (id) => {
+            if (nextPaymentFetchError) {
+              const err = nextPaymentFetchError;
+              nextPaymentFetchError = null;
+              throw err;
+            }
+            return mockPayments.get(id) || null;
+          },
           capture: async (id, amount, currency) => {
+            if (nextPaymentCaptureError) {
+              const err = nextPaymentCaptureError;
+              nextPaymentCaptureError = null;
+              throw err;
+            }
             const existing = mockPayments.get(id);
             const updated = { ...existing, amount, currency, status: 'captured' };
             mockPayments.set(id, updated);
@@ -613,6 +641,474 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     assert.equal(failBody.recordedFailure, true);
   });
 
+  it('maps upstream Razorpay 401 and 403 errors to 502 with secret-free diagnostic logs and no transaction record', async () => {
+    const cases = [
+      {
+        upstreamStatus: 401,
+        err: {
+          statusCode: 401,
+          error: {
+            code: 'BAD_REQUEST_ERROR',
+            description: 'Access Denied',
+            reason: 'invalid_api_key',
+            source: 'business',
+          },
+        },
+      },
+      {
+        upstreamStatus: 403,
+        err: {
+          statusCode: 403,
+          error: {
+            code: 'BAD_REQUEST_ERROR',
+            description: 'Access Denied',
+            reason: 'ip_not_allowed',
+            source: 'gateway',
+          },
+        },
+      },
+    ];
+
+    for (const { upstreamStatus, err } of cases) {
+      const txCountBefore = db.payment_transactions.length;
+      const loggedLines = [];
+      const origConsoleError = console.error;
+      console.error = (...args) => loggedLines.push(args.map(String).join(' '));
+      nextOrderCreateError = err;
+
+      try {
+        const res = await fetch(`${baseUrl}/api/payments/create-order`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+          body: JSON.stringify({ memberId: 'ALM002', month: 10, year: 2026, weekKeys: ['w1'] }),
+        });
+
+        assert.equal(res.status, 502);
+        const body = await res.json();
+        assert.equal(body.error, 'Payment gateway could not create the order at this time. Please try again later.');
+        assert.ok(!JSON.stringify(body).includes('Access Denied'));
+        assert.equal(db.payment_transactions.length, txCountBefore);
+
+        assert.equal(loggedLines.length, 1);
+        const parsed = JSON.parse(loggedLines[0]);
+        assert.equal(parsed.event, 'razorpay_order_create_failed');
+        assert.equal(parsed.step, 'razorpay.orders.create');
+        assert.equal(parsed.upstreamStatus, upstreamStatus);
+        assert.equal(parsed.errorCode, 'BAD_REQUEST_ERROR');
+        assert.equal(parsed.reason, err.error.reason);
+        assert.equal(parsed.source, err.error.source);
+        assert.equal(parsed.mode, 'test');
+        assert.ok(parsed.vercelRegion);
+
+        const rawLog = loggedLines[0];
+        for (const forbidden of [
+          TEST_SECRET,
+          TEST_WEBHOOK_SECRET,
+          'rzp_test_MockKey123',
+          'token-m2',
+          'Bearer',
+          'ALM002',
+          'Member Two',
+          'm2@example.com',
+          '9876543211',
+          'Access Denied',
+        ]) {
+          assert.ok(!rawLog.includes(forbidden), `Diagnostic log must not expose "${forbidden}"`);
+        }
+      } finally {
+        nextOrderCreateError = null;
+        console.error = origConsoleError;
+      }
+    }
+  });
+
+  it('maps upstream Razorpay 5xx errors to 502 without creating transaction records or exposing secrets', async () => {
+    const txCountBefore = db.payment_transactions.length;
+    const loggedLines = [];
+    const origConsoleError = console.error;
+    console.error = (...args) => loggedLines.push(args.map(String).join(' '));
+    nextOrderCreateError = {
+      statusCode: 503,
+      error: {
+        code: 'SERVER_ERROR',
+        description: 'Razorpay upstream service temporarily unavailable',
+        reason: 'upstream_timeout',
+        source: 'internal',
+      },
+    };
+
+    try {
+      const res = await fetch(`${baseUrl}/api/payments/create-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+        body: JSON.stringify({ memberId: 'ALM002', month: 10, year: 2026, weekKeys: ['w2'] }),
+      });
+
+      assert.equal(res.status, 502);
+      const body = await res.json();
+      assert.equal(body.error, 'Payment gateway could not create the order at this time. Please try again later.');
+      assert.ok(!JSON.stringify(body).includes('Razorpay upstream'));
+      assert.equal(db.payment_transactions.length, txCountBefore);
+
+      assert.equal(loggedLines.length, 1);
+      const parsed = JSON.parse(loggedLines[0]);
+      assert.equal(parsed.event, 'razorpay_order_create_failed');
+      assert.equal(parsed.step, 'razorpay.orders.create');
+      assert.equal(parsed.upstreamStatus, 503);
+      assert.equal(parsed.errorCode, 'SERVER_ERROR');
+      assert.equal(parsed.reason, 'upstream_timeout');
+      assert.equal(parsed.source, 'internal');
+      assert.equal(parsed.mode, 'test');
+      assert.ok(!loggedLines[0].includes(TEST_SECRET));
+      assert.ok(!loggedLines[0].includes('token-m2'));
+    } finally {
+      nextOrderCreateError = null;
+      console.error = origConsoleError;
+    }
+  });
+
+  it('maps Razorpay network failures without HTTP statusCode to 502 without leaking raw messages, credentials, or creating transactions', async () => {
+    const txCountBefore = db.payment_transactions.length;
+    const loggedLines = [];
+    const origConsoleError = console.error;
+    console.error = (...args) => loggedLines.push(args.map(String).join(' '));
+
+    const networkErr = new Error(
+      `connect ETIMEDOUT 52.74.12.34:443 key=${'rzp_test_MockKey123'} secret=${TEST_SECRET} auth=token-m2 member=ALM002`
+    );
+    networkErr.code = 'ETIMEDOUT';
+    nextOrderCreateError = networkErr;
+
+    try {
+      const res = await fetch(`${baseUrl}/api/payments/create-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+        body: JSON.stringify({ memberId: 'ALM002', month: 10, year: 2026, weekKeys: ['w3'] }),
+      });
+
+      assert.equal(res.status, 502);
+      const body = await res.json();
+      assert.equal(body.error, 'Payment gateway could not create the order at this time. Please try again later.');
+      assert.equal(db.payment_transactions.length, txCountBefore);
+
+      const rawBody = JSON.stringify(body);
+      for (const forbidden of [
+        'ETIMEDOUT',
+        '52.74.12.34',
+        TEST_SECRET,
+        'rzp_test_MockKey123',
+        'token-m2',
+        'Bearer',
+        'ALM002',
+      ]) {
+        assert.ok(!rawBody.includes(forbidden), `Client response must not expose "${forbidden}"`);
+      }
+
+      assert.equal(loggedLines.length, 1);
+      const parsed = JSON.parse(loggedLines[0]);
+      assert.equal(parsed.event, 'razorpay_order_create_failed');
+      assert.equal(parsed.step, 'razorpay.orders.create');
+      assert.equal(parsed.upstreamStatus, null);
+      assert.equal(parsed.errorCode, 'ETIMEDOUT');
+      assert.equal(parsed.reason, null);
+      assert.equal(parsed.source, null);
+      assert.equal(parsed.mode, 'test');
+      assert.ok(parsed.vercelRegion);
+
+      for (const forbidden of [
+        '52.74.12.34',
+        TEST_SECRET,
+        TEST_WEBHOOK_SECRET,
+        'rzp_test_MockKey123',
+        'token-m2',
+        'Bearer',
+        'ALM002',
+        'Member Two',
+        'm2@example.com',
+        '9876543211',
+        'w3',
+      ]) {
+        assert.ok(!loggedLines[0].includes(forbidden), `Diagnostic log must not expose "${forbidden}"`);
+      }
+    } finally {
+      nextOrderCreateError = null;
+      console.error = origConsoleError;
+    }
+  });
+
+  it('maps Razorpay SDK failures in /verify (orders.fetch and payments.capture) to 502 without leaking raw details', async () => {
+    const orderId = 'order_verify_err_001';
+    const payId = 'pay_verify_err_001';
+    mockOrders.set(orderId, {
+      id: orderId,
+      amount: 2500,
+      currency: 'INR',
+      status: 'created',
+      notes: {
+        memberId: 'ALM002',
+        memberName: 'Member Two',
+        month: '10',
+        year: '2026',
+        amountInr: '25',
+        weekKeys: JSON.stringify(['w4']),
+      },
+    });
+    mockPayments.set(payId, {
+      id: payId,
+      order_id: orderId,
+      amount: 2500,
+      currency: 'INR',
+      status: 'authorized',
+      method: 'upi',
+      vpa: 'success@razorpay',
+    });
+
+    const sig = crypto
+      .createHmac('sha256', TEST_SECRET)
+      .update(`${orderId}|${payId}`)
+      .digest('hex');
+
+    // Case 1: Network failure without statusCode during orders/payments fetch
+    const loggedFetch = [];
+    const origConsoleError = console.error;
+    console.error = (...args) => loggedFetch.push(args.map(String).join(' '));
+    const fetchErr = new Error('socket hang up host=api.razorpay.com token-m2');
+    fetchErr.code = 'ECONNRESET';
+    nextOrderFetchError = fetchErr;
+
+    try {
+      const res1 = await fetch(`${baseUrl}/api/payments/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+        body: JSON.stringify({
+          razorpay_order_id: orderId,
+          razorpay_payment_id: payId,
+          razorpay_signature: sig,
+        }),
+      });
+      assert.equal(res1.status, 502);
+      const body1 = await res1.json();
+      assert.equal(body1.verified, false);
+      assert.equal(body1.status, 'failed');
+      assert.equal(body1.error, 'Payment gateway could not verify the payment at this time. Please try again later.');
+      assert.ok(!JSON.stringify(body1).includes('ECONNRESET'));
+      assert.ok(!JSON.stringify(body1).includes('socket hang up'));
+
+      assert.equal(loggedFetch.length, 1);
+      const parsed1 = JSON.parse(loggedFetch[0]);
+      assert.equal(parsed1.event, 'razorpay_payment_fetch_failed');
+      assert.equal(parsed1.upstreamStatus, null);
+      assert.equal(parsed1.errorCode, 'ECONNRESET');
+      assert.ok(!loggedFetch[0].includes('socket hang up'));
+      assert.ok(!loggedFetch[0].includes(orderId));
+      assert.ok(!loggedFetch[0].includes(payId));
+      assert.ok(!loggedFetch[0].includes('token-m2'));
+    } finally {
+      nextOrderFetchError = null;
+      console.error = origConsoleError;
+    }
+
+    // Case 2: Razorpay 403 error during payments.capture
+    const loggedCapture = [];
+    console.error = (...args) => loggedCapture.push(args.map(String).join(' '));
+    nextPaymentCaptureError = {
+      statusCode: 403,
+      error: {
+        code: 'BAD_REQUEST_ERROR',
+        description: 'Access Denied during capture',
+        reason: 'capture_forbidden',
+        source: 'gateway',
+      },
+    };
+
+    try {
+      const res2 = await fetch(`${baseUrl}/api/payments/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+        body: JSON.stringify({
+          razorpay_order_id: orderId,
+          razorpay_payment_id: payId,
+          razorpay_signature: sig,
+        }),
+      });
+      assert.equal(res2.status, 502);
+      const body2 = await res2.json();
+      assert.equal(body2.verified, false);
+      assert.equal(body2.error, 'Payment gateway could not capture the authorized payment at this time. Please try again later.');
+      assert.ok(!JSON.stringify(body2).includes('Access Denied'));
+
+      assert.equal(loggedCapture.length, 1);
+      const parsed2 = JSON.parse(loggedCapture[0]);
+      assert.equal(parsed2.event, 'razorpay_payment_capture_failed');
+      assert.equal(parsed2.upstreamStatus, 403);
+      assert.equal(parsed2.reason, 'capture_forbidden');
+      assert.ok(!loggedCapture[0].includes('Access Denied'));
+      assert.ok(!loggedCapture[0].includes(payId));
+      assert.ok(!loggedCapture[0].includes('ALM002'));
+    } finally {
+      nextPaymentCaptureError = null;
+      console.error = origConsoleError;
+    }
+  });
+
+  it('maps razorpay.payments.fetch 403, network error without statusCode, and sanitizes/caps long diagnostic tokens', async () => {
+    const orderId = 'order_payfetch_err_001';
+    const payId = 'pay_payfetch_err_001';
+    mockOrders.set(orderId, {
+      id: orderId,
+      amount: 2500,
+      currency: 'INR',
+      status: 'created',
+      notes: {
+        memberId: 'ALM002',
+        memberName: 'Member Two',
+        month: '10',
+        year: '2026',
+        amountInr: '25',
+        weekKeys: JSON.stringify(['w4']),
+      },
+    });
+
+    const sig = crypto
+      .createHmac('sha256', TEST_SECRET)
+      .update(`${orderId}|${payId}`)
+      .digest('hex');
+
+    // Case 1: payments.fetch returns HTTP 403 with overly long / unsanitized metadata
+    const logged403 = [];
+    const origConsoleError = console.error;
+    console.error = (...args) => logged403.push(args.map(String).join(' '));
+    nextPaymentFetchError = {
+      statusCode: 403,
+      error: {
+        code: 'BAD REQUEST ERROR WITH SPACES ' + 'X'.repeat(80),
+        description: 'Access Denied fetching payment',
+        reason: 'payment_lookup\nwith\tbad chars ' + 'Y'.repeat(80),
+        source: 'gateway/edge node ' + 'Z'.repeat(60),
+      },
+    };
+
+    try {
+      const res1 = await fetch(`${baseUrl}/api/payments/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+        body: JSON.stringify({
+          razorpay_order_id: orderId,
+          razorpay_payment_id: payId,
+          razorpay_signature: sig,
+        }),
+      });
+      assert.equal(res1.status, 502);
+      const body1 = await res1.json();
+      assert.equal(body1.verified, false);
+      assert.equal(body1.status, 'failed');
+      assert.equal(body1.error, 'Payment gateway could not verify the payment at this time. Please try again later.');
+      assert.ok(!JSON.stringify(body1).includes('Access Denied'));
+
+      assert.equal(logged403.length, 1);
+      const parsed1 = JSON.parse(logged403[0]);
+      assert.equal(parsed1.event, 'razorpay_payment_fetch_failed');
+      assert.equal(parsed1.step, 'razorpay.orders_payments.fetch');
+      assert.equal(parsed1.upstreamStatus, 403);
+      assert.ok(parsed1.errorCode && parsed1.errorCode.length <= 48);
+      assert.match(parsed1.errorCode, /^[A-Za-z0-9_.-]+$/);
+      assert.ok(parsed1.reason && parsed1.reason.length <= 48);
+      assert.match(parsed1.reason, /^[A-Za-z0-9_.-]+$/);
+      assert.ok(parsed1.source && parsed1.source.length <= 32);
+      assert.match(parsed1.source, /^[A-Za-z0-9_.-]+$/);
+      assert.ok(!logged403[0].includes('Access Denied'));
+      assert.ok(!logged403[0].includes(payId));
+      assert.ok(!logged403[0].includes(orderId));
+      assert.ok(!logged403[0].includes('ALM002'));
+      assert.ok(!logged403[0].includes('token-m2'));
+    } finally {
+      nextPaymentFetchError = null;
+      console.error = origConsoleError;
+    }
+
+    // Case 2: payments.fetch fails with a network error having no HTTP statusCode
+    const loggedNet = [];
+    console.error = (...args) => loggedNet.push(args.map(String).join(' '));
+    const netErr = new Error('read ENETUNREACH 52.74.12.34:443 Bearer token-m2');
+    netErr.code = 'ENETUNREACH';
+    nextPaymentFetchError = netErr;
+
+    try {
+      const res2 = await fetch(`${baseUrl}/api/payments/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+        body: JSON.stringify({
+          razorpay_order_id: orderId,
+          razorpay_payment_id: payId,
+          razorpay_signature: sig,
+        }),
+      });
+      assert.equal(res2.status, 502);
+      const body2 = await res2.json();
+      assert.equal(body2.verified, false);
+      assert.equal(body2.status, 'failed');
+      assert.equal(body2.error, 'Payment gateway could not verify the payment at this time. Please try again later.');
+      assert.ok(!JSON.stringify(body2).includes('ENETUNREACH'));
+      assert.ok(!JSON.stringify(body2).includes('52.74.12.34'));
+
+      assert.equal(loggedNet.length, 1);
+      const parsed2 = JSON.parse(loggedNet[0]);
+      assert.equal(parsed2.event, 'razorpay_payment_fetch_failed');
+      assert.equal(parsed2.upstreamStatus, null);
+      assert.equal(parsed2.errorCode, 'ENETUNREACH');
+      assert.equal(parsed2.reason, null);
+      assert.equal(parsed2.source, null);
+      assert.ok(!loggedNet[0].includes('52.74.12.34'));
+      assert.ok(!loggedNet[0].includes(payId));
+      assert.ok(!loggedNet[0].includes(orderId));
+      assert.ok(!loggedNet[0].includes('token-m2'));
+    } finally {
+      nextPaymentFetchError = null;
+      console.error = origConsoleError;
+    }
+  });
+
+  it('rejects malformed create-order requests with 400 and preserves successful 201 order creation', async () => {
+    const txCountBeforeBad = db.payment_transactions.length;
+    const badRes = await fetch(`${baseUrl}/api/payments/create-order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+      body: JSON.stringify({ memberId: 'ALM002', month: 13, year: 2026 }),
+    });
+    assert.equal(badRes.status, 400);
+    assert.equal(db.payment_transactions.length, txCountBeforeBad);
+
+    const invalidAmountRes = await fetch(`${baseUrl}/api/payments/create-order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+      body: JSON.stringify({ memberId: 'ALM002', month: 10, year: 2026, amount: 500 }),
+    });
+    assert.equal(invalidAmountRes.status, 400);
+    assert.equal(db.payment_transactions.length, txCountBeforeBad);
+
+    const zeroAmountRes = await fetch(`${baseUrl}/api/payments/create-order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+      body: JSON.stringify({ memberId: 'ALM002', month: 10, year: 2026, amount: 0 }),
+    });
+    assert.equal(zeroAmountRes.status, 400);
+    assert.equal(db.payment_transactions.length, txCountBeforeBad);
+
+    const okRes = await fetch(`${baseUrl}/api/payments/create-order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+      body: JSON.stringify({ memberId: 'ALM002', month: 10, year: 2026, weekKeys: ['w1'] }),
+    });
+    assert.equal(okRes.status, 201);
+    const okBody = await okRes.json();
+    assert.ok(okBody.orderId.startsWith('order_mock_'));
+    assert.equal(okBody.amount, 25);
+    assert.equal(okBody.amountInPaise, 2500);
+    assert.equal(okBody.currency, 'INR');
+    assert.equal(okBody.mode, 'test');
+    assert.equal(db.payment_transactions.length, txCountBeforeBad + 1);
+  });
+
   it('Vercel serverless adapters (api/index.js & api/razorpay/webhook.js) handle /api/health and raw-body HMAC webhooks', async () => {
     const http = require('node:http');
     const fs = require('node:fs');
@@ -697,6 +1193,55 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
         new Promise((resolve) => apiServer.close(resolve)),
         new Promise((resolve) => whServer.close(resolve)),
       ]);
+    }
+  });
+});
+
+describe('Environment Variable Normalization', () => {
+  it('cleanEnvValue trims whitespace and strips matching surrounding quotes without corrupting valid values', () => {
+    const resolvedEnvPath = require.resolve('../config/env');
+    const prevCache = require.cache[resolvedEnvPath];
+    const savedKeys = [
+      'RAZORPAY_KEY_ID',
+      'RAZORPAY_KEY_SECRET',
+      'RAZORPAY_WEBHOOK_SECRET',
+      'SUPABASE_URL',
+      'SUPABASE_SERVICE_ROLE_KEY',
+      'SUPABASE_ANON_KEY',
+    ];
+    const savedValues = Object.fromEntries(savedKeys.map((k) => [k, process.env[k]]));
+
+    try {
+      delete require.cache[resolvedEnvPath];
+      process.env.RAZORPAY_KEY_ID = '  "rzp_test_QuotedKey123"  ';
+      process.env.RAZORPAY_KEY_SECRET = "  'secret_quoted_456'  ";
+      process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec_plain_789 ';
+      process.env.SUPABASE_URL = '"https://example.supabase.co/"';
+      process.env.SUPABASE_SERVICE_ROLE_KEY = " 'sb_secret_abc' ";
+      process.env.SUPABASE_ANON_KEY = 'sb_anon_plain';
+
+      const envMod = require('../config/env');
+      assert.equal(envMod.cleanEnvValue('rzp_test_Plain'), 'rzp_test_Plain');
+      assert.equal(envMod.cleanEnvValue('  "rzp_test_Double"  '), 'rzp_test_Double');
+      assert.equal(envMod.cleanEnvValue(" 'rzp_test_Single' "), 'rzp_test_Single');
+      assert.equal(envMod.cleanEnvValue(''), '');
+      assert.equal(envMod.cleanEnvValue(undefined), '');
+      assert.equal(envMod.cleanEnvValue('"mismatched\''), '"mismatched\'');
+
+      assert.equal(envMod.razorpayKeyId, 'rzp_test_QuotedKey123');
+      assert.equal(envMod.razorpayKeySecret, 'secret_quoted_456');
+      assert.equal(envMod.razorpayWebhookSecret, 'whsec_plain_789');
+      assert.equal(envMod.supabaseUrl, 'https://example.supabase.co');
+      assert.equal(envMod.supabaseKey, 'sb_secret_abc');
+      assert.equal(envMod.supabaseAnonKey, 'sb_anon_plain');
+      assert.equal(envMod.isTestMode, true);
+    } finally {
+      for (const key of savedKeys) {
+        if (savedValues[key] === undefined) delete process.env[key];
+        else process.env[key] = savedValues[key];
+      }
+      if (prevCache) require.cache[resolvedEnvPath] = prevCache;
+      else delete require.cache[resolvedEnvPath];
     }
   });
 });

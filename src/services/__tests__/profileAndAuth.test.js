@@ -14,8 +14,11 @@ import LoginPage from '../../pages/admin/LoginPage';
 import HomePage from '../../pages/public/HomePage';
 
 import PaymentStatusPage from '../../pages/public/PaymentStatusPage';
+import { fetchVerifiedPaymentStatus } from '../upiGatewayService';
 
 const mockRpc = jest.fn();
+const mockGetSession = jest.fn(() => Promise.resolve({ data: { session: null }, error: null }));
+const mockRefreshSession = jest.fn(() => Promise.resolve({ data: { session: null }, error: null }));
 
 jest.mock('../../supabase', () => {
   const makeChannel = () => {
@@ -41,7 +44,8 @@ jest.mock('../../supabase', () => {
       auth: {
         signUp: () => Promise.resolve({ data: { user: null }, error: null }),
         signInWithPassword: () => Promise.resolve({ data: { user: null }, error: null }),
-        getSession: () => Promise.resolve({ data: { session: null }, error: null }),
+        getSession: (...args) => mockGetSession(...args),
+        refreshSession: (...args) => mockRefreshSession(...args),
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       },
       rpc: (...args) => mockRpc(...args),
@@ -305,5 +309,142 @@ describe('Admin LoginPage Security Hardening', () => {
     expect(passwordInput.value).toBe('');
     expect(screen.queryByText(/Auto-fill/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/association@123/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('UPI Gateway Token Refresh & 401 Retry Regression', () => {
+  test('refreshes near-expired token proactively and retries once on HTTP 401', async () => {
+    const originalFetch = global.fetch;
+    const expiredEpochSec = Math.floor(Date.now() / 1000) - 30;
+    mockGetSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: 'stale-jwt-token',
+          expires_at: expiredEpochSec,
+        },
+      },
+      error: null,
+    });
+    mockRefreshSession
+      .mockResolvedValueOnce({
+        data: { session: { access_token: 'refreshed-jwt-1' } },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { session: { access_token: 'refreshed-jwt-2' } },
+        error: null,
+      });
+
+    const fetchCalls = [];
+    global.fetch = jest.fn(async (_url, opts) => {
+      fetchCalls.push(opts?.headers?.Authorization);
+      if (fetchCalls.length === 1) {
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ error: 'Invalid or expired session token.' }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ outstandingBalance: 75, transactions: [] }),
+      };
+    });
+
+    try {
+      const result = await fetchVerifiedPaymentStatus({ memberId: 'ALM001', month: 12, year: 2026 });
+      expect(result.outstandingBalance).toBe(75);
+      expect(fetchCalls).toEqual(['Bearer refreshed-jwt-1', 'Bearer refreshed-jwt-2']);
+      expect(mockRefreshSession).toHaveBeenCalledTimes(2);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});
+
+describe('Frontend Supabase Initialization & Placeholder Guard', () => {
+  test('never connects to placeholder.supabase.co when env vars are missing and returns clear config error', async () => {
+    const prevUrl = process.env.REACT_APP_SUPABASE_URL;
+    const prevKey = process.env.REACT_APP_SUPABASE_ANON_KEY;
+    const origError = console.error;
+    const logged = [];
+    console.error = (...args) => logged.push(args.join(' '));
+
+    delete process.env.REACT_APP_SUPABASE_URL;
+    delete process.env.REACT_APP_SUPABASE_ANON_KEY;
+
+    try {
+      let supaModule;
+      const createClientSpy = jest.fn();
+
+      jest.isolateModules(() => {
+        jest.unmock('../../supabase');
+        jest.doMock('@supabase/supabase-js', () => ({ createClient: createClientSpy }));
+        supaModule = require('../../supabase');
+      });
+
+      expect(supaModule.isSupabaseConfigured).toBe(false);
+      expect(supaModule.getSupabaseConfigError()).toBe(supaModule.SUPABASE_CONFIG_ERROR);
+      expect(createClientSpy).not.toHaveBeenCalled();
+      expect(logged.some((msg) => msg.includes('REACT_APP_SUPABASE_URL'))).toBe(true);
+
+      const sessionRes = await supaModule.supabase.auth.getSession();
+      expect(sessionRes).toEqual({ data: { session: null }, error: null });
+
+      const signInRes = await supaModule.supabase.auth.signInWithPassword({
+        email: 'member@example.com',
+        password: 'password123',
+      });
+      expect(signInRes.error).toBeInstanceOf(Error);
+      expect(signInRes.error.code).toBe('SUPABASE_NOT_CONFIGURED');
+      expect(signInRes.error.message).toBe(supaModule.SUPABASE_CONFIG_ERROR);
+
+      const rpcRes = await supaModule.supabase.rpc('get_public_home_summary');
+      expect(rpcRes.error.code).toBe('SUPABASE_NOT_CONFIGURED');
+    } finally {
+      console.error = origError;
+      if (prevUrl === undefined) delete process.env.REACT_APP_SUPABASE_URL;
+      else process.env.REACT_APP_SUPABASE_URL = prevUrl;
+      if (prevKey === undefined) delete process.env.REACT_APP_SUPABASE_ANON_KEY;
+      else process.env.REACT_APP_SUPABASE_ANON_KEY = prevKey;
+    }
+  });
+
+  test('normalizes quoted REACT_APP_SUPABASE_* values and initializes real client when configured', () => {
+    const prevUrl = process.env.REACT_APP_SUPABASE_URL;
+    const prevKey = process.env.REACT_APP_SUPABASE_ANON_KEY;
+
+    process.env.REACT_APP_SUPABASE_URL = ' "https://msderwhvfqztqhfwcyjc.supabase.co/" ';
+    process.env.REACT_APP_SUPABASE_ANON_KEY = " 'public-anon-test-key' ";
+
+    try {
+      let supaModule;
+      const mockClient = { auth: { getSession: jest.fn() } };
+      const createClientSpy = jest.fn(() => mockClient);
+
+      jest.isolateModules(() => {
+        jest.unmock('../../supabase');
+        jest.doMock('@supabase/supabase-js', () => ({ createClient: createClientSpy }));
+        supaModule = require('../../supabase');
+      });
+
+      expect(supaModule.isSupabaseConfigured).toBe(true);
+      expect(supaModule.getSupabaseConfigError()).toBe('');
+      expect(createClientSpy).toHaveBeenCalledTimes(1);
+      expect(createClientSpy).toHaveBeenCalledWith(
+        'https://msderwhvfqztqhfwcyjc.supabase.co',
+        'public-anon-test-key',
+        expect.objectContaining({
+          auth: { persistSession: true, autoRefreshToken: true },
+        })
+      );
+      expect(supaModule.supabase).toBe(mockClient);
+    } finally {
+      if (prevUrl === undefined) delete process.env.REACT_APP_SUPABASE_URL;
+      else process.env.REACT_APP_SUPABASE_URL = prevUrl;
+      if (prevKey === undefined) delete process.env.REACT_APP_SUPABASE_ANON_KEY;
+      else process.env.REACT_APP_SUPABASE_ANON_KEY = prevKey;
+    }
   });
 });

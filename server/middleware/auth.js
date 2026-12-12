@@ -1,4 +1,4 @@
-const { supabase } = require('../config/env');
+const { supabase, supabaseAuthClient } = require('../config/env');
 
 async function resolveAuthoritativeAdmin(authUser, linkedMember) {
   // Never trust user-editable authUser.user_metadata.role.
@@ -58,22 +58,57 @@ async function requireAuth(req, res, next) {
       return res.status(401).json({ error: 'Authentication required. Please sign in to continue.' });
     }
 
-    const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data?.user) {
+    const authClient = supabaseAuthClient || supabase;
+    const { data, error } = await authClient.auth.getUser(token);
+    if (error) {
+      const errMsg = String(error.message || '');
+      if (/invalid api key|failed to fetch|fetch failed|enotfound|econnrefused/i.test(errMsg)) {
+        console.error('[auth] Supabase upstream configuration/network error:', error.status || 'network');
+        return res.status(503).json({
+          error: 'Authentication backend is misconfigured or unreachable. Verify SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY / SUPABASE_ANON_KEY.',
+        });
+      }
+      return res.status(401).json({ error: 'Invalid or expired session token. Please sign in again.' });
+    }
+    if (!data?.user) {
       return res.status(401).json({ error: 'Invalid or expired session token. Please sign in again.' });
     }
 
     const authUser = data.user;
-    const cleanEmail = (authUser.email || '').trim().toLowerCase();
+    const cleanEmail = String(authUser.email || '').trim().toLowerCase();
+    const isEmailConfirmed = Boolean(authUser.email_confirmed_at || authUser.confirmed_at);
 
-    const { data: member } = await supabase
-      .from('members')
-      .select('*')
-      .or(`user_id.eq.${authUser.id},email.ilike.${cleanEmail}`)
-      .maybeSingle();
+    let member = null;
+    if (authUser.id) {
+      const { data: byUidRows } = await supabase
+        .from('members')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .limit(1);
+      member = Array.isArray(byUidRows) ? byUidRows[0] || null : byUidRows || null;
+    }
+
+    // Only allow fallback matching of a unique unlinked profile when email ownership is verified
+    if (!member && cleanEmail && isEmailConfirmed) {
+      const { data: fallbackRows, error: fallbackErr } = await supabase
+        .from('members')
+        .select('*')
+        .eq('email', cleanEmail)
+        .is('user_id', null)
+        .limit(2);
+
+      if (!fallbackErr && Array.isArray(fallbackRows)) {
+        if (fallbackRows.length === 1 && !fallbackRows[0].user_id) {
+          member = fallbackRows[0];
+        } else if (fallbackRows.length > 1) {
+          console.warn('[auth] Multiple unlinked member profiles matched verified email; failing closed.');
+        }
+      }
+    }
 
     const safeMember =
-      member && (!member.user_id || member.user_id === authUser.id)
+      member &&
+      (member.user_id === authUser.id || (!member.user_id && isEmailConfirmed))
         ? member
         : null;
 

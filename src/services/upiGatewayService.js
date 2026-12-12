@@ -43,14 +43,66 @@ export function getGatewayConfig() {
   };
 }
 
-async function getAuthHeaders() {
-  const { data } = await supabase.auth.getSession();
-  const token = data?.session?.access_token || '';
+async function getValidAccessToken(forceRefresh = false) {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const session = data?.session || null;
+    const expiresAtMs = session?.expires_at ? Number(session.expires_at) * 1000 : 0;
+    const isExpiredOrSoon = Boolean(expiresAtMs && expiresAtMs <= Date.now() + 60 * 1000);
+
+    if (
+      (forceRefresh || !session?.access_token || isExpiredOrSoon) &&
+      typeof supabase.auth.refreshSession === 'function'
+    ) {
+      const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+      if (!refreshErr && refreshed?.session?.access_token) {
+        return refreshed.session.access_token;
+      }
+      if (isExpiredOrSoon || forceRefresh) {
+        return '';
+      }
+    }
+
+    return session?.access_token || '';
+  } catch {
+    return '';
+  }
+}
+
+async function getAuthHeaders(forceRefresh = false) {
+  const token = await getValidAccessToken(forceRefresh);
   const headers = { 'Content-Type': 'application/json' };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
   return headers;
+}
+
+async function fetchWithAuthRetry(url, init = {}) {
+  const firstHeaders = await getAuthHeaders(false);
+  let res = await fetch(url, {
+    ...init,
+    headers: {
+      ...firstHeaders,
+      ...(init.headers || {}),
+    },
+  });
+
+  if (res.status === 401) {
+    const freshToken = await getValidAccessToken(true);
+    if (freshToken) {
+      res = await fetch(url, {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(init.headers || {}),
+          Authorization: `Bearer ${freshToken}`,
+        },
+      });
+    }
+  }
+
+  return res;
 }
 
 export async function checkBackendHealth() {
@@ -100,21 +152,22 @@ export function getUnpaidWeeksForTarget(existingPayment, requestedWeekKeys) {
  */
 export async function fetchVerifiedPaymentStatus({ memberId, month, year }) {
   const { apiBaseUrl } = getGatewayConfig();
-  const headers = await getAuthHeaders();
   const params = new URLSearchParams({
     memberId: String(memberId),
     month: String(month),
     year: String(year),
   });
 
-  const res = await fetch(`${apiBaseUrl}/api/payments/status?${params.toString()}`, {
+  const res = await fetchWithAuthRetry(`${apiBaseUrl}/api/payments/status?${params.toString()}`, {
     method: 'GET',
-    headers,
   });
 
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data?.error || 'Could not retrieve payment status.');
+    const err = new Error(data?.error || 'Could not retrieve payment status.');
+    err.status = res.status;
+    if (res.status === 401) err.authExpired = true;
+    throw err;
   }
   return data;
 }
@@ -122,10 +175,8 @@ export async function fetchVerifiedPaymentStatus({ memberId, month, year }) {
 async function reportAttemptOutcome({ memberId, month, year, weekKeys, amount, orderId, paymentId, status, reason }) {
   try {
     const { apiBaseUrl } = getGatewayConfig();
-    const headers = await getAuthHeaders();
-    await fetch(`${apiBaseUrl}/api/payments/mark-failed`, {
+    await fetchWithAuthRetry(`${apiBaseUrl}/api/payments/mark-failed`, {
       method: 'POST',
-      headers,
       body: JSON.stringify({ memberId, month, year, weekKeys, amount, orderId, paymentId, status, reason }),
     });
   } catch {
@@ -166,10 +217,8 @@ export async function prepareUpiOrder({ member, month, year, weekKeys, customAmo
 
   // Attempt 1: Local / Deployed Express Backend (official Razorpay Node SDK)
   try {
-    const headers = await getAuthHeaders();
-    const res = await fetch(`${config.apiBaseUrl}/api/payments/create-order`, {
+    const res = await fetchWithAuthRetry(`${config.apiBaseUrl}/api/payments/create-order`, {
       method: 'POST',
-      headers,
       body: JSON.stringify({
         memberId: member.memberId,
         month,
@@ -181,7 +230,10 @@ export async function prepareUpiOrder({ member, month, year, weekKeys, customAmo
 
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data?.error || `Order creation failed (HTTP ${res.status})`);
+      const err = new Error(data?.error || `Order creation failed (HTTP ${res.status})`);
+      err.status = res.status;
+      if (res.status === 401) err.authExpired = true;
+      throw err;
     }
 
     return {
@@ -324,10 +376,8 @@ export async function launchRazorpayUpiCheckout({ orderInfo, member, month, year
           if (onStateChange) onStateChange('processing');
 
           if (orderInfo.provider === 'razorpay_express') {
-            const headers = await getAuthHeaders();
-            const verifyRes = await fetch(`${config.apiBaseUrl}/api/payments/verify`, {
+            const verifyRes = await fetchWithAuthRetry(`${config.apiBaseUrl}/api/payments/verify`, {
               method: 'POST',
-              headers,
               body: JSON.stringify({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
@@ -341,7 +391,10 @@ export async function launchRazorpayUpiCheckout({ orderInfo, member, month, year
 
             const data = await verifyRes.json();
             if (!verifyRes.ok || !data?.verified) {
-              throw new Error(data?.error || 'Backend payment signature verification failed.');
+              const err = new Error(data?.error || 'Backend payment signature verification failed.');
+              err.status = verifyRes.status;
+              if (verifyRes.status === 401) err.authExpired = true;
+              throw err;
             }
 
             if (onStateChange) onStateChange('successful');

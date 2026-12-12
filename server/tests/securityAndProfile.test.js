@@ -158,6 +158,42 @@ describe('Phase 1.1 Express Auth, Privacy, Approval, Revocation & Concurrency Te
         school_group: 'Commerce',
         is_active: false,
       },
+      {
+        id: 'uuid-m3-unlinked',
+        user_id: null,
+        member_id: 'ALM003',
+        name: 'Unlinked Unique',
+        email: 'unlinked-unique@example.com',
+        phone: '9876543212',
+        role: 'member',
+        batch: '2020',
+        school_group: 'Computer Science',
+        is_active: true,
+      },
+      {
+        id: 'uuid-m4-dup1',
+        user_id: null,
+        member_id: 'ALM004',
+        name: 'Duplicate Unlinked One',
+        email: 'unlinked-dup@example.com',
+        phone: '9876543213',
+        role: 'member',
+        batch: '2021',
+        school_group: 'Commerce',
+        is_active: true,
+      },
+      {
+        id: 'uuid-m5-dup2',
+        user_id: null,
+        member_id: 'ALM005',
+        name: 'Duplicate Unlinked Two',
+        email: 'unlinked-dup@example.com',
+        phone: '9876543214',
+        role: 'member',
+        batch: '2021',
+        school_group: 'Commerce',
+        is_active: true,
+      },
     ],
     payments: [
       {
@@ -179,14 +215,39 @@ describe('Phase 1.1 Express Auth, Privacy, Approval, Revocation & Concurrency Te
     ],
   };
 
+  const queryLog = [];
+  let forceEmailFallbackError = false;
+
   function makeSupabaseQuery(table) {
-    const state = { filters: [], neqFilters: [], op: 'select', payload: null, singleMode: null, limitNum: null };
+    const state = {
+      filters: [],
+      neqFilters: [],
+      colsQueried: [],
+      op: 'select',
+      payload: null,
+      singleMode: null,
+      limitNum: null,
+    };
     const builder = {
       select() { return builder; },
-      eq(col, val) { state.filters.push((r) => r[col] === val); return builder; },
-      neq(col, val) { state.neqFilters.push((r) => r[col] !== val); return builder; },
+      eq(col, val) {
+        state.colsQueried.push(`eq:${col}`);
+        state.filters.push((r) => r[col] === val);
+        return builder;
+      },
+      neq(col, val) {
+        state.colsQueried.push(`neq:${col}`);
+        state.neqFilters.push((r) => r[col] !== val);
+        return builder;
+      },
+      is(col, val) {
+        state.colsQueried.push(`is:${col}`);
+        state.filters.push((r) => (val === null ? r[col] === null || r[col] === undefined : r[col] === val));
+        return builder;
+      },
       in() { return builder; },
       or(expr) {
+        state.colsQueried.push('or');
         const parts = expr.split(',').map((p) => p.trim());
         state.filters.push((row) =>
           parts.some((part) => {
@@ -203,6 +264,10 @@ describe('Phase 1.1 Express Auth, Privacy, Approval, Revocation & Concurrency Te
       maybeSingle() { state.singleMode = 'maybe'; return builder; },
       single() { state.singleMode = 'single'; return builder; },
       then(resolve) {
+        queryLog.push({ table, op: state.op, colsQueried: [...state.colsQueried] });
+        if (forceEmailFallbackError && table === 'members' && state.colsQueried.includes('eq:email')) {
+          return Promise.resolve({ data: null, error: { message: 'Simulated fallback DB error' } }).then(resolve);
+        }
         const rows = db[table] || [];
         const matches = rows.filter(
           (r) => state.filters.every((fn) => fn(r)) && state.neqFilters.every((fn) => fn(r))
@@ -271,7 +336,30 @@ describe('Phase 1.1 Express Auth, Privacy, Approval, Revocation & Concurrency Te
                   // Stale JWT still carries app_metadata.role = 'admin', but admin_users is inactive & revoked!
                   app_metadata: { role: 'admin' },
                 },
+                'token-unlinked-confirmed': {
+                  id: 'auth-u3',
+                  email: '  UNLINKED-UNIQUE@Example.com ',
+                  email_confirmed_at: '2026-12-01T00:00:00Z',
+                  user_metadata: {},
+                  app_metadata: {},
+                },
+                'token-unlinked-duplicate': {
+                  id: 'auth-u4',
+                  email: 'unlinked-dup@example.com',
+                  confirmed_at: '2026-12-01T00:00:00Z',
+                  user_metadata: {},
+                  app_metadata: {},
+                },
+                'token-unlinked-unconfirmed': {
+                  id: 'auth-u5',
+                  email: 'unlinked-unique@example.com',
+                  user_metadata: {},
+                  app_metadata: {},
+                },
               };
+              if (token === 'trigger-invalid-api-key') {
+                return { data: { user: null }, error: { status: 401, message: 'Invalid API key' } };
+              }
               const u = map[token];
               return u ? { data: { user: u }, error: null } : { data: { user: null }, error: { message: 'Invalid' } };
             },
@@ -432,5 +520,83 @@ describe('Phase 1.1 Express Auth, Privacy, Approval, Revocation & Concurrency Te
     assert.match(sql, /REVOKE ALL ON FUNCTION public\.is_admin\(\) FROM PUBLIC, anon/i);
     assert.match(sql, /REVOKE ALL ON FUNCTION public\.link_my_member_profile\(\) FROM PUBLIC, anon/i);
     assert.match(sql, /REVOKE ALL ON FUNCTION public\.next_member_id\(\) FROM PUBLIC, anon/i);
+
+    // Prerequisite migration safely provisions notification_logs with RLS enabled and no anon grants
+    const preSql = fs.readFileSync(
+      path.resolve(__dirname, '../../supabase/migrations/20261212145900_create_notification_logs.sql'),
+      'utf8'
+    );
+    assert.match(preSql, /CREATE TABLE IF NOT EXISTS public\.notification_logs/i);
+    assert.match(preSql, /ENABLE ROW LEVEL SECURITY/i);
+    assert.doesNotMatch(preSql, /GRANT\s+ALL.*\bTO\s+anon\b/i);
+  });
+
+  it('9) Distinguishes upstream Supabase Invalid API key (503) from invalid/expired user JWT (401)', async () => {
+    const misconfigRes = await fetch(`${baseUrl}/api/payments/status?memberId=ALM001&month=12&year=2026`, {
+      headers: { Authorization: 'Bearer trigger-invalid-api-key' },
+    });
+    assert.equal(misconfigRes.status, 503);
+
+    const expiredRes = await fetch(`${baseUrl}/api/payments/status?memberId=ALM001&month=12&year=2026`, {
+      headers: { Authorization: 'Bearer bad-jwt-token' },
+    });
+    assert.equal(expiredRes.status, 401);
+  });
+
+  it('10) Deterministic unlinked-member fallback: resolves unique confirmed profile, fails closed on duplicates/unconfirmed/errors, and skips fallback when user_id linked', async () => {
+    // 1. Confirmed email with exactly one unlinked profile resolves cleanly (even with case/whitespace differences)
+    const uniqueRes = await fetch(`${baseUrl}/api/members/me`, {
+      headers: { Authorization: 'Bearer token-unlinked-confirmed' },
+    });
+    assert.equal(uniqueRes.status, 200);
+    const uniqueBody = await uniqueRes.json();
+    assert.equal(uniqueBody.member.member_id, 'ALM003');
+
+    // 2. Confirmed email matching multiple unlinked profiles fails closed
+    const dupMeRes = await fetch(`${baseUrl}/api/members/me`, {
+      headers: { Authorization: 'Bearer token-unlinked-duplicate' },
+    });
+    assert.equal(dupMeRes.status, 404);
+    const dupPayRes = await fetch(`${baseUrl}/api/payments/status?memberId=ALM004&month=12&year=2026`, {
+      headers: { Authorization: 'Bearer token-unlinked-duplicate' },
+    });
+    assert.equal(dupPayRes.status, 403);
+
+    // 3. Unconfirmed email cannot use the unlinked-profile fallback
+    const unconfirmedMeRes = await fetch(`${baseUrl}/api/members/me`, {
+      headers: { Authorization: 'Bearer token-unlinked-unconfirmed' },
+    });
+    assert.equal(unconfirmedMeRes.status, 404);
+    const unconfirmedPayRes = await fetch(`${baseUrl}/api/payments/status?memberId=ALM003&month=12&year=2026`, {
+      headers: { Authorization: 'Bearer token-unlinked-unconfirmed' },
+    });
+    assert.equal(unconfirmedPayRes.status, 403);
+
+    // 4. Already-linked user_id resolves without executing any email fallback query
+    queryLog.length = 0;
+    const linkedRes = await fetch(`${baseUrl}/api/members/me`, {
+      headers: { Authorization: 'Bearer token-member' },
+    });
+    assert.equal(linkedRes.status, 200);
+    const linkedBody = await linkedRes.json();
+    assert.equal(linkedBody.member.member_id, 'ALM001');
+    const memberSelects = queryLog.filter((q) => q.table === 'members' && q.op === 'select');
+    assert.ok(memberSelects.some((q) => q.colsQueried.includes('eq:user_id')));
+    assert.equal(memberSelects.some((q) => q.colsQueried.includes('eq:email')), false);
+
+    // 5. Fallback database query error does not authorize a member
+    forceEmailFallbackError = true;
+    try {
+      const errMeRes = await fetch(`${baseUrl}/api/members/me`, {
+        headers: { Authorization: 'Bearer token-unlinked-confirmed' },
+      });
+      assert.equal(errMeRes.status, 404);
+      const errPayRes = await fetch(`${baseUrl}/api/payments/status?memberId=ALM003&month=12&year=2026`, {
+        headers: { Authorization: 'Bearer token-unlinked-confirmed' },
+      });
+      assert.equal(errPayRes.status, 403);
+    } finally {
+      forceEmailFallbackError = false;
+    }
   });
 });

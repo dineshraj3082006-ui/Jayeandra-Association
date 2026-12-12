@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Container, Card, Form, Button, Spinner, Alert } from 'react-bootstrap';
 import { Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
-import { supabase } from '../../supabase';
+import { supabase, isSupabaseConfigured, SUPABASE_CONFIG_ERROR } from '../../supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   FaEnvelope, FaLock, FaSignInAlt, FaInfoCircle,
@@ -23,6 +23,7 @@ export default function MemberLoginPage() {
 
   const promptMessage = location.state?.message || '';
   const redirectTarget = location.state?.from || '/member/dashboard';
+  const configError = isSupabaseConfigured === false ? SUPABASE_CONFIG_ERROR : '';
 
   // If already logged in as Member, redirect directly to dashboard
   if (isAuthenticated && !isAdmin) {
@@ -40,6 +41,10 @@ export default function MemberLoginPage() {
   }
 
   async function handleForgotPassword() {
+    if (configError) {
+      setError(configError);
+      return;
+    }
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) {
       setError('Please enter your email address above first, then click "Forgot Password".');
@@ -67,6 +72,10 @@ export default function MemberLoginPage() {
     e.preventDefault();
     setError('');
     setResetMessage('');
+    if (configError) {
+      setError(configError);
+      return;
+    }
     setLoading(true);
 
     const cleanEmail = email.trim().toLowerCase();
@@ -231,6 +240,13 @@ export default function MemberLoginPage() {
 
         <Card className="dark-card border-0 shadow-lg p-1 p-sm-3">
           <Card.Body className="p-3 p-sm-4">
+            {configError && (
+              <Alert variant="danger" className="rounded-3 p-3 small d-flex align-items-start gap-2 mb-3">
+                <FaExclamationTriangle className="flex-shrink-0 mt-1" />
+                <span>{configError}</span>
+              </Alert>
+            )}
+
             {promptMessage && (
               <div className="rounded-3 py-2 px-3 small d-flex align-items-center gap-2 mb-3" style={{ background: 'rgba(223, 183, 76, 0.15)', color: '#dfb74c', border: '1px solid rgba(223, 183, 76, 0.3)' }}>
                 <FaInfoCircle className="flex-shrink-0" size={16} />

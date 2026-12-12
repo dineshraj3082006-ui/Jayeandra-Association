@@ -3,26 +3,44 @@ const cors = require('cors');
 const {
   port,
   allowedOrigins,
+  getVercelOrigins,
   isTestMode,
   razorpayWebhookSecret,
   getMissingConfigErrors,
 } = require('./config/env');
 const paymentRoutes = require('./routes/paymentRoutes');
+const memberRoutes = require('./routes/memberRoutes');
 const webhookRoutes = require('./routes/webhookRoutes');
+
+function isOriginPermitted(origin, req) {
+  if (!origin) return true;
+  const normalized = origin.replace(/\/+$/, '');
+  if (allowedOrigins.includes(normalized)) return true;
+  if (getVercelOrigins().includes(normalized)) return true;
+
+  const requestHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').trim();
+  if (requestHost && (normalized === `https://${requestHost}` || normalized === `http://${requestHost}`)) {
+    return true;
+  }
+
+  if (process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(normalized)) {
+    return true;
+  }
+
+  return false;
+}
 
 function createApp() {
   const app = express();
 
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-          callback(null, true);
-        } else {
-          callback(new Error('CORS origin not allowed'));
-        }
-      },
-      credentials: true,
+    cors((req, callback) => {
+      const origin = req.header('Origin');
+      if (isOriginPermitted(origin, req)) {
+        callback(null, { origin: true, credentials: true });
+      } else {
+        callback(new Error('CORS origin not allowed'));
+      }
     })
   );
 
@@ -36,16 +54,20 @@ function createApp() {
     res.json({
       ok: missing.length === 0,
       mode: isTestMode ? 'test' : 'live',
-      keyConfigured: missing.length === 0,
+      keyConfigured: Boolean(process.env.RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_SECRET) && missing.length === 0,
       webhookConfigured: Boolean(razorpayWebhookSecret),
       missing,
     });
   });
 
   app.use('/api/payments', paymentRoutes);
+  app.use('/api/members', memberRoutes);
 
   app.use((err, _req, res, _next) => {
-    res.status(500).json({ error: err?.message || 'Internal payment server error' });
+    if (err?.message === 'CORS origin not allowed') {
+      return res.status(403).json({ error: err.message });
+    }
+    return res.status(500).json({ error: err?.message || 'Internal payment server error' });
   });
 
   return app;

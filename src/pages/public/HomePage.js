@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import PublicNavbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
-import { subscribeToActiveMembers } from '../../services/memberService';
-import { getMonthlyTotals } from '../../services/paymentService';
+import { subscribeToActiveMembers, subscribeToDirectoryMembers, getPublicHomeSummary } from '../../services/memberService';
+import { getMonthlyTotals, getPaymentStatusOverview } from '../../services/paymentService';
 import { getCurrentWeekSchedule } from '../../services/dueScheduleService';
 import {
   FaUsers, FaRupeeSign, FaCalendarCheck, FaSchool,
@@ -21,29 +21,73 @@ const MONTH_NAMES = [
 ];
 
 export default function HomePage() {
-  const [memberCount, setMemberCount] = useState(0);
+  const [memberCount, setMemberCount] = useState(null);
   const [recentMonth, setRecentMonth] = useState('');
-  const [totalCollected, setTotalCollected] = useState(0);
-  const { currentUser } = useAuth();
+  const [totalCollected, setTotalCollected] = useState(null);
+  const [statsStatus, setStatsStatus] = useState('loading');
+  const { currentUser, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    const unsubMembers = subscribeToActiveMembers((members) => {
-      setMemberCount(members.length);
+    let cancelled = false;
+    let unsubMembers = null;
+    setStatsStatus('loading');
+
+    getPublicHomeSummary().then((summary) => {
+      if (cancelled) return;
+      if (summary?.status === 'ok') {
+        setMemberCount(summary.activeMemberCount);
+        setTotalCollected(summary.currentMonthCollected);
+        setStatsStatus('loaded');
+        return;
+      }
+
+      // Only query authenticated routes when signed in; never bypass RLS for anonymous visitors
+      if (currentUser) {
+        if (isAdmin) {
+          unsubMembers = subscribeToActiveMembers((members) => {
+            if (!cancelled) {
+              setMemberCount(members.length);
+              setStatsStatus('loaded');
+            }
+          });
+          getMonthlyTotals(1)
+            .then((data) => {
+              if (!cancelled && data.length > 0) setTotalCollected(data[0].total);
+            })
+            .catch(() => {});
+        } else {
+          const nowDate = new Date();
+          unsubMembers = subscribeToDirectoryMembers((members) => {
+            if (!cancelled) {
+              setMemberCount(members.length);
+              setStatsStatus('loaded');
+            }
+          });
+          getPaymentStatusOverview(nowDate.getMonth() + 1, nowDate.getFullYear())
+            .then((ov) => {
+              if (!cancelled && ov?.restrictedOverview && ov.summary) {
+                setTotalCollected(Number(ov.summary.totalCollected || 0));
+              }
+            })
+            .catch(() => {});
+        }
+        return;
+      }
+
+      setMemberCount(null);
+      setTotalCollected(null);
+      setStatsStatus('unavailable');
     });
 
-    return () => {
-      if (typeof unsubMembers === 'function') unsubMembers();
-    };
-  }, []);
-
-  useEffect(() => {
-    getMonthlyTotals(1).then((data) => {
-      if (data.length > 0) setTotalCollected(data[0].total);
-    });
     const now = new Date();
     setRecentMonth(MONTH_NAMES[now.getMonth()]);
-  }, []);
+
+    return () => {
+      cancelled = true;
+      if (typeof unsubMembers === 'function') unsubMembers();
+    };
+  }, [currentUser, isAdmin]);
 
   const loggedInUser = currentUser;
   const weekSchedule = getCurrentWeekSchedule();
@@ -61,10 +105,29 @@ export default function HomePage() {
     }
   }
 
+  function handleRegisterCta() {
+    if (loggedInUser) {
+      navigate(loggedInUser.role === 'admin' ? '/admin/dashboard' : '/member/dashboard');
+    } else {
+      navigate('/member/register');
+    }
+  }
+
+  function handleCardKeyDown(e, targetPath, actionName) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleActionClick(targetPath, actionName);
+    }
+  }
+
   return (
     <div style={{ backgroundColor: 'var(--bg-deep)', minHeight: '100vh', color: 'var(--text-primary)', overflowX: 'hidden' }}>
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <PublicNavbar />
 
+      <main id="main-content">
       {/* ── Regal Hero Section ─────────────────────────────────────────── */}
       <section className="hero-section text-center position-relative">
         <Container>
@@ -83,7 +146,9 @@ export default function HomePage() {
               >
                 <img
                   src="/logo.png"
-                  alt="Jayeandra Alumni Official Logo"
+                  alt="Jayeandra Alumni Association Official Emblem"
+                  width="155"
+                  height="155"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               </div>
@@ -140,10 +205,10 @@ export default function HomePage() {
             {/* Structured CTAs with full responsiveness */}
             <div className="d-flex justify-content-center gap-2 gap-sm-3 flex-wrap pt-2">
               <Button
-                onClick={() => handleActionClick('/member/register', 'register as a member')}
+                onClick={handleRegisterCta}
                 className="btn-academic-gold d-inline-flex align-items-center justify-content-center gap-2 w-100 w-sm-auto"
               >
-                <FaGraduationCap size={16} /> Join Association
+                <FaGraduationCap size={16} /> {loggedInUser ? 'Open My Dashboard' : 'Register as a Member'}
               </Button>
               <Button
                 onClick={() => handleActionClick('/members', 'view the member directory')}
@@ -155,7 +220,7 @@ export default function HomePage() {
                 onClick={() => handleActionClick('/payment-status', 'view payment records')}
                 className="btn-academic-outline d-inline-flex align-items-center justify-content-center gap-2 w-100 w-sm-auto"
               >
-                <FaCalendarCheck size={15} /> Payment Status {!loggedInUser && <FaLock className="ms-1 opacity-75" size={12} />}
+                <FaCalendarCheck size={15} /> View Payment Status {!loggedInUser && <FaLock className="ms-1 opacity-75" size={12} />}
               </Button>
             </div>
           </div>
@@ -163,40 +228,61 @@ export default function HomePage() {
       </section>
 
       {/* ── Key Metrics Staging ─────────────────────────────────────────── */}
-      <section style={{ marginTop: '-30px', position: 'relative', zIndex: 10 }}>
+      <section style={{ marginTop: '-26px', position: 'relative', zIndex: 10 }} aria-labelledby="key-metrics-heading">
+        <h2 id="key-metrics-heading" className="visually-hidden">Association Key Metrics</h2>
         <Container>
           <Row className="g-2 g-sm-3">
             <Col xs={6} lg={3}>
               <div
                 className="stat-box-regal"
+                role="button"
+                tabIndex={0}
                 style={{ cursor: 'pointer' }}
                 onClick={() => handleActionClick('/members', 'view active alumni')}
-                title={!loggedInUser ? 'Click to log in and view members' : ''}
+                onKeyDown={(e) => handleCardKeyDown(e, '/members', 'view active alumni')}
+                aria-label={`Registered Alumni: ${memberCount}. View member directory`}
               >
                 <div style={{ color: '#dfb74c', marginBottom: 6 }}>
                   <FaUsers size={24} />
                 </div>
-                <h3 className="academic-title mb-1" style={{ fontSize: 'clamp(1.4rem, 3.8vw, 2rem)', color: '#ffffff' }}>{memberCount}</h3>
+                <h3 className="academic-title mb-1" style={{ fontSize: 'clamp(1.3rem, 3.5vw, 2rem)', color: '#ffffff' }}>
+                  {statsStatus === 'loading' ? '...' : memberCount !== null ? memberCount : '—'}
+                </h3>
                 <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                   Registered Alumni
                 </div>
+                {statsStatus === 'unavailable' && memberCount === null && (
+                  <div className="small text-muted mt-1" style={{ fontSize: '0.72rem' }}>
+                    Sign in to view directory
+                  </div>
+                )}
               </div>
             </Col>
 
             <Col xs={6} lg={3}>
               <div
                 className="stat-box-regal"
+                role="button"
+                tabIndex={0}
                 style={{ cursor: 'pointer' }}
                 onClick={() => handleActionClick('/payment-status', 'view collections')}
-                title={!loggedInUser ? 'Click to log in and view payments' : ''}
+                onKeyDown={(e) => handleCardKeyDown(e, '/payment-status', 'view collections')}
+                aria-label={totalCollected !== null ? `${recentMonth} Collections: ₹${totalCollected.toLocaleString()}. View payment status` : `${recentMonth} Collections: sign in to view payment status`}
               >
                 <div style={{ color: '#10b981', marginBottom: 6 }}>
                   <FaRupeeSign size={24} />
                 </div>
-                <h3 className="academic-title mb-1" style={{ fontSize: 'clamp(1.3rem, 3.5vw, 2rem)', color: '#ffffff' }}>₹{totalCollected.toLocaleString()}</h3>
+                <h3 className="academic-title mb-1" style={{ fontSize: 'clamp(1.2rem, 3.3vw, 2rem)', color: '#ffffff' }}>
+                  {statsStatus === 'loading' ? '...' : totalCollected !== null ? `₹${totalCollected.toLocaleString()}` : '—'}
+                </h3>
                 <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                   {recentMonth} Collections
                 </div>
+                {statsStatus === 'unavailable' && totalCollected === null && (
+                  <div className="small text-muted mt-1" style={{ fontSize: '0.72rem' }}>
+                    Sign in to view ledger
+                  </div>
+                )}
               </div>
             </Col>
 
@@ -500,10 +586,10 @@ export default function HomePage() {
 
             <div className="d-flex flex-column flex-sm-row justify-content-center gap-2 gap-sm-3">
               <Button
-                onClick={() => handleActionClick('/member/register', 'register as a member')}
+                onClick={handleRegisterCta}
                 className="btn-academic-gold"
               >
-                Register as Member Today
+                {loggedInUser ? 'Open Portal Dashboard' : 'Register as a Member'}
               </Button>
               <Button
                 onClick={() => handleActionClick('/members', 'meet active members')}
@@ -526,7 +612,7 @@ export default function HomePage() {
                   <FaSchool size={20} style={{ color: '#dfb74c' }} />
                 </div>
                 <div>
-                  <h6 className="academic-title mb-0" style={{ fontSize: 'clamp(0.88rem, 2.5vw, 1rem)', letterSpacing: '0.03em' }}>Sri Jayeandra Saraswathy Vidyaalayaa</h6>
+                  <h3 className="academic-title mb-0" style={{ fontSize: 'clamp(0.88rem, 2.5vw, 1rem)', letterSpacing: '0.03em' }}>Sri Jayeandra Saraswathy Vidyaalayaa</h3>
                   <small style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
                     Sri Jayeandra Saraswathy Road, Jayeandrapuri, Villupuram — 605 601
                   </small>
@@ -539,14 +625,14 @@ export default function HomePage() {
                 <a
                   href="tel:+919944759759"
                   className="btn btn-sm btn-outline-light rounded-2 px-3 py-2 d-inline-flex align-items-center gap-2 flex-grow-1 flex-sm-grow-0"
-                  style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', minHeight: 38 }}
+                  style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', minHeight: 44 }}
                 >
                   <FaPhoneAlt style={{ color: '#dfb74c' }} /> +91 99447 59759
                 </a>
                 <a
                   href="mailto:office@sjsv.in"
                   className="btn btn-sm btn-outline-light rounded-2 px-3 py-2 d-inline-flex align-items-center gap-2 flex-grow-1 flex-sm-grow-0"
-                  style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', minHeight: 38 }}
+                  style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', minHeight: 44 }}
                 >
                   <FaEnvelope style={{ color: '#06b6d4' }} /> office@sjsv.in
                 </a>
@@ -555,7 +641,7 @@ export default function HomePage() {
                   target="_blank"
                   rel="noreferrer"
                   className="btn btn-sm rounded-2 px-3 py-2 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold flex-grow-1 flex-sm-grow-0"
-                  style={{ background: 'linear-gradient(135deg, #dfb74c, #c59b27)', color: '#07090e', minHeight: 38 }}
+                  style={{ background: 'linear-gradient(135deg, #dfb74c, #c59b27)', color: '#07090e', minHeight: 44 }}
                 >
                   <FaGlobe /> sjsv.in
                 </a>
@@ -564,6 +650,7 @@ export default function HomePage() {
           </Row>
         </Container>
       </section>
+      </main>
 
       <Footer />
     </div>

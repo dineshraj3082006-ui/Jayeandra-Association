@@ -30,10 +30,10 @@ export default function AdminShell({
   }
 
   const navItems = [
-    { key: 'dashboard', label: 'Admin Dashboard', icon: <FaTachometerAlt />, to: '/admin/dashboard' },
-    { key: 'members', label: 'Member Management', icon: <FaUsers />, to: '/admin/members' },
-    { key: 'payments', label: 'Payment Management', icon: <FaMoneyBillWave />, to: '/admin/payments' },
-    { key: 'transactions', label: 'Transaction History', icon: <FaReceipt />, to: '/admin/transactions' },
+    { key: 'dashboard', label: 'Admin Dashboard', mobileLabel: 'Overview', icon: <FaTachometerAlt />, to: '/admin/dashboard' },
+    { key: 'members', label: 'Member Management', mobileLabel: 'Members', icon: <FaUsers />, to: '/admin/members' },
+    { key: 'payments', label: 'Payment Management', mobileLabel: 'Payments', icon: <FaMoneyBillWave />, to: '/admin/payments' },
+    { key: 'transactions', label: 'Transaction History', mobileLabel: 'Ledger', icon: <FaReceipt />, to: '/admin/transactions' },
     { key: 'reports', label: 'Reports', icon: <FaChartBar />, to: '/admin/reports' },
     { key: 'website', label: 'Website Management', icon: <FaGlobe />, to: '/admin/website' },
     { key: 'settings', label: 'Settings', icon: <FaCog />, to: '/admin/settings' },
@@ -46,7 +46,7 @@ export default function AdminShell({
       roleLabel="ADMINISTRATOR"
       isAdminShell={true}
       userName={currentUser?.displayName || 'Administrator'}
-      userMeta={currentUser?.email || 'jayeandraassociation@gmail.com'}
+      userMeta={currentUser?.email || 'Verified Administrator'}
       navItems={navItems}
       activeKey={activeKey}
       onLogout={handleLogout}

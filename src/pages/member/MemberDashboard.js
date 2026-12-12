@@ -5,7 +5,10 @@ import {
 } from 'react-bootstrap';
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../../supabase';
-import { toAppMember } from '../../services/memberService';
+import { toAppMember, updateOwnMemberProfile } from '../../services/memberService';
+import { validateMemberProfileForm, SCHOOL_GROUPS } from '../../services/profileSchema';
+import ProfessionalStatusFields from '../../components/ProfessionalStatusFields';
+import MemberProfileDetailsGrid from '../../components/MemberProfileDetailsGrid';
 import {
   WEEKS_LIST,
   WEEKLY_AMOUNT,
@@ -25,7 +28,7 @@ import {
   FaShieldAlt, FaExchangeAlt, FaArrowRight, FaClock,
   FaCreditCard, FaReceipt, FaExclamationTriangle, FaBell,
   FaTachometerAlt, FaSearch, FaChevronLeft, FaChevronRight,
-  FaUsers, FaRupeeSign
+  FaUsers, FaRupeeSign, FaEdit, FaSave
 } from 'react-icons/fa';
 
 const MONTHS = [
@@ -34,12 +37,18 @@ const MONTHS = [
 ];
 
 export default function MemberDashboard() {
-  const { currentUser, isAdmin, isAuthenticated, logout, loading: authLoading } = useAuth();
+  const { currentUser, isAdmin, isAuthenticated, logout, refreshCurrentUser, loading: authLoading } = useAuth();
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
 
   const [memberProfile, setMemberProfile] = useState(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({});
+  const [profileErrors, setProfileErrors] = useState({});
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileSaveMsg, setProfileSaveMsg] = useState('');
+  const [profileSaveErr, setProfileSaveErr] = useState('');
   const [payments, setPayments] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -59,6 +68,87 @@ export default function MemberDashboard() {
   const [showPayModal, setShowPayModal] = useState(false);
   const [payTarget, setPayTarget] = useState({ month: currentMonth, year: currentYear, weekKey: null });
   const [upiSuccessMsg, setUpiSuccessMsg] = useState('');
+
+  function openProfileEditor() {
+    if (!memberProfile) return;
+    setProfileForm({
+      name: memberProfile.name || '',
+      email: memberProfile.email || '',
+      phone: memberProfile.phone || '',
+      dateOfBirth: memberProfile.dateOfBirth || '',
+      batch: memberProfile.batch || '23-24',
+      group: memberProfile.group || 'Computer Science',
+      institutionName: memberProfile.institutionName || '',
+      degree: memberProfile.degree || '',
+      department: memberProfile.department || '',
+      currentYearOfStudy: memberProfile.currentYearOfStudy || '',
+      expectedGraduationYear: memberProfile.expectedGraduationYear || '',
+      registerNumber: memberProfile.registerNumber || '',
+      collegeLocation: memberProfile.collegeLocation || '',
+      currentStatus: memberProfile.currentStatus || '',
+      companyName: memberProfile.companyName || '',
+      jobTitle: memberProfile.jobTitle || '',
+      industry: memberProfile.industry || '',
+      workLocation: memberProfile.workLocation || '',
+      businessName: memberProfile.businessName || '',
+      businessCategory: memberProfile.businessCategory || '',
+      profession: memberProfile.profession || '',
+      startupName: memberProfile.startupName || '',
+      specialization: memberProfile.specialization || '',
+      skills: memberProfile.skills || '',
+      preferredJobDomain: memberProfile.preferredJobDomain || '',
+      currentOccupation: memberProfile.currentOccupation || '',
+      additionalDescription: memberProfile.additionalDescription || '',
+      professionalWebsite: memberProfile.professionalWebsite || '',
+      notes: memberProfile.notes || '',
+    });
+    setProfileErrors({});
+    setProfileSaveMsg('');
+    setProfileSaveErr('');
+    setEditingProfile(true);
+  }
+
+  function updateProfileField(field, value) {
+    setProfileForm((prev) => ({ ...prev, [field]: value }));
+    setProfileErrors((prev) => {
+      if (!prev[field]) return prev;
+      const copy = { ...prev };
+      delete copy[field];
+      return copy;
+    });
+  }
+
+  async function handleSaveOwnProfile(e) {
+    e.preventDefault();
+    if (!memberProfile || profileSaving) return;
+    setProfileSaveMsg('');
+    setProfileSaveErr('');
+
+    const { valid, errors, sanitized } = validateMemberProfileForm(profileForm, {
+      requirePassword: false,
+      requireStatus: true,
+      requireBatch: false,
+    });
+
+    if (!valid) {
+      setProfileErrors(errors);
+      setProfileSaveErr(Object.values(errors)[0] || 'Please fix the highlighted fields.');
+      return;
+    }
+
+    setProfileSaving(true);
+    try {
+      const updated = await updateOwnMemberProfile(memberProfile.id, sanitized);
+      setMemberProfile(updated);
+      setEditingProfile(false);
+      setProfileSaveMsg('Your academic and professional details have been updated.');
+      await refreshCurrentUser?.();
+    } catch (err) {
+      setProfileSaveErr(err.message || 'Could not update profile.');
+    } finally {
+      setProfileSaving(false);
+    }
+  }
 
   // Admin preview switch confirmation
   const [showSwitchModal, setShowSwitchModal] = useState(false);
@@ -311,11 +401,12 @@ export default function MemberDashboard() {
   }
 
   const sidebarItems = [
-    { key: 'dashboard', label: 'Dashboard', icon: <FaTachometerAlt /> },
-    { key: 'profile', label: 'My Profile', icon: <FaUserGraduate /> },
+    { key: 'dashboard', label: 'Dashboard', mobileLabel: 'Home', icon: <FaTachometerAlt /> },
+    { key: 'profile', label: 'My Profile', mobileLabel: 'Profile', icon: <FaUserGraduate /> },
     {
       key: 'payments',
       label: 'Contributions',
+      mobileLabel: 'Pay',
       icon: <FaCreditCard />,
       badge: selectedMonthRemaining > 0 && !isAdmin ? `₹${selectedMonthRemaining}` : null,
       badgeBg: 'warning',
@@ -323,6 +414,7 @@ export default function MemberDashboard() {
     {
       key: 'history',
       label: 'Payment History',
+      mobileLabel: 'History',
       icon: <FaHistory />,
       badge: transactions.length > 0 ? transactions.length : null,
       badgeBg: 'info',
@@ -377,8 +469,9 @@ export default function MemberDashboard() {
               variant="outline-secondary"
               size="sm"
               onClick={() => shiftViewMonth(-1)}
+              aria-label="Previous Month"
               title="Previous Month"
-              style={{ minHeight: 34, minWidth: 34 }}
+              style={{ minHeight: 44, minWidth: 44 }}
             >
               <FaChevronLeft />
             </Button>
@@ -394,8 +487,9 @@ export default function MemberDashboard() {
               variant="outline-secondary"
               size="sm"
               onClick={() => shiftViewMonth(1)}
+              aria-label="Next Month"
               title="Next Month"
-              style={{ minHeight: 34, minWidth: 34 }}
+              style={{ minHeight: 44, minWidth: 44 }}
             >
               <FaChevronRight />
             </Button>
@@ -985,53 +1079,196 @@ export default function MemberDashboard() {
         {/* Active Section: MY PROFILE */}
         {activeSection === 'profile' && (
           <div className="dark-card p-4">
-            <h4 className="academic-title text-white mb-3">Alumni Membership Information</h4>
-            <Row className="g-3">
-              <Col sm={6} md={4}>
-                <div className="p-3 rounded-3" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-                  <div className="text-muted small">Full Name</div>
-                  <div className="fw-bold text-white">{memberProfile?.name}</div>
+            <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
+              <div>
+                <h4 className="academic-title text-white mb-1">Alumni Membership Information</h4>
+                <div className="small text-muted">
+                  View and keep your academic and current professional details up to date.
                 </div>
-              </Col>
-              <Col sm={6} md={4}>
-                <div className="p-3 rounded-3" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-                  <div className="text-muted small">Membership ID</div>
-                  <div className="fw-bold" style={{ color: '#dfb74c' }}>{memberProfile?.memberId}</div>
-                </div>
-              </Col>
-              <Col sm={6} md={4}>
-                <div className="p-3 rounded-3" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-                  <div className="text-muted small">Enrollment Date</div>
-                  <div className="fw-bold text-white">{joiningDate}</div>
-                </div>
-              </Col>
-              <Col sm={6} md={4}>
-                <div className="p-3 rounded-3" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-                  <div className="text-muted small">Registered Email</div>
-                  <div className="fw-semibold text-white text-break">{memberProfile?.email || '—'}</div>
-                </div>
-              </Col>
-              <Col sm={6} md={4}>
-                <div className="p-3 rounded-3" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-                  <div className="text-muted small">Phone Number</div>
-                  <div className="fw-semibold text-white">{memberProfile?.phone || '—'}</div>
-                </div>
-              </Col>
-              <Col sm={6} md={4}>
-                <div className="p-3 rounded-3" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-                  <div className="text-muted small">Batch &amp; Group</div>
-                  <div className="fw-semibold text-info">{memberProfile?.batch} • {memberProfile?.group}</div>
-                </div>
-              </Col>
-            </Row>
-            <div className="mt-4 d-flex gap-2 flex-wrap">
-              <Button className="hero-btn-primary btn-sm" onClick={() => setActiveSection('payments')}>
-                Go to Contribution Payments <FaArrowRight className="ms-1" size={12} />
-              </Button>
-              <Button variant="outline-info" size="sm" onClick={() => setActiveSection('history')}>
-                View Payment History
-              </Button>
+              </div>
+              {!isAdmin && memberProfile && !editingProfile && (
+                <Button
+                  size="sm"
+                  variant="outline-warning"
+                  className="d-inline-flex align-items-center gap-1 align-self-start align-self-sm-center"
+                  onClick={openProfileEditor}
+                >
+                  <FaEdit /> Edit Profile Details
+                </Button>
+              )}
             </div>
+
+            {profileSaveMsg && (
+              <Alert variant="success" dismissible onClose={() => setProfileSaveMsg('')} className="mb-3">
+                {profileSaveMsg}
+              </Alert>
+            )}
+            {profileSaveErr && (
+              <Alert variant="danger" dismissible onClose={() => setProfileSaveErr('')} className="mb-3">
+                {profileSaveErr}
+              </Alert>
+            )}
+
+            {editingProfile ? (
+              <Form onSubmit={handleSaveOwnProfile} noValidate>
+                <Row className="g-3 mb-4">
+                  <Col xs={12} sm={6}>
+                    <Form.Label className="fw-semibold small text-white">Full Name *</Form.Label>
+                    <Form.Control
+                      value={profileForm.name || ''}
+                      onChange={(e) => updateProfileField('name', e.target.value)}
+                      isInvalid={Boolean(profileErrors.name)}
+                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                    />
+                    {profileErrors.name && (
+                      <Form.Control.Feedback type="invalid" className="d-block">{profileErrors.name}</Form.Control.Feedback>
+                    )}
+                  </Col>
+                  <Col xs={12} sm={6}>
+                    <Form.Label className="fw-semibold small text-white">Mobile Number *</Form.Label>
+                    <Form.Control
+                      value={profileForm.phone || ''}
+                      onChange={(e) => updateProfileField('phone', e.target.value)}
+                      isInvalid={Boolean(profileErrors.phone)}
+                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                    />
+                    {profileErrors.phone && (
+                      <Form.Control.Feedback type="invalid" className="d-block">{profileErrors.phone}</Form.Control.Feedback>
+                    )}
+                  </Col>
+                  <Col xs={12} sm={4}>
+                    <Form.Label className="fw-semibold small text-white">Date of Birth</Form.Label>
+                    <Form.Control
+                      type="date"
+                      value={profileForm.dateOfBirth || ''}
+                      onChange={(e) => updateProfileField('dateOfBirth', e.target.value)}
+                      isInvalid={Boolean(profileErrors.dateOfBirth)}
+                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                    />
+                  </Col>
+                  <Col xs={6} sm={4}>
+                    <Form.Label className="fw-semibold small text-white">School Batch</Form.Label>
+                    <Form.Control
+                      value={profileForm.batch || ''}
+                      onChange={(e) => updateProfileField('batch', e.target.value)}
+                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                    />
+                  </Col>
+                  <Col xs={6} sm={4}>
+                    <Form.Label className="fw-semibold small text-white">School Group *</Form.Label>
+                    <Form.Select
+                      value={profileForm.group || ''}
+                      onChange={(e) => updateProfileField('group', e.target.value)}
+                      isInvalid={Boolean(profileErrors.group)}
+                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                    >
+                      {SCHOOL_GROUPS.map((g) => (
+                        <option key={g} value={g}>{g}</option>
+                      ))}
+                    </Form.Select>
+                  </Col>
+
+                  {profileForm.currentStatus !== 'Student' && (
+                    <>
+                      <Col xs={12} sm={6}>
+                        <Form.Label className="fw-semibold small text-white">College / Institution</Form.Label>
+                        <Form.Control
+                          value={profileForm.institutionName || ''}
+                          onChange={(e) => updateProfileField('institutionName', e.target.value)}
+                          placeholder="Optional"
+                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                        />
+                      </Col>
+                      <Col xs={12} sm={6}>
+                        <Form.Label className="fw-semibold small text-white">Degree / Course</Form.Label>
+                        <Form.Control
+                          value={profileForm.degree || ''}
+                          onChange={(e) => updateProfileField('degree', e.target.value)}
+                          placeholder="Optional"
+                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                        />
+                      </Col>
+                      <Col xs={12} sm={4}>
+                        <Form.Label className="fw-semibold small text-white">Department</Form.Label>
+                        <Form.Control
+                          value={profileForm.department || ''}
+                          onChange={(e) => updateProfileField('department', e.target.value)}
+                          placeholder="Optional"
+                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                        />
+                      </Col>
+                      <Col xs={6} sm={4}>
+                        <Form.Label className="fw-semibold small text-white">Graduation Year</Form.Label>
+                        <Form.Control
+                          value={profileForm.expectedGraduationYear || ''}
+                          onChange={(e) => updateProfileField('expectedGraduationYear', e.target.value)}
+                          placeholder="e.g. 2024"
+                          maxLength={4}
+                          isInvalid={Boolean(profileErrors.expectedGraduationYear)}
+                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                        />
+                      </Col>
+                      <Col xs={6} sm={4}>
+                        <Form.Label className="fw-semibold small text-white">Register Number</Form.Label>
+                        <Form.Control
+                          value={profileForm.registerNumber || ''}
+                          onChange={(e) => updateProfileField('registerNumber', e.target.value)}
+                          placeholder="Optional"
+                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                        />
+                      </Col>
+                    </>
+                  )}
+                </Row>
+
+                <div className="mb-3">
+                  <ProfessionalStatusFields
+                    form={profileForm}
+                    onFieldChange={updateProfileField}
+                    fieldErrors={profileErrors}
+                    idPrefix="member-edit"
+                  />
+                </div>
+
+                <Form.Group className="mb-4">
+                  <Form.Label className="fw-semibold small text-white">Remarks / Bio</Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={2}
+                    value={profileForm.notes || ''}
+                    onChange={(e) => updateProfileField('notes', e.target.value)}
+                    style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
+                  />
+                </Form.Group>
+
+                <div className="d-flex gap-2 flex-wrap">
+                  <Button type="submit" className="hero-btn-primary btn-sm px-4" disabled={profileSaving}>
+                    {profileSaving ? <Spinner animation="border" size="sm" /> : <><FaSave className="me-1" /> Save Profile Changes</>}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline-secondary"
+                    size="sm"
+                    disabled={profileSaving}
+                    onClick={() => setEditingProfile(false)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </Form>
+            ) : (
+              <>
+                <MemberProfileDetailsGrid member={memberProfile} formattedJoiningDate={joiningDate} />
+                <div className="mt-4 d-flex gap-2 flex-wrap">
+                  <Button className="hero-btn-primary btn-sm" onClick={() => setActiveSection('payments')}>
+                    Go to Contribution Payments <FaArrowRight className="ms-1" size={12} />
+                  </Button>
+                  <Button variant="outline-info" size="sm" onClick={() => setActiveSection('history')}>
+                    View Payment History
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         )}
 

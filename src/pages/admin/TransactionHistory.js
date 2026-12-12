@@ -63,6 +63,7 @@ export default function TransactionHistory() {
   const manualEntriesCount = payments.filter((p) => !p.paymentMethod || p.paymentMethod === 'manual').length;
 
   function exportCsv() {
+    if (filtered.length === 0) return;
     const headers = ['Payment ID', 'Order ID', 'Member ID', 'Member Name', 'Month', 'Year', 'Amount (INR)', 'Mode', 'Status', 'Timestamp'];
     const csvRows = filtered.map((t) => [
       t.razorpay_payment_id || '',
@@ -76,13 +77,16 @@ export default function TransactionHistory() {
       t.status || '',
       t.captured_at || t.created_at || '',
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...csvRows.map((r) => r.join(','))].join('\n');
+    const csvText = '\uFEFF' + [headers.join(','), ...csvRows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = encodeURI(csvContent);
+    link.href = url;
     link.download = `razorpay_transactions_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -94,7 +98,9 @@ export default function TransactionHistory() {
         <Button
           variant="outline-warning"
           size="sm"
+          disabled={filtered.length === 0}
           className="rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2"
+          style={{ minHeight: 40 }}
           onClick={exportCsv}
         >
           <FaDownload /> Export Transactions CSV
@@ -175,29 +181,71 @@ export default function TransactionHistory() {
           <div className="text-center py-5">
             <Spinner animation="border" variant="warning" />
           </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-5 text-muted small">
+            No matching online transactions found.
+          </div>
         ) : (
-          <div className="table-responsive">
-            <Table hover className="table-dark-custom mb-0 align-middle">
-              <thead>
-                <tr>
-                  <th className="ps-3">Payment ID</th>
-                  <th>Order ID</th>
-                  <th>Member</th>
-                  <th>Contribution Period</th>
-                  <th>Weeks Covered</th>
-                  <th>Amount</th>
-                  <th>Mode</th>
-                  <th>Status</th>
-                  <th className="pe-3">Date &amp; Time</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 ? (
+          <>
+            {/* Mobile Transaction Cards */}
+            <div className="d-md-none p-3 d-flex flex-column gap-2">
+              {filtered.map((tx, idx) => {
+                const st = String(tx.status || '').toLowerCase();
+                return (
+                  <div
+                    key={`mob-tx-${tx.id || tx.razorpay_payment_id || idx}`}
+                    className="p-3 rounded-3"
+                    style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}
+                  >
+                    <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                      <div className="overflow-hidden">
+                        <div className="fw-bold text-white small text-truncate">{tx.member_name || tx.member_id}</div>
+                        <code style={{ color: '#dfb74c', fontSize: '0.72rem' }}>{tx.member_id}</code>
+                      </div>
+                      {st === 'captured' ? (
+                        <span className="badge-paid" style={{ fontSize: '0.72rem' }}>Paid</span>
+                      ) : st === 'cancelled' ? (
+                        <span className="badge-partial" style={{ fontSize: '0.72rem' }}>Cancelled</span>
+                      ) : (
+                        <span className="badge-unpaid" style={{ fontSize: '0.72rem' }}>Failed</span>
+                      )}
+                    </div>
+                    <div className="d-flex justify-content-between align-items-center my-2">
+                      <span className="fw-bold fs-5" style={{ color: '#dfb74c' }}>₹{tx.amount}</span>
+                      <span className="small text-white">{MONTHS[(tx.month || 1) - 1]} {tx.year}</span>
+                    </div>
+                    <div className="small text-muted text-break">
+                      Payment: <code style={{ color: st === 'captured' ? '#34d399' : '#fca5a5' }}>{tx.razorpay_payment_id || '—'}</code>
+                    </div>
+                    {tx.razorpay_order_id && (
+                      <div className="small text-muted text-break">Order: <code>{tx.razorpay_order_id}</code></div>
+                    )}
+                    <div className="small text-muted mt-1">
+                      {(tx.captured_at || tx.created_at) ? new Date(tx.captured_at || tx.created_at).toLocaleString('en-IN') : '—'}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="table-responsive d-none d-md-block">
+              <Table hover className="table-dark-custom mb-0 align-middle">
+                <thead>
                   <tr>
-                    <td colSpan={9} className="text-center py-5 text-muted">No matching online transactions found.</td>
+                    <th className="ps-3">Payment ID</th>
+                    <th>Order ID</th>
+                    <th>Member</th>
+                    <th>Contribution Period</th>
+                    <th>Weeks Covered</th>
+                    <th>Amount</th>
+                    <th>Mode</th>
+                    <th>Status</th>
+                    <th className="pe-3">Date &amp; Time</th>
                   </tr>
-                ) : (
-                  filtered.map((tx, idx) => {
+                </thead>
+                <tbody>
+                  {filtered.map((tx, idx) => {
                     const st = String(tx.status || '').toLowerCase();
                     return (
                       <tr key={tx.id || tx.razorpay_payment_id || idx}>
@@ -247,11 +295,11 @@ export default function TransactionHistory() {
                         </td>
                       </tr>
                     );
-                  })
-                )}
-              </tbody>
-            </Table>
-          </div>
+                  })}
+                </tbody>
+              </Table>
+            </div>
+          </>
         )}
       </div>
     </AdminShell>

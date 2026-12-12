@@ -479,7 +479,7 @@ export function subscribeToAllTransactions(callback) {
   };
 }
 
-// ── One-time fetch for a month (public page) ──────────────────────────────────
+// ── One-time fetch for a month (Admin ledger / fallback) ─────────────────────
 export async function getMonthPayments(month, year) {
   const { data, error } = await supabase
     .from(PAYMENTS_TABLE)
@@ -488,6 +488,38 @@ export async function getMonthPayments(month, year) {
     .eq('year', year);
   if (error || !data) return [];
   return data.map(toAppPayment);
+}
+
+// ── Privacy-preserving Payment Status Overview RPC (Task 5) ───────────────────
+export async function getPaymentStatusOverview(month, year) {
+  try {
+    const { data, error } = await supabase.rpc('get_payment_status_overview', {
+      p_month: month,
+      p_year: year,
+    });
+    if (!error && data && typeof data === 'object') {
+      return {
+        restrictedOverview: true,
+        summary: data.summary || {
+          totalMembers: 0,
+          fullPaidCount: 0,
+          partialPaidCount: 0,
+          unpaidCount: 0,
+          totalCollected: 0,
+          totalTarget: 0,
+        },
+        myPayment: data.myPayment ? toAppPayment(data.myPayment) : null,
+        memberStatuses: Array.isArray(data.memberStatuses) ? data.memberStatuses : [],
+      };
+    }
+  } catch {
+    // RPC optional in un-migrated local environment
+  }
+
+  return {
+    restrictedOverview: false,
+    fallbackRows: await getMonthPayments(month, year),
+  };
 }
 
 // ── One-time fetch of all payments ───────────────────────────────────────────

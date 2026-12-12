@@ -7,9 +7,10 @@ import PublicNavbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import UpiPaymentModal from '../../components/UpiPaymentModal';
 import { useAuth } from '../../contexts/AuthContext';
-import { subscribeToMembers } from '../../services/memberService';
+import { subscribeToMembers, subscribeToDirectoryMembers } from '../../services/memberService';
 import {
   subscribeToMonthPayments,
+  getPaymentStatusOverview,
   WEEKS_LIST,
   MONTHLY_AMOUNT
 } from '../../services/paymentService';
@@ -31,11 +32,12 @@ const MONTH_NAMES = [
 
 export default function PaymentStatusPage() {
   const now = new Date();
-  const { currentUser, isMember } = useAuth();
+  const { currentUser, isMember, isAdmin } = useAuth();
   const loggedMember = isMember ? currentUser?.memberProfile : null;
 
   const [members, setMembers] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [overviewData, setOverviewData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
@@ -49,20 +51,46 @@ export default function PaymentStatusPage() {
   for (let y = now.getFullYear(); y >= now.getFullYear() - 4; y--) years.push(y);
 
   useEffect(() => {
-    const unsub = subscribeToMembers((data) => {
+    const subFn = isAdmin ? subscribeToMembers : subscribeToDirectoryMembers;
+    const unsub = subFn((data) => {
       setMembers(data.filter((m) => m.isActive));
       setLoading(false);
     });
     return unsub;
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
-    const unsub = subscribeToMonthPayments(selectedMonth, selectedYear, setPayments);
-    return unsub;
-  }, [selectedMonth, selectedYear]);
+    if (isAdmin) {
+      setOverviewData(null);
+      const unsub = subscribeToMonthPayments(selectedMonth, selectedYear, setPayments);
+      return unsub;
+    }
+
+    let cancelled = false;
+    getPaymentStatusOverview(selectedMonth, selectedYear).then((res) => {
+      if (cancelled) return;
+      if (res?.restrictedOverview) {
+        setOverviewData(res);
+        setPayments(res.myPayment ? [res.myPayment] : []);
+      } else {
+        setOverviewData(null);
+        setPayments(res?.fallbackRows || []);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMonth, selectedYear, isAdmin]);
 
   const paymentMap = {};
   payments.forEach((p) => { paymentMap[p.memberId] = p; });
+
+  const statusMap = {};
+  if (overviewData?.memberStatuses) {
+    overviewData.memberStatuses.forEach((item) => {
+      statusMap[item.memberId] = item.status;
+    });
+  }
 
   function handleUpiPaymentSuccess(result) {
     if (result?.payment) {
@@ -76,36 +104,57 @@ export default function PaymentStatusPage() {
         return [result.payment, ...prev];
       });
     }
+    if (!isAdmin) {
+      getPaymentStatusOverview(selectedMonth, selectedYear).then((res) => {
+        if (res?.restrictedOverview) {
+          setOverviewData(res);
+          if (res.myPayment) setPayments([res.myPayment]);
+        }
+      });
+    }
     setUpiSuccessMsg(
       `₹${result.amount} UPI payment confirmed (${result.paymentId}). Status updated to Paid automatically!`
     );
   }
 
-  // Categorize members
-  const fullPaidMembers = members.filter((m) => {
-    const p = paymentMap[m.memberId];
-    return p && (p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4);
-  });
+  const getStatusBucket = (memberId) => {
+    if (!isAdmin && overviewData?.restrictedOverview && statusMap[memberId]) {
+      return statusMap[memberId];
+    }
+    const p = paymentMap[memberId];
+    if (p && (p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4)) return 'paid';
+    if (p && (p.isPartial || p.amount > 0)) return 'partial';
+    return 'unpaid';
+  };
 
-  const partialPaidMembers = members.filter((m) => {
-    const p = paymentMap[m.memberId];
-    return p && p.isPartial;
-  });
+  // Aggregate metrics (uses Aggregate Overview RPC for non-admins, full rows for admins)
+  const fullPaidCount = overviewData?.restrictedOverview
+    ? Number(overviewData.summary?.fullPaidCount || 0)
+    : members.filter((m) => getStatusBucket(m.memberId) === 'paid').length;
 
-  const unpaidMembers = members.filter((m) => {
-    const p = paymentMap[m.memberId];
-    return !p || (!p.isPaid && (!p.amount || p.amount === 0));
-  });
+  const partialPaidCount = overviewData?.restrictedOverview
+    ? Number(overviewData.summary?.partialPaidCount || 0)
+    : members.filter((m) => getStatusBucket(m.memberId) === 'partial').length;
 
-  const totalCollected = members.reduce((sum, m) => {
-    const p = paymentMap[m.memberId];
-    return sum + (p ? (p.amount || 0) : 0);
-  }, 0);
+  const unpaidCount = overviewData?.restrictedOverview
+    ? Number(overviewData.summary?.unpaidCount || 0)
+    : members.filter((m) => getStatusBucket(m.memberId) === 'unpaid').length;
 
-  const totalTarget = members.length * MONTHLY_AMOUNT;
+  const totalCollected = overviewData?.restrictedOverview
+    ? Number(overviewData.summary?.totalCollected || 0)
+    : members.reduce((sum, m) => {
+        const p = paymentMap[m.memberId];
+        return sum + (p ? (p.amount || 0) : 0);
+      }, 0);
+
+  const totalTarget = overviewData?.restrictedOverview
+    ? Number(overviewData.summary?.totalTarget || members.length * MONTHLY_AMOUNT)
+    : members.length * MONTHLY_AMOUNT;
 
   // Logged-in member's own status for the selected month
-  const myPayment = loggedMember ? paymentMap[loggedMember.memberId] : null;
+  const myPayment = loggedMember
+    ? (overviewData?.restrictedOverview ? overviewData.myPayment : paymentMap[loggedMember.memberId])
+    : null;
   const myIsFullPaid = Boolean(
     myPayment && (myPayment.isPaid || myPayment.amount >= MONTHLY_AMOUNT || myPayment.paidWeeksCount === 4)
   );
@@ -122,16 +171,9 @@ export default function PaymentStatusPage() {
       return !q || m.name?.toLowerCase().includes(q) || m.memberId?.toLowerCase().includes(q);
     })
     .filter((m) => {
-      const p = paymentMap[m.memberId];
-      const isFull = p && (p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4);
-      const isPart = p && p.isPartial;
-      const isUnp = !p || (!p.isPaid && (!p.amount || p.amount === 0));
-
+      const bucket = getStatusBucket(m.memberId);
       if (filterStatus === 'all') return true;
-      if (filterStatus === 'paid') return isFull;
-      if (filterStatus === 'partial') return isPart;
-      if (filterStatus === 'unpaid') return isUnp;
-      return true;
+      return bucket === filterStatus;
     });
 
   return (
@@ -301,9 +343,9 @@ export default function PaymentStatusPage() {
                 style={{ background: '#090d16', borderColor: '#1f293d', color: '#f3f4f6' }}
               >
                 <option value="all">All ({members.length})</option>
-                <option value="paid">Fully Paid ₹100 ({fullPaidMembers.length})</option>
-                <option value="partial">Weekly / Partial ({partialPaidMembers.length})</option>
-                <option value="unpaid">Unpaid ({unpaidMembers.length})</option>
+                <option value="paid">Fully Paid ₹100 ({fullPaidCount})</option>
+                <option value="partial">Weekly / Partial ({partialPaidCount})</option>
+                <option value="unpaid">Unpaid ({unpaidCount})</option>
               </Form.Select>
             </Col>
           </Row>
@@ -319,19 +361,19 @@ export default function PaymentStatusPage() {
           </Col>
           <Col xs={6} md={2}>
             <div className="stat-box-modern text-center p-3">
-              <div className="fw-bolder fs-4 text-success mb-1">{fullPaidMembers.length}</div>
+              <div className="fw-bolder fs-4 text-success mb-1">{fullPaidCount}</div>
               <div className="small fw-semibold" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Fully Paid (₹100)</div>
             </div>
           </Col>
           <Col xs={6} md={2}>
             <div className="stat-box-modern text-center p-3">
-              <div className="fw-bolder fs-4 text-warning mb-1">{partialPaidMembers.length}</div>
+              <div className="fw-bolder fs-4 text-warning mb-1">{partialPaidCount}</div>
               <div className="small fw-semibold" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Weekly / Partial</div>
             </div>
           </Col>
           <Col xs={6} md={3}>
             <div className="stat-box-modern text-center p-3">
-              <div className="fw-bolder fs-4 text-danger mb-1">{unpaidMembers.length}</div>
+              <div className="fw-bolder fs-4 text-danger mb-1">{unpaidCount}</div>
               <div className="small fw-semibold" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Unpaid Members</div>
             </div>
           </Col>
@@ -361,8 +403,93 @@ export default function PaymentStatusPage() {
               </div>
               <small style={{ color: '#94a3b8' }}>Showing {rows.length} of {members.length} members</small>
             </div>
-            <div className="table-responsive">
-              <table className="table table-dark-custom mb-0 align-middle">
+            {rows.length === 0 ? (
+              <div className="text-center py-5 text-muted small">
+                No members found matching the selected filters.
+              </div>
+            ) : (
+              <>
+                {/* Mobile Card List (Zero Horizontal Scroll) */}
+                <div className="d-md-none p-3 d-flex flex-column gap-3">
+                  {rows.map((member) => {
+                    const isOwnRow = Boolean(loggedMember && member.memberId === loggedMember.memberId);
+                    const canViewRowFinancials = isAdmin || isOwnRow;
+                    const payment = canViewRowFinancials ? (isOwnRow && myPayment ? myPayment : paymentMap[member.memberId]) : null;
+                    const bucket = canViewRowFinancials
+                      ? (payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4)
+                          ? 'paid'
+                          : payment && (payment.isPartial || payment.amount > 0)
+                          ? 'partial'
+                          : 'unpaid')
+                      : getStatusBucket(member.memberId);
+
+                    const isFullPaid = bucket === 'paid';
+                    const isPartial = bucket === 'partial';
+                    const paidWeeksCount = isFullPaid ? 4 : (payment?.paidWeeksCount || 0);
+                    const amountPaid = isFullPaid ? 100 : (payment?.amount || 0);
+
+                    return (
+                      <div
+                        key={`mob-ps-${member.id}`}
+                        className="p-3 rounded-3"
+                        style={{
+                          background: isOwnRow ? 'rgba(223, 183, 76, 0.08)' : '#080c15',
+                          border: isOwnRow ? '1px solid rgba(223, 183, 76, 0.45)' : '1px solid #1f293d',
+                        }}
+                      >
+                        <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                          <div className="overflow-hidden">
+                            <div className="fw-bold text-white text-truncate">
+                              {member.name}
+                              {isOwnRow && (
+                                <Badge bg="warning" text="dark" className="ms-2" style={{ fontSize: '0.68rem' }}>
+                                  You
+                                </Badge>
+                              )}
+                            </div>
+                            <code style={{ color: '#f59e0b', fontSize: '0.74rem' }}>{member.memberId}</code>
+                            {member.batch && (
+                              <span className="ms-2 small text-muted">Batch {member.batch}</span>
+                            )}
+                          </div>
+                          <div>
+                            {isFullPaid ? (
+                              <span className="badge-paid" style={{ fontSize: '0.72rem' }}>Paid</span>
+                            ) : isPartial ? (
+                              <span className="badge-partial" style={{ fontSize: '0.72rem' }}>Partial</span>
+                            ) : (
+                              <span className="badge-unpaid" style={{ fontSize: '0.72rem' }}>Unpaid</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {canViewRowFinancials ? (
+                          <div className="d-flex justify-content-between align-items-center small text-muted mb-2">
+                            <span>Amount: <strong className="text-white">₹{amountPaid}</strong> / ₹100 ({paidWeeksCount}/4 wks)</span>
+                            {isOwnRow && !isFullPaid && (
+                              <Button
+                                size="sm"
+                                className="hero-btn-primary py-1 px-3"
+                                style={{ minHeight: 38 }}
+                                onClick={() => setShowPayModal(true)}
+                              >
+                                <FaQrcode className="me-1" /> Pay Now
+                              </Button>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="small text-muted">
+                            {isFullPaid ? 'Monthly contribution cleared' : isPartial ? 'Weekly installments active' : 'Contribution pending'}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="table-responsive d-none d-md-block">
+                  <table className="table table-dark-custom mb-0 align-middle">
                 <thead>
                   <tr>
                     <th style={{ width: 44 }} className="text-center">#</th>
@@ -384,14 +511,21 @@ export default function PaymentStatusPage() {
                     </tr>
                   ) : (
                     rows.map((member, idx) => {
-                      const payment = paymentMap[member.memberId];
-                      const isFullPaid = Boolean(
-                        payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4)
-                      );
-                      const isPartial = Boolean(payment && payment.isPartial);
+                      const isOwnRow = Boolean(loggedMember && member.memberId === loggedMember.memberId);
+                      const canViewRowFinancials = isAdmin || isOwnRow;
+                      const payment = canViewRowFinancials ? (isOwnRow && myPayment ? myPayment : paymentMap[member.memberId]) : null;
+                      const bucket = canViewRowFinancials
+                        ? (payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4)
+                            ? 'paid'
+                            : payment && (payment.isPartial || payment.amount > 0)
+                            ? 'partial'
+                            : 'unpaid')
+                        : getStatusBucket(member.memberId);
+
+                      const isFullPaid = bucket === 'paid';
+                      const isPartial = bucket === 'partial';
                       const paidWeeksCount = isFullPaid ? 4 : (payment?.paidWeeksCount || 0);
                       const amountPaid = isFullPaid ? 100 : (payment?.amount || 0);
-                      const isOwnRow = Boolean(loggedMember && member.memberId === loggedMember.memberId);
 
                       return (
                         <tr
@@ -432,7 +566,11 @@ export default function PaymentStatusPage() {
 
                           {/* ── Weekly Breakdown Column ── */}
                           <td>
-                            {isFullPaid ? (
+                            {!canViewRowFinancials ? (
+                              <span className="text-muted small">
+                                {isFullPaid ? 'Full Month Cleared' : isPartial ? 'Weekly Installments Active' : 'Pending'}
+                              </span>
+                            ) : isFullPaid ? (
                               <div className="d-flex align-items-center gap-1 flex-wrap">
                                 {WEEKS_LIST.map((w) => (
                                   <span
@@ -494,14 +632,20 @@ export default function PaymentStatusPage() {
 
                           {/* ── Amount Paid ── */}
                           <td style={{ whiteSpace: 'nowrap' }}>
-                            <span className="fw-bold" style={{ color: isFullPaid ? '#10b981' : isPartial ? '#f59e0b' : '#94a3b8' }}>
-                              ₹{amountPaid}
-                            </span>
-                            <span className="text-muted small"> / ₹100</span>
-                            {isPartial && (
-                              <div className="text-muted" style={{ fontSize: '0.72rem' }}>
-                                {paidWeeksCount}/4 wks cleared
-                              </div>
+                            {!canViewRowFinancials ? (
+                              <span className="text-muted small">Private</span>
+                            ) : (
+                              <>
+                                <span className="fw-bold" style={{ color: isFullPaid ? '#10b981' : isPartial ? '#f59e0b' : '#94a3b8' }}>
+                                  ₹{amountPaid}
+                                </span>
+                                <span className="text-muted small"> / ₹100</span>
+                                {isPartial && (
+                                  <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                                    {paidWeeksCount}/4 wks cleared
+                                  </div>
+                                )}
+                              </>
                             )}
                           </td>
 
@@ -509,7 +653,7 @@ export default function PaymentStatusPage() {
                           <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
                             {isFullPaid ? (
                               <span className="badge-paid d-inline-flex align-items-center gap-1">
-                                <FaCheckCircle size={11} /> Paid (₹100)
+                                <FaCheckCircle size={11} /> Paid{canViewRowFinancials ? ' (₹100)' : ''}
                               </span>
                             ) : isPartial ? (
                               <span
@@ -524,7 +668,7 @@ export default function PaymentStatusPage() {
                                   fontWeight: 600
                                 }}
                               >
-                                <FaClock size={11} /> Partial ({paidWeeksCount}/4 Wks)
+                                <FaClock size={11} /> Partial{canViewRowFinancials ? ` (${paidWeeksCount}/4 Wks)` : ''}
                               </span>
                             ) : (
                               <span className="badge-unpaid d-inline-flex align-items-center gap-1">
@@ -535,7 +679,9 @@ export default function PaymentStatusPage() {
 
                           {/* ── Paid On Date ── */}
                           <td className="small" style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                            {amountPaid > 0 && payment?.paidDate
+                            {!canViewRowFinancials
+                              ? '—'
+                              : amountPaid > 0 && payment?.paidDate
                               ? (payment.paidDate.toDate
                                 ? payment.paidDate.toDate().toLocaleDateString('en-IN')
                                 : new Date(payment.paidDate).toLocaleDateString('en-IN'))
@@ -570,6 +716,8 @@ export default function PaymentStatusPage() {
                 </tbody>
               </table>
             </div>
+              </>
+            )}
           </div>
         )}
       </Container>

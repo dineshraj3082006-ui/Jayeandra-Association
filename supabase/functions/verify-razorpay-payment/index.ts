@@ -1,10 +1,11 @@
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
+import { requireAuthenticatedUser } from '../_shared/auth.ts';
 import {
   hmacSha256Hex,
   razorpayBasicAuthHeader,
   timingSafeEqualHex,
 } from '../_shared/razorpayCrypto.ts';
-import { applyVerifiedUpiPayment, sanitizeWeekKeys } from '../_shared/paymentDb.ts';
+import { applyVerifiedUpiPayment, sanitizeWeekKeys, WEEKLY_AMOUNT } from '../_shared/paymentDb.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -12,6 +13,11 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const authResult = await requireAuthenticatedUser(req);
+    if (!authResult.auth) {
+      return jsonResponse({ error: authResult.errorMessage || 'Unauthorized' }, authResult.errorStatus || 401);
+    }
+    const { auth } = authResult;
     const keyId = Deno.env.get('RAZORPAY_KEY_ID') || '';
     const keySecret = Deno.env.get('RAZORPAY_KEY_SECRET') || '';
 
@@ -53,15 +59,25 @@ Deno.serve(async (req) => {
     }
 
     const notes = orderData.notes || paymentData.notes || {};
-    const memberId = String(notes.memberId || body.memberId || '').trim();
-    const memberName = String(notes.memberName || body.memberName || '').trim();
-    const month = Number(notes.month || body.month);
-    const year = Number(notes.year || body.year);
-    const parsedWeeks = notes.weekKeys ? JSON.parse(notes.weekKeys) : body.weekKeys;
+    const memberId = String(notes.memberId || '').trim();
+    const memberName = String(notes.memberName || memberId).trim();
+    const month = Number(notes.month);
+    const year = Number(notes.year);
+    const parsedWeeks = typeof notes.weekKeys === 'string' ? JSON.parse(notes.weekKeys) : notes.weekKeys;
     const weekKeys = sanitizeWeekKeys(parsedWeeks);
 
     if (!memberId || !month || !year || weekKeys.length === 0) {
-      return jsonResponse({ error: 'Missing order metadata for updating member payment.' }, 400);
+      return jsonResponse({ error: 'Missing authoritative order metadata for updating member payment.' }, 400);
+    }
+
+    if (!auth.isAdmin && auth.member?.member_id !== memberId) {
+      return jsonResponse({ error: 'Forbidden: Order belongs to a different member.' }, 403);
+    }
+
+    const expectedInr = Number(notes.amountInr) > 0 ? Number(notes.amountInr) : weekKeys.length * WEEKLY_AMOUNT;
+    const paidInr = Math.round(Number(paymentData.amount || 0) / 100);
+    if (paidInr !== expectedInr || paymentData.currency !== 'INR') {
+      return jsonResponse({ error: `Payment amount or currency mismatch (expected INR ${expectedInr}).` }, 400);
     }
 
     const mode = keyId.startsWith('rzp_live_') ? 'live' : 'test';

@@ -5,7 +5,7 @@ import {
 } from 'react-bootstrap';
 import PublicNavbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
-import { subscribeToMembers } from '../../services/memberService';
+import { subscribeToDirectoryMembers } from '../../services/memberService';
 import { FaGraduationCap, FaLayerGroup, FaCalendarAlt, FaBriefcase, FaSearch } from 'react-icons/fa';
 
 function getInitials(name) {
@@ -29,12 +29,12 @@ const SCHOOL_GROUPS = [
 export default function MembersPage() {
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch]   = useState('');
+  const [search, setSearch] = useState('');
   const [selectedBatch, setSelectedBatch] = useState('all');
   const [selectedGroup, setSelectedGroup] = useState('all');
 
   useEffect(() => {
-    const unsub = subscribeToMembers((data) => {
+    const unsub = subscribeToDirectoryMembers((data) => {
       setMembers(data);
       setLoading(false);
     });
@@ -58,7 +58,7 @@ export default function MembersPage() {
       return (
         m.name?.toLowerCase().includes(q) ||
         m.memberId?.toLowerCase().includes(q) ||
-        m.phone?.toLowerCase().includes(q) ||
+        m.currentStatus?.toLowerCase().includes(q) ||
         m.notes?.toLowerCase().includes(q) ||
         m.batch?.toLowerCase().includes(q) ||
         m.group?.toLowerCase().includes(q)
@@ -82,7 +82,7 @@ export default function MembersPage() {
               </p>
             </div>
             <div>
-              <Badge 
+              <Badge
                 className="px-3 py-2 rounded-pill fw-bold"
                 style={{
                   background: 'rgba(223, 183, 76, 0.15)',
@@ -170,7 +170,7 @@ export default function MembersPage() {
           <Row className="g-3 g-md-4">
             {filtered.map((member) => (
               <Col xs={12} sm={6} lg={4} key={member.id}>
-                <div 
+                <div
                   className="dark-card h-100 p-3 p-sm-4 d-flex flex-column justify-content-between position-relative overflow-hidden transition-all shadow-sm"
                   style={{
                     border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -194,7 +194,7 @@ export default function MembersPage() {
                           }}
                         />
                       ) : (
-                        <div 
+                        <div
                           className="rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-sm flex-shrink-0"
                           style={{
                             width: 52,
@@ -213,7 +213,7 @@ export default function MembersPage() {
                         <h5 className="fw-bold text-white mb-1 text-truncate" style={{ fontSize: '1rem' }}>
                           {member.name}
                         </h5>
-                        <div 
+                        <div
                           className="badge px-2 py-1"
                           style={{
                             background: '#07090e',
@@ -231,7 +231,7 @@ export default function MembersPage() {
                     {/* Academic Badges */}
                     <div className="d-flex flex-wrap gap-2 mb-3">
                       {member.batch && (
-                        <span 
+                        <span
                           className="badge px-2 py-1"
                           style={{
                             background: 'rgba(223, 183, 76, 0.1)',
@@ -246,7 +246,7 @@ export default function MembersPage() {
                       )}
 
                       {member.group && (
-                        <span 
+                        <span
                           className="badge px-2 py-1"
                           style={{
                             background: 'rgba(56, 189, 248, 0.1)',

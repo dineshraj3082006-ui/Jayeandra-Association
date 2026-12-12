@@ -1,104 +1,214 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
+import LoadingSpinner from './components/LoadingSpinner';
+import PageMeta from './components/PageMeta';
 
-// Public pages
+// Public & Auth pages (Home eager for fast initial LCP)
 import HomePage from './pages/public/HomePage';
-import MembersPage from './pages/public/MembersPage';
-import PaymentStatusPage from './pages/public/PaymentStatusPage';
-
-// Member pages
-import MemberLoginPage    from './pages/member/MemberLoginPage';
+import MemberLoginPage from './pages/member/MemberLoginPage';
 import MemberRegisterPage from './pages/member/MemberRegisterPage';
-import MemberDashboard    from './pages/member/MemberDashboard';
-
-// Admin pages
-import LoginPage          from './pages/admin/LoginPage';
-import Dashboard          from './pages/admin/Dashboard';
-import MemberManagement   from './pages/admin/MemberManagement';
-import PaymentManagement  from './pages/admin/PaymentManagement';
-import TransactionHistory from './pages/admin/TransactionHistory';
-import Reports            from './pages/admin/Reports';
-import WebsiteSettings    from './pages/admin/WebsiteSettings';
+import LoginPage from './pages/admin/LoginPage';
 
 // Guards
-import ProtectedRoute       from './components/ProtectedRoute';
+import ProtectedRoute from './components/ProtectedRoute';
 import MemberProtectedRoute from './components/MemberProtectedRoute';
+
+// Lazy-loaded Member & Admin dashboards for smaller initial mobile bundle
+const MembersPage = lazy(() => import('./pages/public/MembersPage'));
+const PaymentStatusPage = lazy(() => import('./pages/public/PaymentStatusPage'));
+const MemberDashboard = lazy(() => import('./pages/member/MemberDashboard'));
+const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
+const MemberManagement = lazy(() => import('./pages/admin/MemberManagement'));
+const PaymentManagement = lazy(() => import('./pages/admin/PaymentManagement'));
+const TransactionHistory = lazy(() => import('./pages/admin/TransactionHistory'));
+const Reports = lazy(() => import('./pages/admin/Reports'));
+const WebsiteSettings = lazy(() => import('./pages/admin/WebsiteSettings'));
+
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const el = document.getElementById(hash.slice(1));
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname, hash]);
+  return null;
+}
+
+const HOME_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'Jayeandra Association — Sri Jayeandra Saraswathy Vidyaalayaa',
+  url: 'https://sjsv.in',
+  telephone: '+91-99447-59759',
+  email: 'office@sjsv.in',
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'Sri Jayeandra Saraswathy Road, Jayeandrapuri',
+    addressLocality: 'Villupuram',
+    postalCode: '605601',
+    addressCountry: 'IN',
+  },
+};
+
+function RouteMetaHead() {
+  const { pathname } = useLocation();
+
+  if (pathname === '/') {
+    return (
+      <PageMeta
+        title="Jayeandra Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
+        description="Official Alumni Association portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Connect with batches, join as an alumnus, and track ₹25 weekly / ₹100 monthly contributions."
+        canonicalPath="/"
+        noindex={false}
+        jsonLd={HOME_JSON_LD}
+      />
+    );
+  }
+
+  const routeTitles = {
+    '/member/register': 'Register as a Member | Jayeandra Association',
+    '/member/login': 'Member Login | Jayeandra Association',
+    '/member/dashboard': 'Member Dashboard | Jayeandra Association',
+    '/members': 'Alumni Directory | Jayeandra Association',
+    '/payment-status': 'Payment Status & Weekly Ledger | Jayeandra Association',
+    '/admin/login': 'Administrator Sign In | Jayeandra Association',
+    '/admin/dashboard': 'Admin Dashboard | Jayeandra Association',
+    '/admin/members': 'Member Management | Jayeandra Association',
+    '/admin/payments': 'Payment Management | Jayeandra Association',
+    '/admin/transactions': 'Transaction History | Jayeandra Association',
+    '/admin/reports': 'Financial Audit & Reports | Jayeandra Association',
+    '/admin/website': 'Website Management | Jayeandra Association',
+    '/admin/settings': 'Portal & Gateway Settings | Jayeandra Association',
+  };
+
+  return (
+    <PageMeta
+      title={routeTitles[pathname] || 'Jayeandra Association Portal'}
+      description="Authenticated member and administrative portal for Jayeandra Association."
+      canonicalPath={pathname}
+      noindex={true}
+    />
+  );
+}
 
 function App() {
   return (
     <AuthProvider>
       <Router>
-        <Routes>
-          {/* ── Public Routes (Home is accessible to everyone) ── */}
-          <Route path="/" element={<HomePage />} />
+        <ScrollToTop />
+        <RouteMetaHead />
+        <Suspense fallback={<LoadingSpinner />}>
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/" element={<HomePage />} />
 
-          {/* ── Member/Login Protected Directory & Payment Status ── */}
-          <Route 
-            path="/members" 
-            element={
-              <MemberProtectedRoute>
-                <MembersPage />
-              </MemberProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/payment-status" 
-            element={
-              <MemberProtectedRoute>
-                <PaymentStatusPage />
-              </MemberProtectedRoute>
-            } 
-          />
+            {/* Member-Authenticated Directory & Payment Status */}
+            <Route
+              path="/members"
+              element={
+                <MemberProtectedRoute>
+                  <MembersPage />
+                </MemberProtectedRoute>
+              }
+            />
+            <Route
+              path="/payment-status"
+              element={
+                <MemberProtectedRoute>
+                  <PaymentStatusPage />
+                </MemberProtectedRoute>
+              }
+            />
 
-          {/* ── Member Auth & Dashboard ── */}
-          <Route path="/member/login"    element={<MemberLoginPage />} />
-          <Route path="/member/register" element={<MemberRegisterPage />} />
-          <Route
-            path="/member/dashboard"
-            element={<MemberProtectedRoute><MemberDashboard /></MemberProtectedRoute>}
-          />
+            {/* Member Auth & Dashboard */}
+            <Route path="/member/login" element={<MemberLoginPage />} />
+            <Route path="/member/register" element={<MemberRegisterPage />} />
+            <Route
+              path="/member/dashboard"
+              element={
+                <MemberProtectedRoute>
+                  <MemberDashboard />
+                </MemberProtectedRoute>
+              }
+            />
 
-          {/* ── Admin Auth ── */}
-          <Route path="/admin/login" element={<LoginPage />} />
+            {/* Admin Auth & Protected Portal */}
+            <Route path="/admin/login" element={<LoginPage />} />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute>
+                  <Navigate to="/admin/dashboard" replace />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/dashboard"
+              element={
+                <ProtectedRoute>
+                  <Dashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/members"
+              element={
+                <ProtectedRoute>
+                  <MemberManagement />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/payments"
+              element={
+                <ProtectedRoute>
+                  <PaymentManagement />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/transactions"
+              element={
+                <ProtectedRoute>
+                  <TransactionHistory />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/reports"
+              element={
+                <ProtectedRoute>
+                  <Reports />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/website"
+              element={
+                <ProtectedRoute>
+                  <WebsiteSettings mode="website" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/settings"
+              element={
+                <ProtectedRoute>
+                  <WebsiteSettings mode="settings" />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* ── Protected Admin Routes ── */}
-          <Route
-            path="/admin"
-            element={<ProtectedRoute><Navigate to="/admin/dashboard" replace /></ProtectedRoute>}
-          />
-          <Route
-            path="/admin/dashboard"
-            element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
-          />
-          <Route
-            path="/admin/members"
-            element={<ProtectedRoute><MemberManagement /></ProtectedRoute>}
-          />
-          <Route
-            path="/admin/payments"
-            element={<ProtectedRoute><PaymentManagement /></ProtectedRoute>}
-          />
-          <Route
-            path="/admin/transactions"
-            element={<ProtectedRoute><TransactionHistory /></ProtectedRoute>}
-          />
-          <Route
-            path="/admin/reports"
-            element={<ProtectedRoute><Reports /></ProtectedRoute>}
-          />
-          <Route
-            path="/admin/website"
-            element={<ProtectedRoute><WebsiteSettings mode="website" /></ProtectedRoute>}
-          />
-          <Route
-            path="/admin/settings"
-            element={<ProtectedRoute><WebsiteSettings mode="settings" /></ProtectedRoute>}
-          />
-
-          {/* ── Catch-all ── */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            {/* Catch-all */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </Router>
     </AuthProvider>
   );

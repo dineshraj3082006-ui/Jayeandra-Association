@@ -1,13 +1,22 @@
 import React, { useState } from 'react';
 import { Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Container, Card, Form, Button, Alert, Spinner } from 'react-bootstrap';
-import { useAuth, DEFAULT_ADMIN_CREDENTIALS } from '../../contexts/AuthContext';
-import { FaLock, FaEnvelope, FaSignInAlt, FaEye, FaEyeSlash, FaShieldAlt, FaUserGraduate, FaSignOutAlt, FaExclamationTriangle } from 'react-icons/fa';
+import { useAuth } from '../../contexts/AuthContext';
+import {
+  FaLock,
+  FaEnvelope,
+  FaSignInAlt,
+  FaEye,
+  FaEyeSlash,
+  FaUserGraduate,
+  FaSignOutAlt,
+  FaExclamationTriangle,
+} from 'react-icons/fa';
 
 export default function LoginPage() {
   const { login, logout, isAuthenticated, isAdmin, currentUser } = useAuth();
-  const [email, setEmail] = useState('jayeandraassociation@gmail.com');
-  const [password, setPassword] = useState('association@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
@@ -20,11 +29,6 @@ export default function LoginPage() {
   // If already logged in as Admin, send directly to Admin Dashboard
   if (isAuthenticated && isAdmin) {
     return <Navigate to="/admin/dashboard" replace />;
-  }
-
-  function handleFillDefault() {
-    setEmail(DEFAULT_ADMIN_CREDENTIALS.email);
-    setPassword(DEFAULT_ADMIN_CREDENTIALS.password);
   }
 
   async function handleSwitchToAdmin() {
@@ -49,7 +53,10 @@ export default function LoginPage() {
       const { data, error: loginError } = await login(email, password);
       if (loginError) throw loginError;
       if (data?.user?.role !== 'admin') {
-        throw new Error('This account does not have administrator privileges. Please sign in with admin credentials.');
+        await logout();
+        throw new Error(
+          'This account does not have administrator privileges. Please sign in with admin credentials.'
+        );
       }
       navigate('/admin/dashboard', { replace: true });
     } catch (err) {
@@ -65,25 +72,36 @@ export default function LoginPage() {
       <div className="auth-bg d-flex align-items-center justify-content-center min-vh-100 py-4 py-sm-5 px-2">
         <Container style={{ maxWidth: 480 }}>
           <div className="text-center mb-3 mb-sm-4">
-            <div 
+            <div
               className="rounded-circle overflow-hidden shadow-lg mx-auto mb-3"
               style={{
-                width: 76, height: 76,
+                width: 76,
+                height: 76,
                 border: '2px solid rgba(197, 155, 39, 0.75)',
-                background: '#07090e'
+                background: '#07090e',
               }}
             >
               <img src="/logo.png" alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
-            <h2 className="text-white fw-bold mb-1" style={{ fontSize: 'clamp(1.4rem, 4vw, 1.8rem)' }}>Admin Portal</h2>
-            <h5 className="text-gold-gradient fw-semibold mb-1" style={{ fontSize: '0.95rem' }}>Role Switch Required</h5>
+            <h2 className="text-white fw-bold mb-1" style={{ fontSize: 'clamp(1.4rem, 4vw, 1.8rem)' }}>
+              Admin Portal
+            </h2>
+            <h5 className="text-gold-gradient fw-semibold mb-1" style={{ fontSize: '0.95rem' }}>
+              Role Switch Required
+            </h5>
           </div>
 
           <Card className="dark-card border-0 shadow-lg p-2 p-sm-3" style={{ border: '1px solid rgba(245, 158, 11, 0.4)' }}>
             <Card.Body className="p-3 p-sm-4 text-center">
-              <div 
+              <div
                 className="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3"
-                style={{ width: 56, height: 56, background: 'rgba(56, 189, 248, 0.15)', border: '1.5px solid #38bdf8', color: '#38bdf8' }}
+                style={{
+                  width: 56,
+                  height: 56,
+                  background: 'rgba(56, 189, 248, 0.15)',
+                  border: '1.5px solid #38bdf8',
+                  color: '#38bdf8',
+                }}
               >
                 <FaUserGraduate size={26} />
               </div>
@@ -95,9 +113,20 @@ export default function LoginPage() {
                 <strong className="text-info">{currentUser?.email || 'Alumni Member'}</strong>
               </p>
 
-              <Alert variant="warning" className="text-start small py-2 px-3 mb-3 d-flex align-items-start gap-2" style={{ background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.35)', color: '#fbbf24' }}>
+              <Alert
+                variant="warning"
+                className="text-start small py-2 px-3 mb-3 d-flex align-items-start gap-2"
+                style={{
+                  background: 'rgba(245, 158, 11, 0.12)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  color: '#fbbf24',
+                }}
+              >
                 <FaExclamationTriangle className="flex-shrink-0 mt-1" />
-                <span>The Admin Portal is restricted to association managers. To enter, you must switch from your Member account to the Admin account.</span>
+                <span>
+                  The Admin Portal is restricted to association managers. To enter, you must switch from your Member
+                  account to the Admin account.
+                </span>
               </Alert>
 
               <div className="d-flex flex-column gap-2 mt-4">
@@ -136,46 +165,28 @@ export default function LoginPage() {
       <Container style={{ maxWidth: 460 }}>
         {/* Centered Brand Header */}
         <div className="text-center mb-3 mb-sm-4">
-          <div 
+          <div
             className="rounded-circle overflow-hidden shadow-lg mx-auto mb-3"
             style={{
-              width: 76, height: 76,
+              width: 76,
+              height: 76,
               border: '2px solid rgba(197, 155, 39, 0.75)',
-              background: '#07090e'
+              background: '#07090e',
             }}
           >
             <img src="/logo.png" alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
-          <h2 className="text-white fw-bold mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.85rem)' }}>Admin Portal</h2>
-          <h5 className="text-gold-gradient fw-semibold mb-1" style={{ fontSize: '1rem' }}>Jayeandra Association</h5>
+          <h2 className="text-white fw-bold mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.85rem)' }}>
+            Admin Portal
+          </h2>
+          <h5 className="text-gold-gradient fw-semibold mb-1" style={{ fontSize: '1rem' }}>
+            Jayeandra Association
+          </h5>
           <p className="text-muted small">Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram</p>
         </div>
 
         <Card className="dark-card border-0 shadow-lg p-1 p-sm-3">
           <Card.Body className="p-3 p-sm-4">
-            {/* Quick Fill Banner */}
-            <div 
-              className="p-2 mb-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
-              style={{
-                background: 'rgba(197, 155, 39, 0.1)',
-                border: '1px solid rgba(197, 155, 39, 0.3)',
-                fontSize: '0.8rem',
-                color: '#dfb74c'
-              }}
-            >
-              <div className="d-flex align-items-center gap-1">
-                <FaShieldAlt /> Default Admin Ready
-              </div>
-              <button
-                type="button"
-                onClick={handleFillDefault}
-                className="btn btn-sm btn-outline-warning py-0 px-2"
-                style={{ fontSize: '0.75rem' }}
-              >
-                Auto-fill
-              </button>
-            </div>
-
             {promptMessage && (
               <Alert variant={isUnauthorized ? 'warning' : 'info'} dismissible onClose={() => {}} className="py-2 small">
                 {promptMessage}
@@ -197,7 +208,7 @@ export default function LoginPage() {
                   </span>
                   <Form.Control
                     type="email"
-                    placeholder="jayeandraassociation@gmail.com"
+                    placeholder="admin@association.org"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -236,9 +247,14 @@ export default function LoginPage() {
                 disabled={loading}
               >
                 {loading ? (
-                  <><Spinner animation="border" size="sm" className="me-2" />Authenticating...</>
+                  <>
+                    <Spinner animation="border" size="sm" className="me-2" />
+                    Authenticating...
+                  </>
                 ) : (
-                  <><FaSignInAlt className="me-2" /> Secure Admin Sign In</>
+                  <>
+                    <FaSignInAlt className="me-2" /> Secure Admin Sign In
+                  </>
                 )}
               </Button>
             </Form>

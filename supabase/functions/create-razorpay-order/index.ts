@@ -1,4 +1,5 @@
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
+import { requireAuthenticatedUser } from '../_shared/auth.ts';
 import { razorpayBasicAuthHeader } from '../_shared/razorpayCrypto.ts';
 import {
   getAdminSupabase,
@@ -14,6 +15,12 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const authResult = await requireAuthenticatedUser(req);
+    if (!authResult.auth) {
+      return jsonResponse({ error: authResult.errorMessage || 'Unauthorized' }, authResult.errorStatus || 401);
+    }
+    const { auth } = authResult;
+
     const keyId = Deno.env.get('RAZORPAY_KEY_ID') || '';
     const keySecret = Deno.env.get('RAZORPAY_KEY_SECRET') || '';
 
@@ -25,17 +32,34 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const memberId = String(body.memberId || '').trim();
-    const memberName = String(body.memberName || '').trim();
+    const memberId = String(body.memberId || auth.member?.member_id || '').trim();
     const month = Number(body.month);
     const year = Number(body.year);
     const requestedWeeks = sanitizeWeekKeys(body.weekKeys);
 
-    if (!memberId || !memberName || !month || !year || month < 1 || month > 12) {
+    if (!memberId || !month || !year || month < 1 || month > 12 || year < 2000) {
       return jsonResponse({ error: 'Invalid member, month, or year parameters.' }, 400);
     }
 
+    if (!auth.isAdmin && auth.member?.member_id !== memberId) {
+      return jsonResponse({ error: 'Forbidden: You can only create payment orders for your own membership.' }, 403);
+    }
+
     const supabase = getAdminSupabase();
+    const { data: targetMember } = await supabase
+      .from('members')
+      .select('id, member_id, name, is_active')
+      .eq('member_id', memberId)
+      .maybeSingle();
+
+    if (!targetMember) {
+      return jsonResponse({ error: 'Member record not found.' }, 404);
+    }
+    if (!targetMember.is_active) {
+      return jsonResponse({ error: 'Inactive membership cannot initiate payments.' }, 400);
+    }
+
+    const memberName = String(targetMember.name || body.memberName || memberId).trim();
 
     // Verify existing payment status so we only charge for actually unpaid weeks
     const { data: existingRow } = await supabase
@@ -67,6 +91,7 @@ Deno.serve(async (req) => {
         memberName,
         month: String(month),
         year: String(year),
+        amountInr: String(amountInr),
         weekKeys: JSON.stringify(unpaidTargetWeeks),
         paymentType: unpaidTargetWeeks.length === 4 ? 'monthly' : 'weekly',
       },

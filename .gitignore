@@ -34,3 +34,7 @@ ui-debug.log
 .idea/
 *.swp
 *.swo
+
+# Local verification artifacts & deployment caches
+.playwright-mcp/
+.vercel/

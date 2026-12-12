@@ -81,7 +81,7 @@ export default function WebsiteSettings({ mode = 'website' }) {
               </Badge>
             </div>
             <div className="small text-muted mb-3">
-              <div>Backend API: <code className="text-info">{config.apiBaseUrl}</code></div>
+              <div>Backend API: <code className="text-info">{config.displayOrigin}/api</code></div>
               <div>Key Mode: <strong className="text-white">{config.isTestKey ? 'Test Mode (rzp_test_...)' : config.isLiveKey ? 'Live Mode' : 'Not Configured'}</strong></div>
               <div>Webhook Secret: <strong className="text-white">{health?.webhookConfigured ? 'Configured' : 'Pending Deployment'}</strong></div>
             </div>

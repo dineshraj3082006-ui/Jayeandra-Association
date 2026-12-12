@@ -21,6 +21,36 @@ const {
 
 const router = express.Router();
 
+function sanitizeDiagnosticToken(raw, maxLen = 48) {
+  if (raw === undefined || raw === null) return null;
+  const cleaned = String(raw)
+    .trim()
+    .replace(/[^A-Za-z0-9_.-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, maxLen);
+  return cleaned || null;
+}
+
+function logRazorpayDiagnostic(event, step, err) {
+  const upstreamStatus = Number(err?.statusCode || err?.status || 0) || null;
+  const errorCode = sanitizeDiagnosticToken(err?.error?.code || err?.code, 48);
+  const reason = sanitizeDiagnosticToken(err?.error?.reason, 48);
+  const source = sanitizeDiagnosticToken(err?.error?.source, 32);
+
+  console.error(
+    JSON.stringify({
+      event,
+      step,
+      upstreamStatus,
+      errorCode,
+      reason,
+      source,
+      mode: isTestMode ? 'test' : 'live',
+      vercelRegion: sanitizeDiagnosticToken(process.env.VERCEL_REGION || 'local', 32) || 'local',
+    })
+  );
+}
+
 function parseNotesWeekKeys(rawNotesWeeks, fallbackBodyWeeks) {
   if (typeof rawNotesWeeks === 'string') {
     try {
@@ -102,20 +132,29 @@ router.post('/create-order', requireAuth, async (req, res) => {
     const amountInPaise = amountInr * 100;
     const receipt = `${memberId}_${year}_${String(month).padStart(2, '0')}_${Date.now()}`.slice(0, 40);
 
-    const rzpOrder = await razorpay.orders.create({
-      amount: amountInPaise,
-      currency: 'INR',
-      receipt,
-      notes: {
-        memberId,
-        memberName: summary.member.name,
-        month: String(month),
-        year: String(year),
-        amountInr: String(amountInr),
-        weekKeys: JSON.stringify(coveredWeekKeys),
-        paymentType: amountInr >= summary.outstandingBalance && summary.previouslyPaidAmount === 0 ? 'monthly' : 'partial',
-      },
-    });
+    let rzpOrder;
+    try {
+      rzpOrder = await razorpay.orders.create({
+        amount: amountInPaise,
+        currency: 'INR',
+        receipt,
+        notes: {
+          memberId,
+          memberName: summary.member.name,
+          month: String(month),
+          year: String(year),
+          amountInr: String(amountInr),
+          weekKeys: JSON.stringify(coveredWeekKeys),
+          paymentType: amountInr >= summary.outstandingBalance && summary.previouslyPaidAmount === 0 ? 'monthly' : 'partial',
+        },
+      });
+    } catch (rzpErr) {
+      logRazorpayDiagnostic('razorpay_order_create_failed', 'razorpay.orders.create', rzpErr);
+
+      return res.status(502).json({
+        error: 'Payment gateway could not create the order at this time. Please try again later.',
+      });
+    }
 
     await saveTransactionRecord({
       member_id: memberId,
@@ -142,8 +181,8 @@ router.post('/create-order', requireAuth, async (req, res) => {
       invoiceSummary: summary,
     });
   } catch (err) {
-    const desc = err?.error?.description || err?.message || 'Unable to create Razorpay order.';
-    return res.status(500).json({ error: desc });
+    logRazorpayDiagnostic('create_order_internal_error', 'create_order', err);
+    return res.status(500).json({ error: 'Unable to process payment order request. Please try again.' });
   }
 });
 
@@ -183,10 +222,21 @@ router.post('/verify', requireAuth, async (req, res) => {
     }
 
     // 2. Fetch authoritative order & payment from Razorpay API
-    const [rzpOrder, rzpPayment] = await Promise.all([
-      razorpay.orders.fetch(orderId),
-      razorpay.payments.fetch(paymentId),
-    ]);
+    let rzpOrder;
+    let rzpPayment;
+    try {
+      [rzpOrder, rzpPayment] = await Promise.all([
+        razorpay.orders.fetch(orderId),
+        razorpay.payments.fetch(paymentId),
+      ]);
+    } catch (rzpErr) {
+      logRazorpayDiagnostic('razorpay_payment_fetch_failed', 'razorpay.orders_payments.fetch', rzpErr);
+      return res.status(502).json({
+        verified: false,
+        status: 'failed',
+        error: 'Payment gateway could not verify the payment at this time. Please try again later.',
+      });
+    }
 
     if (!rzpOrder || !rzpPayment) {
       return res.status(404).json({ verified: false, status: 'failed', error: 'Order or payment not found in Razorpay.' });
@@ -203,7 +253,16 @@ router.post('/verify', requireAuth, async (req, res) => {
     // Auto-capture if Razorpay returned 'authorized' in Test Mode
     let effectivePayment = rzpPayment;
     if (rzpPayment.status === 'authorized') {
-      effectivePayment = await razorpay.payments.capture(paymentId, rzpPayment.amount, 'INR');
+      try {
+        effectivePayment = await razorpay.payments.capture(paymentId, rzpPayment.amount, 'INR');
+      } catch (rzpErr) {
+        logRazorpayDiagnostic('razorpay_payment_capture_failed', 'razorpay.payments.capture', rzpErr);
+        return res.status(502).json({
+          verified: false,
+          status: 'failed',
+          error: 'Payment gateway could not capture the authorized payment at this time. Please try again later.',
+        });
+      }
     }
 
     if (effectivePayment.status !== 'captured') {
@@ -270,8 +329,12 @@ router.post('/verify', requireAuth, async (req, res) => {
       invoiceSummary: result.invoiceSummary,
     });
   } catch (err) {
-    const desc = err?.error?.description || err?.message || 'Payment verification failed.';
-    return res.status(500).json({ verified: false, status: 'failed', error: desc });
+    logRazorpayDiagnostic('verify_payment_internal_error', 'verify_payment', err);
+    return res.status(500).json({
+      verified: false,
+      status: 'failed',
+      error: 'Unable to verify payment right now. Please try again.',
+    });
   }
 });
 
@@ -300,7 +363,8 @@ router.post('/mark-failed', requireAuth, async (req, res) => {
 
     return res.json({ recorded: true, status, transaction: record });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Unable to log payment attempt.' });
+    logRazorpayDiagnostic('mark_failed_internal_error', 'mark_failed', err);
+    return res.status(500).json({ error: 'Unable to log payment attempt.' });
   }
 });
 
@@ -332,7 +396,8 @@ router.get('/status', requireAuth, async (req, res) => {
       transactions,
     });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Failed to retrieve payment status.' });
+    logRazorpayDiagnostic('payment_status_internal_error', 'payment_status', err);
+    return res.status(500).json({ error: 'Failed to retrieve payment status.' });
   }
 });
 

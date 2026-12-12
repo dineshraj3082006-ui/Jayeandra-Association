@@ -5,15 +5,26 @@ const { createClient } = require('@supabase/supabase-js');
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-const port = Number(process.env.PORT || 5000);
-const razorpayKeyId = (process.env.RAZORPAY_KEY_ID || '').trim();
-const razorpayKeySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-const razorpayWebhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+function cleanEnvValue(raw) {
+  let value = String(raw ?? '').trim();
+  if (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  return value;
+}
 
-const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-const supabaseServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-const supabaseAnonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
-const supabaseKey = (supabaseServiceRoleKey || supabaseAnonKey).trim();
+const port = Number(process.env.PORT || 5000);
+const razorpayKeyId = cleanEnvValue(process.env.RAZORPAY_KEY_ID);
+const razorpayKeySecret = cleanEnvValue(process.env.RAZORPAY_KEY_SECRET);
+const razorpayWebhookSecret = cleanEnvValue(process.env.RAZORPAY_WEBHOOK_SECRET);
+
+const supabaseUrl = cleanEnvValue(process.env.SUPABASE_URL).replace(/\/+$/, '');
+const supabaseServiceRoleKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
+const supabaseAnonKey = cleanEnvValue(process.env.SUPABASE_ANON_KEY);
+const supabaseKey = cleanEnvValue(supabaseServiceRoleKey || supabaseAnonKey);
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
   .split(',')
@@ -65,6 +76,7 @@ if (supabaseUrl && supabaseAnonKey && supabaseAnonKey !== supabaseKey) {
 }
 
 module.exports = {
+  cleanEnvValue,
   port,
   razorpayKeyId,
   razorpayKeySecret,

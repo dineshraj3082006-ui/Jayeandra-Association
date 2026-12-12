@@ -14,8 +14,11 @@ import LoginPage from '../../pages/admin/LoginPage';
 import HomePage from '../../pages/public/HomePage';
 
 import PaymentStatusPage from '../../pages/public/PaymentStatusPage';
+import { fetchVerifiedPaymentStatus } from '../upiGatewayService';
 
 const mockRpc = jest.fn();
+const mockGetSession = jest.fn(() => Promise.resolve({ data: { session: null }, error: null }));
+const mockRefreshSession = jest.fn(() => Promise.resolve({ data: { session: null }, error: null }));
 
 jest.mock('../../supabase', () => {
   const makeChannel = () => {
@@ -41,7 +44,8 @@ jest.mock('../../supabase', () => {
       auth: {
         signUp: () => Promise.resolve({ data: { user: null }, error: null }),
         signInWithPassword: () => Promise.resolve({ data: { user: null }, error: null }),
-        getSession: () => Promise.resolve({ data: { session: null }, error: null }),
+        getSession: (...args) => mockGetSession(...args),
+        refreshSession: (...args) => mockRefreshSession(...args),
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       },
       rpc: (...args) => mockRpc(...args),
@@ -305,5 +309,56 @@ describe('Admin LoginPage Security Hardening', () => {
     expect(passwordInput.value).toBe('');
     expect(screen.queryByText(/Auto-fill/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/association@123/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('UPI Gateway Token Refresh & 401 Retry Regression', () => {
+  test('refreshes near-expired token proactively and retries once on HTTP 401', async () => {
+    const originalFetch = global.fetch;
+    const expiredEpochSec = Math.floor(Date.now() / 1000) - 30;
+    mockGetSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: 'stale-jwt-token',
+          expires_at: expiredEpochSec,
+        },
+      },
+      error: null,
+    });
+    mockRefreshSession
+      .mockResolvedValueOnce({
+        data: { session: { access_token: 'refreshed-jwt-1' } },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { session: { access_token: 'refreshed-jwt-2' } },
+        error: null,
+      });
+
+    const fetchCalls = [];
+    global.fetch = jest.fn(async (_url, opts) => {
+      fetchCalls.push(opts?.headers?.Authorization);
+      if (fetchCalls.length === 1) {
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ error: 'Invalid or expired session token.' }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ outstandingBalance: 75, transactions: [] }),
+      };
+    });
+
+    try {
+      const result = await fetchVerifiedPaymentStatus({ memberId: 'ALM001', month: 12, year: 2026 });
+      expect(result.outstandingBalance).toBe(75);
+      expect(fetchCalls).toEqual(['Bearer refreshed-jwt-1', 'Bearer refreshed-jwt-2']);
+      expect(mockRefreshSession).toHaveBeenCalledTimes(2);
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 });

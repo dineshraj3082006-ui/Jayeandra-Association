@@ -10,12 +10,10 @@ const razorpayKeyId = (process.env.RAZORPAY_KEY_ID || '').trim();
 const razorpayKeySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
 const razorpayWebhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
 
-const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
-const supabaseKey = (
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.SUPABASE_ANON_KEY ||
-  ''
-).trim();
+const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const supabaseServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const supabaseAnonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
+const supabaseKey = (supabaseServiceRoleKey || supabaseAnonKey).trim();
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
   .split(',')
@@ -59,6 +57,13 @@ if (supabaseUrl && supabaseKey) {
   });
 }
 
+let supabaseAuthClient = supabase;
+if (supabaseUrl && supabaseAnonKey && supabaseAnonKey !== supabaseKey) {
+  supabaseAuthClient = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
 module.exports = {
   port,
   razorpayKeyId,
@@ -66,10 +71,12 @@ module.exports = {
   razorpayWebhookSecret,
   supabaseUrl,
   supabaseKey,
+  supabaseAnonKey,
   allowedOrigins,
   getVercelOrigins,
   isTestMode,
   razorpay,
   supabase,
+  supabaseAuthClient,
   getMissingConfigErrors,
 };

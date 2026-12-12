@@ -4,6 +4,20 @@ import { toAppMember } from '../services/memberService';
 
 const AuthContext = createContext(null);
 
+let myRoleRpcUnavailable = false;
+let adminUsersTableUnavailable = false;
+
+function isMissingSchemaError(err) {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  return (
+    code === 'PGRST202' ||
+    code === 'PGRST205' ||
+    code === '42P01' ||
+    /Could not find the function|Could not find the table/i.test(msg)
+  );
+}
+
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
@@ -31,17 +45,21 @@ export function AuthProvider({ children }) {
       let rpcAuthoritative = false;
 
       if (isUuid(authUser.id)) {
-        try {
-          const { data: rpcRole, error: rpcErr } = await supabase.rpc('get_my_role');
-          if (!rpcErr && (rpcRole === 'admin' || rpcRole === 'member')) {
-            isVerifiedAdmin = rpcRole === 'admin';
-            rpcAuthoritative = true;
+        if (!myRoleRpcUnavailable) {
+          try {
+            const { data: rpcRole, error: rpcErr } = await supabase.rpc('get_my_role');
+            if (!rpcErr && (rpcRole === 'admin' || rpcRole === 'member')) {
+              isVerifiedAdmin = rpcRole === 'admin';
+              rpcAuthoritative = true;
+            } else if (isMissingSchemaError(rpcErr)) {
+              myRoleRpcUnavailable = true;
+            }
+          } catch {
+            // RPC optional prior to Phase 1.1 SQL migration
           }
-        } catch {
-          // RPC optional prior to Phase 1.1 SQL migration
         }
 
-        if (!rpcAuthoritative) {
+        if (!rpcAuthoritative && !adminUsersTableUnavailable) {
           try {
             const { data: adminRow, error: admErr } = await supabase
               .from('admin_users')
@@ -52,6 +70,8 @@ export function AuthProvider({ children }) {
             if (!admErr && adminRow) {
               isVerifiedAdmin = Boolean(adminRow.is_active && !adminRow.revoked_at);
               rpcAuthoritative = true;
+            } else if (isMissingSchemaError(admErr)) {
+              adminUsersTableUnavailable = true;
             }
           } catch {
             // Optional prior to Phase 1.1 SQL migration
@@ -189,12 +209,30 @@ export function AuthProvider({ children }) {
       .getSession()
       .then(async ({ data: { session }, error }) => {
         if (!mounted) return;
-        if (error || !session?.user) {
+        let activeSession = session;
+        const expiresAtMs = activeSession?.expires_at ? Number(activeSession.expires_at) * 1000 : 0;
+        const isExpiredOrSoon = Boolean(expiresAtMs && expiresAtMs <= Date.now() + 60 * 1000);
+
+        if (
+          !error &&
+          activeSession &&
+          isExpiredOrSoon &&
+          typeof supabase.auth.refreshSession === 'function'
+        ) {
+          const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+          if (refreshErr || !refreshed?.session?.user) {
+            activeSession = null;
+          } else {
+            activeSession = refreshed.session;
+          }
+        }
+
+        if (error || !activeSession?.user) {
           setCurrentUser(null);
           setLoading(false);
           return;
         }
-        const enriched = await enrichUser(session.user);
+        const enriched = await enrichUser(activeSession.user);
         if (mounted) {
           setCurrentUser(enriched);
           setLoading(false);

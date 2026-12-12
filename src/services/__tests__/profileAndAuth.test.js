@@ -362,3 +362,89 @@ describe('UPI Gateway Token Refresh & 401 Retry Regression', () => {
     }
   });
 });
+
+describe('Frontend Supabase Initialization & Placeholder Guard', () => {
+  test('never connects to placeholder.supabase.co when env vars are missing and returns clear config error', async () => {
+    const prevUrl = process.env.REACT_APP_SUPABASE_URL;
+    const prevKey = process.env.REACT_APP_SUPABASE_ANON_KEY;
+    const origError = console.error;
+    const logged = [];
+    console.error = (...args) => logged.push(args.join(' '));
+
+    delete process.env.REACT_APP_SUPABASE_URL;
+    delete process.env.REACT_APP_SUPABASE_ANON_KEY;
+
+    try {
+      let supaModule;
+      const createClientSpy = jest.fn();
+
+      jest.isolateModules(() => {
+        jest.unmock('../../supabase');
+        jest.doMock('@supabase/supabase-js', () => ({ createClient: createClientSpy }));
+        supaModule = require('../../supabase');
+      });
+
+      expect(supaModule.isSupabaseConfigured).toBe(false);
+      expect(supaModule.getSupabaseConfigError()).toBe(supaModule.SUPABASE_CONFIG_ERROR);
+      expect(createClientSpy).not.toHaveBeenCalled();
+      expect(logged.some((msg) => msg.includes('REACT_APP_SUPABASE_URL'))).toBe(true);
+
+      const sessionRes = await supaModule.supabase.auth.getSession();
+      expect(sessionRes).toEqual({ data: { session: null }, error: null });
+
+      const signInRes = await supaModule.supabase.auth.signInWithPassword({
+        email: 'member@example.com',
+        password: 'password123',
+      });
+      expect(signInRes.error).toBeInstanceOf(Error);
+      expect(signInRes.error.code).toBe('SUPABASE_NOT_CONFIGURED');
+      expect(signInRes.error.message).toBe(supaModule.SUPABASE_CONFIG_ERROR);
+
+      const rpcRes = await supaModule.supabase.rpc('get_public_home_summary');
+      expect(rpcRes.error.code).toBe('SUPABASE_NOT_CONFIGURED');
+    } finally {
+      console.error = origError;
+      if (prevUrl === undefined) delete process.env.REACT_APP_SUPABASE_URL;
+      else process.env.REACT_APP_SUPABASE_URL = prevUrl;
+      if (prevKey === undefined) delete process.env.REACT_APP_SUPABASE_ANON_KEY;
+      else process.env.REACT_APP_SUPABASE_ANON_KEY = prevKey;
+    }
+  });
+
+  test('normalizes quoted REACT_APP_SUPABASE_* values and initializes real client when configured', () => {
+    const prevUrl = process.env.REACT_APP_SUPABASE_URL;
+    const prevKey = process.env.REACT_APP_SUPABASE_ANON_KEY;
+
+    process.env.REACT_APP_SUPABASE_URL = ' "https://msderwhvfqztqhfwcyjc.supabase.co/" ';
+    process.env.REACT_APP_SUPABASE_ANON_KEY = " 'public-anon-test-key' ";
+
+    try {
+      let supaModule;
+      const mockClient = { auth: { getSession: jest.fn() } };
+      const createClientSpy = jest.fn(() => mockClient);
+
+      jest.isolateModules(() => {
+        jest.unmock('../../supabase');
+        jest.doMock('@supabase/supabase-js', () => ({ createClient: createClientSpy }));
+        supaModule = require('../../supabase');
+      });
+
+      expect(supaModule.isSupabaseConfigured).toBe(true);
+      expect(supaModule.getSupabaseConfigError()).toBe('');
+      expect(createClientSpy).toHaveBeenCalledTimes(1);
+      expect(createClientSpy).toHaveBeenCalledWith(
+        'https://msderwhvfqztqhfwcyjc.supabase.co',
+        'public-anon-test-key',
+        expect.objectContaining({
+          auth: { persistSession: true, autoRefreshToken: true },
+        })
+      );
+      expect(supaModule.supabase).toBe(mockClient);
+    } finally {
+      if (prevUrl === undefined) delete process.env.REACT_APP_SUPABASE_URL;
+      else process.env.REACT_APP_SUPABASE_URL = prevUrl;
+      if (prevKey === undefined) delete process.env.REACT_APP_SUPABASE_ANON_KEY;
+      else process.env.REACT_APP_SUPABASE_ANON_KEY = prevKey;
+    }
+  });
+});

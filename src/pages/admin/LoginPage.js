@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Container, Card, Form, Button, Alert, Spinner } from 'react-bootstrap';
 import { useAuth } from '../../contexts/AuthContext';
+import { isSupabaseConfigured, SUPABASE_CONFIG_ERROR } from '../../supabase';
 import {
   FaLock,
   FaEnvelope,
@@ -25,6 +26,7 @@ export default function LoginPage() {
 
   const promptMessage = location.state?.message || '';
   const isUnauthorized = location.state?.unauthorized || false;
+  const configError = isSupabaseConfigured === false ? SUPABASE_CONFIG_ERROR : '';
 
   // If already logged in as Admin, send directly to Admin Dashboard
   if (isAuthenticated && isAdmin) {
@@ -44,6 +46,10 @@ export default function LoginPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    if (configError) {
+      setError(configError);
+      return;
+    }
     if (!email || !password) {
       setError('Please enter both email and password.');
       return;
@@ -187,8 +193,15 @@ export default function LoginPage() {
 
         <Card className="dark-card border-0 shadow-lg p-1 p-sm-3">
           <Card.Body className="p-3 p-sm-4">
+            {configError && (
+              <Alert variant="danger" className="py-2 small d-flex align-items-start gap-2">
+                <FaExclamationTriangle className="flex-shrink-0 mt-1" />
+                <span>{configError}</span>
+              </Alert>
+            )}
+
             {promptMessage && (
-              <Alert variant={isUnauthorized ? 'warning' : 'info'} dismissible onClose={() => {}} className="py-2 small">
+              <Alert variant={isUnauthorized ? 'warning' : 'info'} dismissible onClose={() => { }} className="py-2 small">
                 {promptMessage}
               </Alert>
             )}

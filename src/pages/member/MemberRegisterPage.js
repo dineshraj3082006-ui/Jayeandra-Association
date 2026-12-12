@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Container, Card, Form, Button, Spinner, Row, Col } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '../../supabase';
+import { supabase, isSupabaseConfigured, SUPABASE_CONFIG_ERROR } from '../../supabase';
 import {
   generateMemberId,
   buildProfileDbColumns,
@@ -211,6 +211,12 @@ export default function MemberRegisterPage() {
     e.preventDefault();
     if (loading) return;
 
+    if (isSupabaseConfigured === false) {
+      setError(SUPABASE_CONFIG_ERROR);
+      setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+      return;
+    }
+
     setError('');
     setSuccess('');
 
@@ -348,6 +354,20 @@ export default function MemberRegisterPage() {
 
         <Card className="dark-card border-0 shadow-lg p-1 p-sm-3">
           <Card.Body className="p-3 p-sm-4">
+            {isSupabaseConfigured === false && (
+              <div
+                className="rounded-3 p-3 mb-4 d-flex align-items-start gap-2 small"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(7, 9, 14, 0.95))',
+                  border: '1.5px solid #ef4444',
+                  color: '#f8fafc',
+                }}
+              >
+                <FaExclamationTriangle size={18} style={{ color: '#ef4444', flexShrink: 0, marginTop: 2 }} />
+                <span>{SUPABASE_CONFIG_ERROR}</span>
+              </div>
+            )}
+
             {success && (
               <div
                 className="p-4 mb-4 text-center rounded-4 shadow-lg"

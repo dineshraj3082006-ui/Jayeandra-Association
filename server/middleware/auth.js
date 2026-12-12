@@ -1,5 +1,13 @@
 const { supabase, supabaseAuthClient } = require('../config/env');
 
+function isPermissionDeniedError(err) {
+  if (!err) return false;
+  return (
+    String(err.code || '') === '42501' ||
+    /permission denied/i.test(String(err.message || ''))
+  );
+}
+
 async function resolveAuthoritativeAdmin(authUser, linkedMember) {
   // Never trust user-editable authUser.user_metadata.role.
   let adminTableEnforced = false;
@@ -80,11 +88,17 @@ async function requireAuth(req, res, next) {
 
     let member = null;
     if (authUser.id) {
-      const { data: byUidRows } = await supabase
+      const { data: byUidRows, error: byUidErr } = await supabase
         .from('members')
         .select('*')
         .eq('user_id', authUser.id)
         .limit(1);
+      if (isPermissionDeniedError(byUidErr)) {
+        console.error('[auth] Database permission denied during member lookup. Verify SUPABASE_SERVICE_ROLE_KEY.');
+        return res.status(503).json({
+          error: 'Payment backend lacks database permissions. Ensure SUPABASE_SERVICE_ROLE_KEY is configured on the server.',
+        });
+      }
       member = Array.isArray(byUidRows) ? byUidRows[0] || null : byUidRows || null;
     }
 
@@ -96,6 +110,13 @@ async function requireAuth(req, res, next) {
         .eq('email', cleanEmail)
         .is('user_id', null)
         .limit(2);
+
+      if (isPermissionDeniedError(fallbackErr)) {
+        console.error('[auth] Database permission denied during member fallback lookup. Verify SUPABASE_SERVICE_ROLE_KEY.');
+        return res.status(503).json({
+          error: 'Payment backend lacks database permissions. Ensure SUPABASE_SERVICE_ROLE_KEY is configured on the server.',
+        });
+      }
 
       if (!fallbackErr && Array.isArray(fallbackRows)) {
         if (fallbackRows.length === 1 && !fallbackRows[0].user_id) {

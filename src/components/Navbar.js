@@ -425,17 +425,15 @@ export default function PublicNavbar() {
                     as={Link}
                     to="/member/register"
                     onClick={() => setExpanded(false)}
-                    className="btn-academic-outline text-nowrap d-lg-none"
-                    style={{ minHeight: 44 }}
+                    className="btn-academic-outline nav-auth-btn text-nowrap"
                   >
-                    Register as Member
+                    Register
                   </Button>
                   <Button
                     as={Link}
                     to="/member/login"
                     onClick={() => setExpanded(false)}
-                    className="btn-academic-gold text-nowrap"
-                    style={{ minHeight: 44 }}
+                    className="btn-academic-gold nav-auth-btn text-nowrap"
                   >
                     <FaUserGraduate size={13} className="me-1" /> Member Login
                   </Button>
@@ -443,8 +441,8 @@ export default function PublicNavbar() {
                     as={Link}
                     to="/admin/login"
                     onClick={() => setExpanded(false)}
-                    className="btn-academic-outline text-nowrap"
-                    style={{ minHeight: 44 }}
+                    className="btn-academic-outline nav-auth-btn text-nowrap"
+                    style={{ borderColor: 'rgba(223, 183, 76, 0.35)', color: '#dfb74c' }}
                   >
                     Admin
                   </Button>

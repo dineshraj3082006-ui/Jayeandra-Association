@@ -246,8 +246,9 @@ export default function LoginPage() {
                     type="button"
                     className="btn btn-outline-secondary"
                     onClick={() => setShowPass(!showPass)}
-                    style={{ borderColor: '#1f293d', color: '#94a3b8' }}
+                    style={{ borderColor: 'var(--border-navy)', color: '#94a3b8', background: 'var(--bg-input)', minWidth: 44 }}
                     title={showPass ? 'Hide password' : 'Show password'}
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
                   >
                     {showPass ? <FaEyeSlash /> : <FaEye />}
                   </button>
@@ -256,7 +257,7 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
-                className="hero-btn-primary w-100 py-3 fw-bold rounded-pill"
+                className="btn-academic-gold w-100 py-3 fw-bold"
                 disabled={loading}
               >
                 {loading ? (

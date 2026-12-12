@@ -70,8 +70,8 @@ function MemberModal({ show, onHide, onSave, initial, loading, error }) {
   return (
     <Modal show={show} onHide={onHide} centered size="lg" contentClassName="dark-card text-white border" style={{ borderColor: '#1f293d' }}>
       <Modal.Header closeButton closeVariant="white" style={{ borderColor: '#1f293d', background: '#0b101c' }}>
-        <Modal.Title className="fw-bold fs-5 text-white">
-          {initial ? '✏️ Edit Member' : '➕ Add New Member'}
+        <Modal.Title className="fw-bold fs-5 text-white d-flex align-items-center gap-2">
+          {initial ? <><FaEdit className="text-warning" /> Edit Member Profile</> : <><FaPlus className="text-warning" /> Add New Member</>}
         </Modal.Title>
       </Modal.Header>
       <Form onSubmit={handleSubmit}>
@@ -386,7 +386,7 @@ export default function MemberManagement() {
       headerSubtitle={`${members.filter((m) => m.isActive).length} active members • Add, modify, or archive members`}
       headerActions={
         <Button
-          className="hero-btn-primary d-inline-flex align-items-center gap-2 rounded-pill px-4 py-2 btn-sm"
+          className="hero-btn-primary d-inline-flex align-items-center gap-2 px-3 py-2 btn-sm"
           style={{ minHeight: 38 }}
           onClick={() => { setEditMember(null); setShowModal(true); setModalError(''); }}
         >
@@ -396,7 +396,7 @@ export default function MemberManagement() {
     >
       {actionMsg && (
         <Alert variant="success" className="mb-3 py-2" dismissible onClose={() => setActionMsg('')}>
-          ✅ {actionMsg}
+          {actionMsg}
         </Alert>
       )}
       {actionErr && (
@@ -466,7 +466,7 @@ export default function MemberManagement() {
 
       {/* ── Table ── */}
       <div className="dark-card overflow-hidden">
-        <div className="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2" style={{ borderColor: '#1f293d !important', background: '#0e1422' }}>
+        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
           <span className="fw-bold text-white small">Alumni Members Roster</span>
           <small style={{ color: '#94a3b8' }}>{filtered.length} member{filtered.length !== 1 ? 's' : ''}</small>
         </div>
@@ -476,7 +476,7 @@ export default function MemberManagement() {
             <Spinner animation="border" variant="warning" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-5 text-muted small">
+          <div className="ui-empty-state small">
             No members match your search or filter criteria.
           </div>
         ) : (
@@ -735,7 +735,9 @@ export default function MemberManagement() {
       {/* Delete Confirm Modal */}
       <Modal show={showDeleteConfirm} onHide={() => setShowDeleteConfirm(false)} centered contentClassName="dark-card text-white border" style={{ borderColor: '#1f293d' }}>
         <Modal.Header closeButton closeVariant="white" style={{ borderColor: '#1f293d', background: '#0b101c' }}>
-          <Modal.Title className="text-danger fw-bold fs-5">⚠️ Confirm Delete</Modal.Title>
+          <Modal.Title className="text-danger fw-bold fs-5 d-flex align-items-center gap-2">
+            <FaTrash size={16} /> Confirm Delete
+          </Modal.Title>
         </Modal.Header>
         <Modal.Body style={{ background: '#111827' }}>
           Are you sure you want to permanently delete <strong>{deletingMember?.name}</strong>?

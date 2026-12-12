@@ -45,7 +45,7 @@ export default function WebsiteSettings({ mode = 'website' }) {
         <Col lg={6}>
           <div className="dark-card p-4 h-100">
             <div className="d-flex align-items-center justify-content-between mb-3">
-              <h5 className="academic-title text-white mb-0 d-inline-flex align-items-center gap-2">
+              <h5 className="fw-bold text-white mb-0 d-inline-flex align-items-center gap-2">
                 <FaGlobe className="text-warning" /> Public Portal Endpoints
               </h5>
               <Badge bg="success">Live</Badge>
@@ -73,7 +73,7 @@ export default function WebsiteSettings({ mode = 'website' }) {
         <Col lg={6}>
           <div className="dark-card p-4 h-100">
             <div className="d-flex align-items-center justify-content-between mb-3">
-              <h5 className="academic-title text-white mb-0 d-inline-flex align-items-center gap-2">
+              <h5 className="fw-bold text-white mb-0 d-inline-flex align-items-center gap-2">
                 <FaBolt className="text-warning" /> Razorpay Gateway Status
               </h5>
               <Badge bg={health?.reachable ? 'success' : 'warning'} text={health?.reachable ? 'white' : 'dark'}>
@@ -93,7 +93,7 @@ export default function WebsiteSettings({ mode = 'website' }) {
 
         <Col lg={6}>
           <div className="dark-card p-4 h-100">
-            <h5 className="academic-title text-white mb-3 d-inline-flex align-items-center gap-2">
+            <h5 className="fw-bold text-white mb-3 d-inline-flex align-items-center gap-2">
               <FaCheckCircle className="text-success" /> Weekly &amp; Monthly Rules
             </h5>
             <p className="text-muted small mb-3">
@@ -111,7 +111,7 @@ export default function WebsiteSettings({ mode = 'website' }) {
 
         <Col lg={6}>
           <div className="dark-card p-4 h-100">
-            <h5 className="academic-title text-white mb-3 d-inline-flex align-items-center gap-2">
+            <h5 className="fw-bold text-white mb-3 d-inline-flex align-items-center gap-2">
               <FaRobot className="text-info" /> Automatic Email Scheduler
             </h5>
             <p className="text-muted small mb-3">

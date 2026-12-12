@@ -223,10 +223,11 @@ function saveLocalTxFallback(txRecord) {
 }
 
 function getLocalTxFallback(memberId) {
+  if (!memberId) return [];
   try {
     const raw = localStorage.getItem(LOCAL_TX_FALLBACK_KEY);
     const list = raw ? JSON.parse(raw) : [];
-    return list.filter((t) => t.member_id === memberId);
+    return list.filter((t) => t && t.member_id === memberId);
   } catch {
     return [];
   }
@@ -328,6 +329,7 @@ export async function recordUpiPayment({
 
 // ── Fetch Member UPI Transaction Receipts ────────────────────────────────────
 export async function getMemberTransactions(memberId) {
+  if (!memberId) return [];
   let dbRows = [];
   if (!transactionsTableUnavailable) {
     try {
@@ -339,7 +341,7 @@ export async function getMemberTransactions(memberId) {
         .order('created_at', { ascending: false })
         .limit(30);
       if (!error && data) {
-        dbRows = data;
+        dbRows = data.filter((r) => !r.member_id || r.member_id === memberId);
       } else if (error && (error.code === 'PGRST205' || error.code === '42P01' || (error.message && error.message.includes('payment_transactions')))) {
         transactionsTableUnavailable = true;
       }
@@ -479,11 +481,11 @@ export function subscribeToAllTransactions(callback) {
   };
 }
 
-// ── One-time fetch for a month (Admin ledger / fallback) ─────────────────────
+// ── One-time fetch for a month (Admin ledger / fallback without gateway IDs) ──
 export async function getMonthPayments(month, year) {
   const { data, error } = await supabase
     .from(PAYMENTS_TABLE)
-    .select('*')
+    .select('id, member_id, member_name, month, year, is_paid, paid_date, amount, weeks, payment_method')
     .eq('month', month)
     .eq('year', year);
   if (error || !data) return [];

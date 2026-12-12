@@ -186,8 +186,8 @@ export default function PaymentManagement() {
           <Button
             variant="info"
             size="sm"
-            className="rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-1"
-            style={{ fontSize: '0.82rem', color: '#07090e' }}
+            className="px-3 py-2 fw-semibold d-inline-flex align-items-center gap-1"
+            style={{ fontSize: '0.82rem', color: '#07090e', minHeight: 38 }}
             onClick={() => openEmailCampaign('auto')}
           >
             <FaRobot /> Auto-Email Scheduler
@@ -195,15 +195,15 @@ export default function PaymentManagement() {
           <Button
             variant="outline-warning"
             size="sm"
-            className="rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-1"
-            style={{ fontSize: '0.82rem' }}
+            className="px-3 py-2 fw-semibold d-inline-flex align-items-center gap-1"
+            style={{ fontSize: '0.82rem', minHeight: 38 }}
             onClick={() => setShowGatewayModal(true)}
           >
             <FaBolt /> Gateway Status
           </Button>
           <Badge
-            className="px-3 py-2 rounded-pill fw-bold"
-            style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.35)', fontSize: '0.85rem' }}
+            className="px-3 py-2 fw-bold tabular-nums"
+            style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.35)', fontSize: '0.84rem' }}
           >
             ₹{totalCollectedThisMonth.toLocaleString()} Collected
           </Badge>
@@ -211,15 +211,16 @@ export default function PaymentManagement() {
       }
     >
       {actionMsg && (
-        <Alert variant="success" className="mb-3 py-2" dismissible onClose={() => setActionMsg('')}>
-          ✅ {actionMsg}
+        <Alert variant="success" className="mb-3 py-2 d-flex align-items-center gap-2" dismissible onClose={() => setActionMsg('')}>
+          <FaCheck className="flex-shrink-0" />
+          <span>{actionMsg}</span>
         </Alert>
       )}
-        {actionErr && (
-          <Alert variant="danger" className="mb-3 py-2" dismissible onClose={() => setActionErr('')} role="alert">
-            {actionErr}
-          </Alert>
-        )}
+      {actionErr && (
+        <Alert variant="danger" className="mb-3 py-2" dismissible onClose={() => setActionErr('')} role="alert">
+          {actionErr}
+        </Alert>
+      )}
 
       {autoEmailStatus && autoEmailStatus.sentCount > 0 && (
         <Alert variant="success" className="mb-3 py-2 small d-flex align-items-center gap-2" dismissible onClose={() => setAutoEmailStatus((prev) => ({ ...prev, sentCount: 0 }))}>
@@ -398,7 +399,7 @@ export default function PaymentManagement() {
 
       {/* ── Table ── */}
       <div className="dark-card overflow-hidden">
-        <div className="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2" style={{ borderColor: '#1f293d !important', background: '#0e1422' }}>
+        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
           <span className="fw-bold text-white small">
             Weekly &amp; Monthly Payment Checklist — {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
           </span>
@@ -409,7 +410,7 @@ export default function PaymentManagement() {
               <Spinner animation="border" variant="warning" />
             </div>
           ) : rows.length === 0 ? (
-            <div className="text-center py-5 text-muted small">
+            <div className="ui-empty-state small">
               No active members match your filter criteria.
             </div>
           ) : (
@@ -423,123 +424,123 @@ export default function PaymentManagement() {
                   const weeks = payment?.weeks || { w1: false, w2: false, w3: false, w4: false };
                   const busyFull = actionLoading[member.memberId];
 
-                  return (
-                    <div
-                      key={`mob-pm-${member.id}`}
-                      className="p-3 rounded-3"
-                      style={{ background: '#080c15', border: '1px solid #1f293d' }}
-                    >
-                      <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
-                        <div>
-                          <div className="fw-bold text-white">{member.name}</div>
-                          <code style={{ color: '#f59e0b', fontSize: '0.75rem' }}>{member.memberId}</code>
-                        </div>
-                        <div className="text-end">
-                          <div className="fw-bold" style={{ color: isFullPaid ? '#10b981' : isPartial ? '#f59e0b' : '#94a3b8' }}>
-                            ₹{payment?.amount || 0} / ₹100
-                          </div>
-                          {isFullPaid ? (
-                            <span className="badge-paid" style={{ fontSize: '0.7rem' }}>Paid</span>
-                          ) : isPartial ? (
-                            <Badge bg="warning" text="dark" style={{ fontSize: '0.7rem' }}>Partial ({payment?.paidWeeksCount}/4)</Badge>
-                          ) : (
-                            <span className="badge-unpaid" style={{ fontSize: '0.7rem' }}>Unpaid</span>
-                          )}
-                        </div>
+                return (
+                  <div
+                    key={`mob-pm-${member.id}`}
+                    className="p-3 rounded-3"
+                    style={{ background: '#080c15', border: '1px solid #1f293d' }}
+                  >
+                    <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                      <div>
+                        <div className="fw-bold text-white">{member.name}</div>
+                        <code style={{ color: '#f59e0b', fontSize: '0.75rem' }}>{member.memberId}</code>
                       </div>
-
-                      <Row className="g-2 mb-3">
-                        {WEEKS_LIST.map((w) => {
-                          const isWeekPaid = Boolean(weeks[w.key]);
-                          const weekBusy = actionLoading[`${member.memberId}-${w.key}`];
-                          return (
-                            <Col xs={6} key={w.key}>
-                              <button
-                                type="button"
-                                onClick={() => handleToggleWeek(member, w.key)}
-                                disabled={weekBusy}
-                                className="btn btn-sm w-100 d-flex align-items-center justify-content-center gap-1"
-                                style={{
-                                  minHeight: 40,
-                                  fontSize: '0.78rem',
-                                  fontWeight: 600,
-                                  borderRadius: 8,
-                                  border: isWeekPaid ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.16)',
-                                  background: isWeekPaid ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.03)',
-                                  color: isWeekPaid ? '#34d399' : '#cbd5e1',
-                                }}
-                              >
-                                {weekBusy ? <Spinner animation="border" size="sm" /> : isWeekPaid ? <FaCheck size={10} /> : <span>○</span>}
-                                <span>{w.label} (₹25)</span>
-                              </button>
-                            </Col>
-                          );
-                        })}
-                      </Row>
-
-                      <div className="d-flex gap-2">
+                      <div className="text-end">
+                        <div className="fw-bold" style={{ color: isFullPaid ? '#10b981' : isPartial ? '#f59e0b' : '#94a3b8' }}>
+                          ₹{payment?.amount || 0} / ₹100
+                        </div>
                         {isFullPaid ? (
-                          <Button
-                            variant="outline-danger"
-                            size="sm"
-                            className="w-100"
-                            style={{ minHeight: 40 }}
-                            disabled={busyFull === 'unpaid'}
-                            onClick={() => setResetTarget(member)}
-                          >
-                            <FaTimes className="me-1" /> Mark Unpaid
-                          </Button>
+                          <span className="badge-paid" style={{ fontSize: '0.7rem' }}>Paid</span>
+                        ) : isPartial ? (
+                          <Badge bg="warning" text="dark" style={{ fontSize: '0.7rem' }}>Partial ({payment?.paidWeeksCount}/4)</Badge>
                         ) : (
-                          <>
-                            <Button
-                              variant="success"
-                              size="sm"
-                              className="flex-grow-1 fw-semibold"
-                              style={{ minHeight: 40 }}
-                              disabled={busyFull === 'full-paid'}
-                              onClick={() => handleMarkPaid(member)}
-                            >
-                              {busyFull === 'full-paid' ? <Spinner animation="border" size="sm" /> : <><FaCheck className="me-1" /> Mark Full Paid (₹100)</>}
-                            </Button>
-                            {isPartial && (
-                              <Button
-                                variant="outline-secondary"
-                                size="sm"
-                                style={{ minHeight: 40 }}
-                                onClick={() => setResetTarget(member)}
-                              >
-                                Reset
-                              </Button>
-                            )}
-                          </>
+                          <span className="badge-unpaid" style={{ fontSize: '0.7rem' }}>Unpaid</span>
                         )}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
 
-              {/* Desktop Table */}
-              <div className="table-responsive d-none d-md-block">
-                <Table hover className="table-dark-custom mb-0 align-middle">
-                  <thead>
-                    <tr>
-                      <th style={{ width: 44 }}>#</th>
-                      <th>Member ID</th>
-                      <th style={{ minWidth: 160 }}>Name</th>
-                      <th className="text-center" style={{ minWidth: 260 }}>Weekly Status (₹25/Week)</th>
-                      <th className="text-center">Total Paid</th>
-                      <th className="text-center">Month Status</th>
-                      <th className="text-center" style={{ minWidth: 160 }}>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((member, idx) => {
-                      const payment = paymentMap[member.memberId];
-                      const isFullPaid = Boolean(payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4));
-                      const isPartial = payment?.isPartial === true;
-                      const weeks = payment?.weeks || { w1: false, w2: false, w3: false, w4: false };
-                      const busyFull = actionLoading[member.memberId];
+                    <Row className="g-2 mb-3">
+                      {WEEKS_LIST.map((w) => {
+                        const isWeekPaid = Boolean(weeks[w.key]);
+                        const weekBusy = actionLoading[`${member.memberId}-${w.key}`];
+                        return (
+                          <Col xs={6} key={w.key}>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleWeek(member, w.key)}
+                              disabled={weekBusy}
+                              className="btn btn-sm w-100 d-flex align-items-center justify-content-center gap-1"
+                              style={{
+                                minHeight: 40,
+                                fontSize: '0.78rem',
+                                fontWeight: 600,
+                                borderRadius: 8,
+                                border: isWeekPaid ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.16)',
+                                background: isWeekPaid ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.03)',
+                                color: isWeekPaid ? '#34d399' : '#cbd5e1',
+                              }}
+                            >
+                              {weekBusy ? <Spinner animation="border" size="sm" /> : isWeekPaid ? <FaCheck size={10} /> : <span>○</span>}
+                              <span>{w.label} (₹25)</span>
+                            </button>
+                          </Col>
+                        );
+                      })}
+                    </Row>
+
+                    <div className="d-flex gap-2">
+                      {isFullPaid ? (
+                        <Button
+                          variant="outline-danger"
+                          size="sm"
+                          className="w-100"
+                          style={{ minHeight: 40 }}
+                          disabled={busyFull === 'unpaid'}
+                          onClick={() => setResetTarget(member)}
+                        >
+                          <FaTimes className="me-1" /> Mark Unpaid
+                        </Button>
+                      ) : (
+                        <>
+                          <Button
+                            variant="success"
+                            size="sm"
+                            className="flex-grow-1 fw-semibold"
+                            style={{ minHeight: 40 }}
+                            disabled={busyFull === 'full-paid'}
+                            onClick={() => handleMarkPaid(member)}
+                          >
+                            {busyFull === 'full-paid' ? <Spinner animation="border" size="sm" /> : <><FaCheck className="me-1" /> Mark Full Paid (₹100)</>}
+                          </Button>
+                          {isPartial && (
+                            <Button
+                              variant="outline-secondary"
+                              size="sm"
+                              style={{ minHeight: 40 }}
+                              onClick={() => setResetTarget(member)}
+                            >
+                              Reset
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="table-responsive d-none d-md-block">
+              <Table hover className="table-dark-custom mb-0 align-middle">
+                <thead>
+                  <tr>
+                    <th style={{ width: 44 }}>#</th>
+                    <th>Member ID</th>
+                    <th style={{ minWidth: 160 }}>Name</th>
+                    <th className="text-center" style={{ minWidth: 260 }}>Weekly Status (₹25/Week)</th>
+                    <th className="text-center">Total Paid</th>
+                    <th className="text-center">Month Status</th>
+                    <th className="text-center" style={{ minWidth: 160 }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((member, idx) => {
+                    const payment = paymentMap[member.memberId];
+                    const isFullPaid = Boolean(payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4));
+                    const isPartial = payment?.isPartial === true;
+                    const weeks = payment?.weeks || { w1: false, w2: false, w3: false, w4: false };
+                    const busyFull = actionLoading[member.memberId];
 
                     return (
                       <tr key={member.id}>
@@ -603,19 +604,19 @@ export default function PaymentManagement() {
                         <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
                           <div>
                             {isFullPaid ? (
-                              <span className="badge-paid" style={{ fontSize: '0.75rem' }}>✓ Paid ₹100</span>
+                              <span className="badge-paid" style={{ fontSize: '0.75rem' }}>Paid ₹100</span>
                             ) : isPartial ? (
-                              <Badge bg="warning" text="dark" style={{ fontSize: '0.74rem' }}>
-                                ⏳ {payment?.paidWeeksCount}/4 Wks (₹{payment?.amount})
-                              </Badge>
+                              <span className="badge-partial" style={{ fontSize: '0.74rem' }}>
+                                {payment?.paidWeeksCount}/4 Wks (₹{payment?.amount})
+                              </span>
                             ) : (
-                              <span className="badge-unpaid" style={{ fontSize: '0.75rem' }}>✗ Unpaid</span>
+                              <span className="badge-unpaid" style={{ fontSize: '0.75rem' }}>Unpaid</span>
                             )}
                           </div>
                           {isViewingCurrentMonth && !isFullPaid && !weeks[weekSchedule.currentWeek.key] && weekSchedule.isEndingSoon && (
                             <div className="mt-1">
                               <Badge bg="danger" style={{ fontSize: '0.68rem' }}>
-                                ⏰ {weekSchedule.currentWeek.label} Pending (≤2d)
+                                {weekSchedule.currentWeek.label} Pending (≤2d)
                               </Badge>
                             </div>
                           )}
@@ -631,10 +632,10 @@ export default function PaymentManagement() {
                                 }}
                               >
                                 {payment.paymentMethod === 'upi_razorpay'
-                                  ? '⚡ Razorpay UPI'
+                                  ? 'Razorpay UPI'
                                   : payment.paymentMethod === 'upi_razorpay_test'
-                                    ? '⚡ Razorpay Test'
-                                    : '🧪 Sandbox UPI'}
+                                    ? 'Razorpay Test'
+                                    : 'Sandbox UPI'}
                               </span>
                             </div>
                           )}
@@ -689,16 +690,16 @@ export default function PaymentManagement() {
                               )}
                             </div>
                           )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </Table>
-              </div>
-            </>
-          )}
-        </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </div>
+          </>
+        )}
+      </div>
 
       {/* Accessible Confirm Unpaid Modal */}
       <Modal show={Boolean(resetTarget)} onHide={() => setResetTarget(null)} centered contentClassName="dark-card text-white border" style={{ borderColor: '#1f293d' }}>

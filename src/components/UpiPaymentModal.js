@@ -319,11 +319,15 @@ export default function UpiPaymentModal({
                       ₹{remainingAfterPay}
                     </span>
                   </div>
-                  <div className="d-flex align-items-center gap-1 pt-2 border-top border-secondary border-opacity-25 text-muted" style={{ fontSize: '0.73rem' }}>
+                  <div className="d-flex align-items-center gap-1 pt-2 border-top border-secondary border-opacity-25 text-muted" style={{ fontSize: '0.75rem' }}>
                     <FaShieldAlt className="text-warning flex-shrink-0" />
                     <span>
                       Razorpay Standard Checkout (UPI, Cards &amp; Netbanking) •{' '}
-                      {backendStatus?.reachable ? 'Backend Ready' : 'Start Server (npm run server)'}
+                      {backendStatus === null
+                        ? 'Checking gateway status...'
+                        : backendStatus?.reachable
+                          ? 'Gateway Ready'
+                          : 'Payment Gateway Unavailable'}
                     </span>
                   </div>
                 </div>

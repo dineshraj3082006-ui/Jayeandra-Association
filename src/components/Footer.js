@@ -26,15 +26,15 @@ export default function Footer() {
                 <img src="/logo.png" alt="Jayeandra Alumni Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </div>
               <div>
-                <h5 className="mb-0 fw-bold text-white" style={{ fontFamily: 'Cinzel, Georgia, serif', letterSpacing: '0.04em', fontSize: '1.15rem' }}>
+                <div className="academic-title mb-0 fw-bold text-white" style={{ fontSize: '1.12rem' }}>
                   Jayeandra Association
-                </h5>
+                </div>
                 <small style={{ color: '#dfb74c', fontWeight: 500, fontSize: '0.8rem' }}>Sri Jayeandra Saraswathy Vidyaalayaa</small>
               </div>
             </div>
-            <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem', lineHeight: 1.75 }}>
+            <p style={{ color: '#cbd5e1', fontSize: '0.88rem', lineHeight: 1.7 }}>
               Connecting alumni across generations. Diamond Jubilee Matric. Hr. Sec. School, Villupuram.
-              Fostering fellowship, empowering students, and building our community.
+              Fostering fellowship, empowering students, and strengthening our alumni community.
             </p>
             <a
               href="https://sjsv.in"

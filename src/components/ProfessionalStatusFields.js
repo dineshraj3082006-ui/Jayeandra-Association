@@ -6,11 +6,7 @@ import {
 } from '../services/profileSchema';
 import { FaBriefcase } from 'react-icons/fa';
 
-const darkInputStyle = {
-  background: '#07090e',
-  borderColor: '#1f293d',
-  color: '#f8fafc',
-};
+const heritageInputStyle = {};
 
 /**
  * Reusable Current Professional Status selector + conditional status-specific inputs.
@@ -33,8 +29,8 @@ export default function ProfessionalStatusFields({
   return (
     <div>
       <Form.Group className="mb-3" controlId={`${idPrefix}-currentStatus`}>
-        <Form.Label className="fw-semibold small text-white d-flex align-items-center gap-2">
-          <FaBriefcase style={{ color: '#dfb74c' }} />
+        <Form.Label className="fw-semibold small d-flex align-items-center gap-2">
+          <FaBriefcase style={{ color: 'var(--brand-maroon)' }} aria-hidden="true" />
           <span>What is your current status?</span>
           <span className="text-danger" aria-hidden="true">*</span>
           <span className="visually-hidden">(required)</span>
@@ -44,7 +40,7 @@ export default function ProfessionalStatusFields({
           value={form.currentStatus || ''}
           onChange={handleStatusSelect}
           isInvalid={Boolean(fieldErrors.currentStatus)}
-          style={darkInputStyle}
+          style={heritageInputStyle}
           aria-required="true"
         >
           <option value="">-- Select Current Professional Status --</option>
@@ -65,11 +61,11 @@ export default function ProfessionalStatusFields({
         <div
           className={compact ? 'p-3 rounded-3' : 'p-3 p-sm-4 rounded-3'}
           style={{
-            background: 'rgba(197, 155, 39, 0.05)',
-            border: '1px solid rgba(197, 155, 39, 0.25)',
+            background: 'var(--bg-surface-subtle)',
+            border: '1px solid var(--border-gold)',
           }}
         >
-          <div className="small fw-bold mb-3" style={{ color: '#dfb74c', letterSpacing: '0.03em' }}>
+          <div className="small fw-bold mb-3" style={{ color: 'var(--brand-navy)' }}>
             {form.currentStatus} Details
           </div>
           <Row className="g-3">
@@ -85,7 +81,7 @@ export default function ProfessionalStatusFields({
               return (
                 <Col xs={12} sm={colSpan} key={field.name}>
                   <Form.Group controlId={`${idPrefix}-${field.name}`}>
-                    <Form.Label className="fw-semibold small text-white d-flex align-items-center justify-content-between gap-2">
+                    <Form.Label className="fw-semibold small d-flex align-items-center justify-content-between gap-2">
                       <span>
                         {field.label}
                         {field.required ? (
@@ -93,7 +89,7 @@ export default function ProfessionalStatusFields({
                         ) : null}
                       </span>
                       {!field.required && (
-                        <span className="text-muted" style={{ fontSize: '0.72rem' }}>
+                        <span className="text-muted fw-normal" style={{ fontSize: '0.72rem' }}>
                           Optional
                         </span>
                       )}
@@ -105,7 +101,7 @@ export default function ProfessionalStatusFields({
                         value={value}
                         onChange={(e) => onFieldChange(field.name, e.target.value)}
                         isInvalid={Boolean(errorText)}
-                        style={darkInputStyle}
+                        style={heritageInputStyle}
                         aria-required={field.required ? 'true' : 'false'}
                       >
                         <option value="">-- {field.placeholder || 'Select'} --</option>
@@ -124,7 +120,7 @@ export default function ProfessionalStatusFields({
                         value={value}
                         onChange={(e) => onFieldChange(field.name, e.target.value)}
                         isInvalid={Boolean(errorText)}
-                        style={darkInputStyle}
+                        style={heritageInputStyle}
                         aria-required={field.required ? 'true' : 'false'}
                       />
                     ) : (
@@ -137,7 +133,7 @@ export default function ProfessionalStatusFields({
                         value={value}
                         onChange={(e) => onFieldChange(field.name, e.target.value)}
                         isInvalid={Boolean(errorText)}
-                        style={darkInputStyle}
+                        style={heritageInputStyle}
                         aria-required={field.required ? 'true' : 'false'}
                       />
                     )}

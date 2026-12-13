@@ -1,0 +1,29 @@
+suite: Mobile Responsive Layout & Navigation Smoke (Pixel 7)
+tier: phone-smoke
+tags: [smoke, mobile]
+
+tests:
+  - name: homepage opens cleanly on Pixel 7 and toggles mobile navigation menu
+    steps:
+      - goto: /
+      - expect_visible: { role: heading, name: "Jayeandra Association", exact: false }
+      - expect_visible: { role: img, name: "Entrance archway of Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram" }
+      - click: { button: "Open navigation menu" }
+      - expect_visible: { role: link, name: "Member Login", nth: 0 }
+      - expect_fits_width: true
+      - expect_no_errors: true
+
+  - name: login and registration pages fit mobile screen width without horizontal overflow
+    steps:
+      - goto: /member/login
+      - expect_visible: { role: button, name: "Access Member Portal" }
+      - expect_fits_width: true
+      - expect_no_errors: true
+      - goto: /member/register
+      - expect_visible: { label: "What is your current status", exact: false }
+      - expect_fits_width: true
+      - expect_no_errors: true
+      - goto: /admin/login
+      - expect_visible: { role: button, name: "Secure Admin Sign In" }
+      - expect_fits_width: true
+      - expect_no_errors: true

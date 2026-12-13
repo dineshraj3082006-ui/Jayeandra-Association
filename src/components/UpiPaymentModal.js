@@ -18,6 +18,7 @@ import {
   prepareUpiOrder,
   launchRazorpayUpiCheckout
 } from '../services/upiGatewayService';
+import { usePwa } from '../contexts/PwaContext';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -57,6 +58,7 @@ export default function UpiPaymentModal({
 
   const submitLockRef = useRef(false);
   const gatewayConfig = getGatewayConfig();
+  const { isOnline } = usePwa();
   const busy = paymentState === 'processing' || paymentState === 'pending';
 
   const loadTargetPayment = useCallback(async () => {
@@ -100,6 +102,10 @@ export default function UpiPaymentModal({
 
   async function handleProceedToPay() {
     if (submitLockRef.current || busy || !member?.memberId) return;
+    if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      setError('You are currently offline. Online contributions require an active internet connection.');
+      return;
+    }
     if (!isValidAmount) {
       setError(`Please enter a valid amount between ₹1 and ₹${outstandingBalance}.`);
       return;
@@ -149,18 +155,13 @@ export default function UpiPaymentModal({
       enforceFocus={false}
       centered
       size="md"
-      contentClassName="dark-card text-white border"
-      style={{ borderColor: '#1f293d' }}
+      data-razorpay-active={show ? 'true' : undefined}
     >
-      <Modal.Header
-        closeButton={!busy}
-        closeVariant="white"
-        style={{ borderColor: '#1f293d', background: '#0b101c' }}
-      >
+      <Modal.Header closeButton={!busy} closeVariant="white">
         <Modal.Title className="fw-bold fs-6 text-white d-flex align-items-center gap-2 flex-wrap">
-          <FaCreditCard style={{ color: '#dfb74c' }} />
+          <FaCreditCard style={{ color: 'var(--brand-gold)' }} />
           <span>Pay Contribution</span>
-          <Badge bg={gatewayConfig.isLiveKey ? 'success' : 'info'} text={gatewayConfig.isLiveKey ? 'white' : 'dark'} style={{ fontSize: '0.68rem' }}>
+          <Badge bg={gatewayConfig.isLiveKey ? 'success' : 'light'} text={gatewayConfig.isLiveKey ? 'white' : 'dark'} style={{ fontSize: '0.68rem' }}>
             {gatewayConfig.isLiveKey ? 'Live Mode' : 'Test Mode'}
           </Badge>
           <Badge bg={stateMeta.bg} text={stateMeta.text} style={{ fontSize: '0.68rem' }}>
@@ -169,11 +170,11 @@ export default function UpiPaymentModal({
         </Modal.Title>
       </Modal.Header>
 
-      <Modal.Body style={{ background: '#0d121c' }} className="p-3 p-sm-4">
+      <Modal.Body className="p-3 p-sm-4">
         {paymentState === 'processing' && step === 'select' && (
           <Alert variant="info" className="py-2 small d-flex align-items-center gap-2">
             <Spinner animation="border" size="sm" />
-            <span>Securing order &amp; verifying payment on server...</span>
+            <span>Securing order &amp; verifying payment on server…</span>
           </Alert>
         )}
 
@@ -191,36 +192,44 @@ export default function UpiPaymentModal({
         {step === 'select' && (
           <>
             {/* Member & Auto-Selected Contribution Period */}
-            <div className="p-3 rounded-3 mb-3" style={{ background: '#080b12', border: '1px solid #1e293b' }}>
+            <div className="ui-surface-subcard p-3 rounded-3 mb-3">
               <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap">
                 <div>
-                  <div className="fw-bold text-white">{member?.name}</div>
+                  <div className="fw-bold" style={{ color: 'var(--brand-navy)' }}>{member?.name}</div>
                   <div className="d-flex align-items-center gap-2 flex-wrap mt-1">
-                    <code style={{ color: '#dfb74c', fontSize: '0.78rem' }}>{member?.memberId}</code>
-                    {member?.email && <span className="text-muted" style={{ fontSize: '0.72rem' }}>{member.email}</span>}
+                    <code style={{ color: 'var(--brand-maroon)', fontSize: '0.78rem', fontWeight: 600 }}>{member?.memberId}</code>
+                    {member?.email && <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem' }}>{member.email}</span>}
                   </div>
                 </div>
-                <Badge
-                  bg="dark"
-                  className="px-2 py-2 d-inline-flex align-items-center gap-1"
-                  style={{ border: '1px solid rgba(223, 183, 76, 0.45)', color: '#dfb74c', fontSize: '0.76rem' }}
+                <span
+                  className="badge px-2 py-2 d-inline-flex align-items-center gap-1"
+                  style={{
+                    background: 'rgba(195, 161, 92, 0.16)',
+                    border: '1px solid rgba(195, 161, 92, 0.5)',
+                    color: 'var(--brand-navy)',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                  }}
                 >
                   <FaCalendarAlt size={11} /> {MONTH_NAMES[targetMonth - 1]} {targetYear} (Auto)
-                </Badge>
+                </span>
               </div>
 
-              <Row className="g-2 mt-3 pt-2 border-top border-secondary border-opacity-25 text-center">
+              <Row className="g-2 mt-3 pt-2 text-center" style={{ borderTop: '1px solid var(--border-subtle)' }}>
                 <Col xs={4}>
-                  <div className="text-muted" style={{ fontSize: '0.7rem' }}>Monthly Due</div>
-                  <div className="fw-bold text-white">₹{MONTHLY_AMOUNT}</div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Monthly Due</div>
+                  <div className="fw-bold tabular-nums" style={{ color: 'var(--brand-navy)' }}>₹{MONTHLY_AMOUNT}</div>
                 </Col>
                 <Col xs={4}>
-                  <div className="text-muted" style={{ fontSize: '0.7rem' }}>Paid</div>
-                  <div className="fw-bold text-success">₹{previouslyPaidAmount}</div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Paid</div>
+                  <div className="fw-bold tabular-nums" style={{ color: 'var(--brand-forest)' }}>₹{previouslyPaidAmount}</div>
                 </Col>
                 <Col xs={4}>
-                  <div className="text-muted" style={{ fontSize: '0.7rem' }}>Balance</div>
-                  <div className="fw-bold" style={{ color: outstandingBalance > 0 ? '#dfb74c' : '#10b981' }}>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Balance</div>
+                  <div
+                    className="fw-bold tabular-nums"
+                    style={{ color: outstandingBalance > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)' }}
+                  >
                     ₹{outstandingBalance}
                   </div>
                 </Col>
@@ -229,28 +238,31 @@ export default function UpiPaymentModal({
 
             {loadingRecord ? (
               <div className="text-center py-4">
-                <Spinner animation="border" variant="warning" size="sm" />
-                <span className="ms-2 small text-muted">Checking balance...</span>
+                <Spinner animation="border" size="sm" style={{ color: 'var(--brand-maroon)' }} />
+                <span className="ms-2 small" style={{ color: 'var(--text-muted)' }}>Checking balance…</span>
               </div>
             ) : isMonthCleared ? (
-              <div className="text-center p-4 rounded-3" style={{ background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-                <FaCheckCircle size={32} className="text-success mb-2" />
-                <h6 className="text-white fw-bold mb-1">
+              <div
+                className="text-center p-4 rounded-3"
+                style={{ background: '#E8F1EC', border: '1px solid rgba(52, 70, 60, 0.35)' }}
+              >
+                <FaCheckCircle size={32} className="mb-2" style={{ color: 'var(--brand-forest)' }} />
+                <h6 className="fw-bold mb-1" style={{ color: 'var(--brand-navy)' }}>
                   {MONTH_NAMES[targetMonth - 1]} {targetYear} is Fully Paid!
                 </h6>
-                <p className="text-muted small mb-0">
+                <p className="small mb-0" style={{ color: 'var(--text-muted)' }}>
                   Your ₹{MONTHLY_AMOUNT} monthly contribution is completely cleared.
                 </p>
               </div>
             ) : (
               <>
-                <Form.Group className="mb-3">
-                  <Form.Label className="small fw-semibold text-white d-flex justify-content-between">
+                <Form.Group className="mb-3" controlId="upi-payment-amount">
+                  <Form.Label className="small fw-semibold d-flex justify-content-between">
                     <span>Enter Payment Amount (₹)</span>
-                    <span className="text-muted fw-normal">Max: ₹{outstandingBalance}</span>
+                    <span className="fw-normal" style={{ color: 'var(--text-muted)' }}>Max: ₹{outstandingBalance}</span>
                   </Form.Label>
                   <InputGroup size="lg">
-                    <InputGroup.Text style={{ fontWeight: 700, color: '#dfb74c' }}>₹</InputGroup.Text>
+                    <InputGroup.Text style={{ fontWeight: 700, color: 'var(--brand-maroon)' }}>₹</InputGroup.Text>
                     <Form.Control
                       type="number"
                       inputMode="numeric"
@@ -265,6 +277,7 @@ export default function UpiPaymentModal({
                         if (paymentState === 'failed' || paymentState === 'cancelled') setPaymentState('idle');
                         setEnteredAmount(e.target.value);
                       }}
+                      className="tabular-nums"
                       style={{ fontSize: '1.25rem', fontWeight: 700 }}
                     />
                   </InputGroup>
@@ -288,9 +301,9 @@ export default function UpiPaymentModal({
                             style={{
                               fontSize: '0.78rem',
                               fontWeight: 600,
-                              background: isSelected ? 'rgba(223, 183, 76, 0.22)' : '#080b12',
-                              color: isSelected ? '#fde68a' : '#cbd5e1',
-                              border: isSelected ? '1px solid #dfb74c' : '1px solid #1e293b',
+                              background: isSelected ? 'var(--brand-navy)' : '#FAF8F4',
+                              color: isSelected ? '#FFFFFF' : 'var(--brand-navy)',
+                              border: isSelected ? '1px solid var(--brand-navy)' : '1px solid var(--border-input)',
                             }}
                           >
                             {amt === outstandingBalance ? `Full Due ₹${amt}` : amt === WEEKLY_AMOUNT ? `1 Week (₹${amt})` : `₹${amt}`}
@@ -302,29 +315,38 @@ export default function UpiPaymentModal({
                 </Form.Group>
 
                 {/* Confirmation Preview Box */}
-                <div className="p-3 rounded-3 small" style={{ background: '#080b12', border: '1px solid rgba(223, 183, 76, 0.3)' }}>
+                <div
+                  className="ui-surface-subcard p-3 rounded-3 small"
+                  style={{ borderColor: 'rgba(195, 161, 92, 0.5)' }}
+                >
                   <div className="d-flex justify-content-between mb-1">
-                    <span className="text-muted">Contribution Period</span>
-                    <span className="text-white fw-semibold">{MONTH_NAMES[targetMonth - 1]} {targetYear}</span>
+                    <span style={{ color: 'var(--text-muted)' }}>Contribution Period</span>
+                    <span className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>{MONTH_NAMES[targetMonth - 1]} {targetYear}</span>
                   </div>
                   <div className="d-flex justify-content-between mb-1">
-                    <span className="text-muted">Amount to Pay Now</span>
-                    <span className="fw-bold" style={{ color: '#dfb74c' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Amount to Pay Now</span>
+                    <span className="fw-bold tabular-nums" style={{ color: 'var(--brand-maroon)' }}>
                       {isValidAmount ? `₹${parsedAmount}` : 'Enter valid amount'}
                     </span>
                   </div>
                   <div className="d-flex justify-content-between mb-2">
-                    <span className="text-muted">Balance After Payment</span>
-                    <span className={remainingAfterPay === 0 ? 'text-success fw-semibold' : 'text-info fw-semibold'}>
+                    <span style={{ color: 'var(--text-muted)' }}>Balance After Payment</span>
+                    <span
+                      className="fw-semibold tabular-nums"
+                      style={{ color: remainingAfterPay === 0 ? 'var(--brand-forest)' : 'var(--brand-navy)' }}
+                    >
                       ₹{remainingAfterPay}
                     </span>
                   </div>
-                  <div className="d-flex align-items-center gap-1 pt-2 border-top border-secondary border-opacity-25 text-muted" style={{ fontSize: '0.75rem' }}>
-                    <FaShieldAlt className="text-warning flex-shrink-0" />
+                  <div
+                    className="d-flex align-items-center gap-2 pt-2"
+                    style={{ borderTop: '1px solid var(--border-subtle)', color: 'var(--text-muted)', fontSize: '0.76rem' }}
+                  >
+                    <FaShieldAlt style={{ color: 'var(--brand-gold-dark)' }} className="flex-shrink-0" />
                     <span>
                       Razorpay Standard Checkout (UPI, Cards &amp; Netbanking) •{' '}
                       {backendStatus === null
-                        ? 'Checking gateway status...'
+                        ? 'Checking gateway status…'
                         : backendStatus?.reachable
                           ? 'Gateway Ready'
                           : 'Payment Gateway Unavailable'}
@@ -344,52 +366,55 @@ export default function UpiPaymentModal({
               style={{
                 width: 60,
                 height: 60,
-                background: 'rgba(16, 185, 129, 0.16)',
-                border: '2px solid #10b981',
-                color: '#10b981',
+                background: '#E8F1EC',
+                border: '2px solid var(--brand-forest)',
+                color: 'var(--brand-forest)',
               }}
             >
               <FaCheckCircle size={30} />
             </div>
-            <h5 className="fw-bold text-white mb-1">Payment Verified &amp; Confirmed!</h5>
-            <p className="text-muted small mb-3">
+            <h5 className="fw-bold mb-1" style={{ color: 'var(--brand-navy)' }}>Payment Verified &amp; Confirmed!</h5>
+            <p className="small mb-3" style={{ color: 'var(--text-muted)' }}>
               Receipt recorded for <strong>{MONTH_NAMES[targetMonth - 1]} {targetYear}</strong>.
             </p>
 
-            <div className="p-3 rounded-3 text-start" style={{ background: '#080b12', border: '1px solid rgba(16, 185, 129, 0.35)' }}>
-              <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25 small">
-                <span className="text-muted">Payment ID</span>
-                <code style={{ color: '#34d399' }}>{receipt.paymentId}</code>
+            <div
+              className="ui-surface-subcard p-3 rounded-3 text-start"
+              style={{ borderColor: 'rgba(52, 70, 60, 0.35)' }}
+            >
+              <div className="d-flex justify-content-between py-1 small" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Payment ID</span>
+                <code className="ui-mono-id" style={{ color: 'var(--brand-forest)' }}>{receipt.paymentId}</code>
               </div>
               {receipt.orderId && (
-                <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25 small">
-                  <span className="text-muted">Order ID</span>
-                  <code style={{ color: '#94a3b8' }}>{receipt.orderId}</code>
+                <div className="d-flex justify-content-between py-1 small" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Order ID</span>
+                  <code className="ui-mono-id" style={{ color: 'var(--text-muted)' }}>{receipt.orderId}</code>
                 </div>
               )}
-              <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25 small">
-                <span className="text-muted">Member</span>
-                <span className="fw-semibold text-white">{member?.name} ({member?.memberId})</span>
+              <div className="d-flex justify-content-between py-1 small" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Member</span>
+                <span className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>{member?.name} ({member?.memberId})</span>
               </div>
-              <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25 small">
-                <span className="text-muted">Method</span>
-                <span className="text-uppercase fw-semibold text-info">{receipt.paymentMethod || 'razorpay'}</span>
+              <div className="d-flex justify-content-between py-1 small" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Method</span>
+                <span className="text-uppercase fw-semibold" style={{ color: 'var(--brand-navy)' }}>{receipt.paymentMethod || 'razorpay'}</span>
               </div>
               {Array.isArray(receipt.weekKeys) && receipt.weekKeys.length > 0 && (
-                <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25 small">
-                  <span className="text-muted">Period Covered</span>
-                  <span className="text-white fw-semibold">
+                <div className="d-flex justify-content-between py-1 small" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Period Covered</span>
+                  <span className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>
                     {receipt.weekKeys.length === 4 ? 'Full Month' : receipt.weekKeys.map((k) => weekLabelMap[k] || k).join(', ')}
                   </span>
                 </div>
               )}
-              <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25 small">
-                <span className="text-muted">Paid Now</span>
-                <span className="fw-bold" style={{ color: '#dfb74c' }}>₹{receipt.amount}</span>
+              <div className="d-flex justify-content-between py-1 small" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Paid Now</span>
+                <span className="fw-bold tabular-nums" style={{ color: 'var(--brand-maroon)' }}>₹{receipt.amount}</span>
               </div>
               <div className="d-flex justify-content-between py-1 small">
-                <span className="text-muted">Remaining Balance</span>
-                <span className="fw-bold text-success">
+                <span style={{ color: 'var(--text-muted)' }}>Remaining Balance</span>
+                <span className="fw-bold tabular-nums" style={{ color: 'var(--brand-forest)' }}>
                   ₹{Math.max(0, MONTHLY_AMOUNT - (receipt.payment?.amount || receipt.amount))}
                   {receipt.payment?.isPaid ? ' (Paid)' : ''}
                 </span>
@@ -399,7 +424,7 @@ export default function UpiPaymentModal({
         )}
       </Modal.Body>
 
-      <Modal.Footer style={{ borderColor: '#1f293d', background: '#0b101c' }} className="d-flex flex-column-reverse flex-sm-row gap-2">
+      <Modal.Footer className="d-flex flex-column-reverse flex-sm-row gap-2">
         {step === 'select' && (
           <>
             <Button variant="outline-secondary" size="sm" className="w-100 w-sm-auto" disabled={busy} onClick={onHide}>
@@ -407,12 +432,12 @@ export default function UpiPaymentModal({
             </Button>
             {!isMonthCleared && (
               <Button
-                className="hero-btn-primary btn-sm px-4 d-inline-flex align-items-center justify-content-center gap-2 w-100 w-sm-auto"
-                disabled={busy || loadingRecord || !isValidAmount}
+                className="btn-academic-gold btn-sm px-4 d-inline-flex align-items-center justify-content-center gap-2 w-100 w-sm-auto"
+                disabled={busy || loadingRecord || !isValidAmount || !isOnline}
                 onClick={handleProceedToPay}
               >
                 {busy ? (
-                  <><Spinner animation="border" size="sm" /> {paymentState === 'pending' ? 'Awaiting Payment...' : 'Processing...'}</>
+                  <><Spinner animation="border" size="sm" /> {paymentState === 'pending' ? 'Awaiting Payment…' : 'Processing…'}</>
                 ) : (
                   <><FaLock size={12} /> {paymentState === 'failed' || paymentState === 'cancelled' ? `Retry Pay Now (₹${isValidAmount ? parsedAmount : 0})` : `Pay Now (₹${isValidAmount ? parsedAmount : 0})`}</>
                 )}
@@ -422,7 +447,7 @@ export default function UpiPaymentModal({
         )}
 
         {step === 'success' && (
-          <Button className="hero-btn-primary btn-sm px-4 w-100 w-sm-auto" onClick={onHide}>
+          <Button className="btn-academic-gold btn-sm px-4 w-100 w-sm-auto" onClick={onHide}>
             Done &amp; Return
           </Button>
         )}

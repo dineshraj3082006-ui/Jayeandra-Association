@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Container, Row, Col, Form, InputGroup,
-  Badge, Spinner
+  Row, Col, Form, InputGroup, Spinner
 } from 'react-bootstrap';
-import PublicNavbar from '../../components/Navbar';
-import Footer from '../../components/Footer';
+import MemberShell from '../member/MemberShell';
+import AdminShell from '../admin/AdminShell';
+import EmptyState from '../../components/EmptyState';
+import { useAuth } from '../../contexts/AuthContext';
 import { subscribeToDirectoryMembers } from '../../services/memberService';
 import { FaGraduationCap, FaLayerGroup, FaCalendarAlt, FaBriefcase, FaSearch, FaUsers } from 'react-icons/fa';
+import { formatDate } from '../../utils/formatters';
 
 function getInitials(name) {
   if (!name) return 'AL';
@@ -27,6 +29,7 @@ const SCHOOL_GROUPS = [
 ];
 
 export default function MembersPage() {
+  const { isAdmin } = useAuth();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -65,69 +68,54 @@ export default function MembersPage() {
       );
     });
 
+  const ShellComponent = isAdmin ? AdminShell : MemberShell;
+
   return (
-    <div style={{ backgroundColor: 'var(--bg-deep)', minHeight: '100vh', color: 'var(--text-primary)', overflowX: 'hidden' }}>
-      <PublicNavbar />
-
-      {/* Header Banner */}
-      <div style={{ background: '#0a0f1c', borderBottom: '1px solid var(--border-navy)', padding: '28px 0 22px' }}>
-        <Container>
-          <div className="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3">
-            <div>
-              <h1 className="fw-bold text-white mb-1 d-flex align-items-center gap-2" style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.85rem)' }}>
-                <FaUsers className="text-warning flex-shrink-0" />
-                <span>Alumni Directory</span>
-              </h1>
-              <p className="mb-0 small" style={{ color: '#94a3b8' }}>
-                Browse all enrolled alumni of Sri Jayeandra Saraswathy Vidyaalayaa
-              </p>
-            </div>
-            <div>
-              <Badge
-                className="px-3 py-2 rounded-pill fw-bold"
-                style={{
-                  background: 'rgba(223, 183, 76, 0.15)',
-                  color: '#dfb74c',
-                  border: '1px solid rgba(223, 183, 76, 0.4)',
-                  fontSize: '0.85rem'
-                }}
-              >
-                {filtered.length} Alumni Member{filtered.length !== 1 ? 's' : ''}
-              </Badge>
-            </div>
-          </div>
-        </Container>
-      </div>
-
-      <Container className="py-4">
+    <ShellComponent
+      activeKey={isAdmin ? 'members' : 'dir'}
+      headerTitle="Alumni Directory"
+      headerSubtitle="Connect with enrolled alumni of Sri Jayeandra Saraswathy Vidyaalayaa"
+      headerActions={
+        <span
+          className="badge px-3 py-2 rounded-pill fw-semibold tabular-nums"
+          style={{
+            backgroundColor: 'var(--brand-navy)',
+            color: '#FFFFFF',
+            fontSize: '0.82rem',
+          }}
+        >
+          {filtered.length} Alumni Member{filtered.length !== 1 ? 's' : ''}
+        </span>
+      }
+    >
         {/* Filters Card */}
-        <div className="dark-card p-3 p-sm-4 mb-4">
+        <div className="surface-card p-3 p-sm-4 mb-4">
           <Row className="g-3 align-items-end">
             {/* Search Input */}
             <Col xs={12} md={6}>
-              <Form.Label className="fw-semibold small text-white">Search Alumni</Form.Label>
+              <Form.Label htmlFor="dir-search" className="fw-semibold small">Search Alumni</Form.Label>
               <InputGroup>
-                <InputGroup.Text style={{ background: '#090d16', borderColor: '#1f293d', color: '#dfb74c' }}>
-                  <FaSearch />
+                <InputGroup.Text>
+                  <FaSearch aria-hidden="true" />
                 </InputGroup.Text>
                 <Form.Control
-                  placeholder="Search by Name, Member ID, Batch, or Occupation..."
+                  id="dir-search"
+                  placeholder="Search by name, ID, batch, or status…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  style={{ background: '#090d16', borderColor: '#1f293d', color: '#f3f4f6' }}
                 />
               </InputGroup>
             </Col>
 
             {/* Batch Filter */}
             <Col xs={12} sm={6} md={3}>
-              <Form.Label className="fw-semibold small text-white d-flex align-items-center gap-1">
-                <FaGraduationCap style={{ color: '#dfb74c' }} /> Filter Batch
+              <Form.Label htmlFor="dir-batch" className="fw-semibold small d-flex align-items-center gap-1">
+                <FaGraduationCap style={{ color: 'var(--brand-maroon)' }} aria-hidden="true" /> Filter Batch
               </Form.Label>
               <Form.Select
+                id="dir-batch"
                 value={selectedBatch}
                 onChange={(e) => setSelectedBatch(e.target.value)}
-                style={{ background: '#090d16', borderColor: '#1f293d', color: '#f3f4f6' }}
               >
                 <option value="all">All Batches</option>
                 {availableBatches.map((b) => (
@@ -138,13 +126,13 @@ export default function MembersPage() {
 
             {/* School Group Filter */}
             <Col xs={12} sm={6} md={3}>
-              <Form.Label className="fw-semibold small text-white d-flex align-items-center gap-1">
-                <FaLayerGroup style={{ color: '#dfb74c' }} /> School Group
+              <Form.Label htmlFor="dir-group" className="fw-semibold small d-flex align-items-center gap-1">
+                <FaLayerGroup style={{ color: 'var(--brand-navy)' }} aria-hidden="true" /> School Group
               </Form.Label>
               <Form.Select
+                id="dir-group"
                 value={selectedGroup}
                 onChange={(e) => setSelectedGroup(e.target.value)}
-                style={{ background: '#090d16', borderColor: '#1f293d', color: '#f3f4f6' }}
               >
                 <option value="all">All Groups</option>
                 {SCHOOL_GROUPS.map((g) => (
@@ -158,27 +146,22 @@ export default function MembersPage() {
         {/* Member Directory Grid */}
         {loading ? (
           <div className="text-center py-5">
-            <Spinner animation="border" variant="warning" />
-            <p className="mt-3 text-muted">Loading alumni directory...</p>
+            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
+            <p className="mt-3 text-muted">Loading alumni directory…</p>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="ui-empty-state dark-card p-4 p-sm-5">
-            <FaUsers size={36} className="text-warning opacity-75" />
-            <h5 className="mt-3 text-white fw-bold">No Alumni Found</h5>
-            <p className="text-muted small mb-0">No members match your current search or filter criteria.</p>
+          <div className="surface-card">
+            <EmptyState
+              icon={<FaUsers size={24} />}
+              title="No Alumni Found"
+              description="No members match your current search or filter criteria."
+            />
           </div>
         ) : (
           <Row className="g-3 g-md-4">
             {filtered.map((member) => (
               <Col xs={12} sm={6} lg={4} key={member.id}>
-                <div
-                  className="dark-card h-100 p-3 p-sm-4 d-flex flex-column justify-content-between position-relative overflow-hidden transition-all shadow-sm"
-                  style={{
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    borderRadius: '14px',
-                    background: 'linear-gradient(145deg, #0d121f 0%, #080b13 100%)'
-                  }}
-                >
+                <div className="surface-card h-100 p-3 p-sm-4 d-flex flex-column justify-content-between">
                   <div>
                     {/* Header Row: Photo + Name + ID */}
                     <div className="d-flex align-items-center gap-3 mb-3">
@@ -186,46 +169,48 @@ export default function MembersPage() {
                         <img
                           src={member.photoURL}
                           alt={member.name}
-                          className="rounded-circle shadow-sm flex-shrink-0"
+                          width="52"
+                          height="52"
+                          loading="lazy"
+                          className="rounded-circle flex-shrink-0"
                           style={{
                             width: 52,
                             height: 52,
                             objectFit: 'cover',
-                            border: '2px solid rgba(197, 155, 39, 0.75)'
+                            border: '2px solid var(--brand-gold)'
                           }}
                         />
                       ) : (
                         <div
-                          className="rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-sm flex-shrink-0"
+                          className="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
                           style={{
                             width: 52,
                             height: 52,
-                            background: 'linear-gradient(135deg, #dfb74c, #c59b27)',
-                            color: '#07090e',
-                            fontSize: '1.05rem',
-                            border: '2px solid #dfb74c'
+                            backgroundColor: 'var(--brand-navy)',
+                            color: '#FFFFFF',
+                            fontSize: '1rem',
+                            border: '2px solid var(--brand-gold)'
                           }}
                         >
                           {getInitials(member.name)}
                         </div>
                       )}
 
-                      <div className="overflow-hidden">
-                        <h5 className="fw-bold text-white mb-1 text-truncate" style={{ fontSize: '1rem' }}>
+                      <div className="overflow-hidden min-w-0">
+                        <h5 className="fw-bold mb-1 text-truncate" style={{ fontSize: '1rem', color: 'var(--brand-navy)' }}>
                           {member.name}
                         </h5>
-                        <div
-                          className="badge px-2 py-1"
+                        <span
+                          className="badge tabular-nums px-2 py-1"
                           style={{
-                            background: '#07090e',
-                            color: '#dfb74c',
-                            border: '1px solid rgba(197, 155, 39, 0.4)',
+                            backgroundColor: 'var(--brand-ivory)',
+                            color: 'var(--brand-maroon)',
+                            border: '1px solid var(--border-stone)',
                             fontSize: '0.72rem',
-                            letterSpacing: '0.04em'
                           }}
                         >
                           {member.memberId}
-                        </div>
+                        </span>
                       </div>
                     </div>
 
@@ -235,13 +220,13 @@ export default function MembersPage() {
                         <span
                           className="badge px-2 py-1"
                           style={{
-                            background: 'rgba(223, 183, 76, 0.1)',
-                            color: '#dfb74c',
-                            border: '1px solid rgba(223, 183, 76, 0.3)',
+                            backgroundColor: 'var(--brand-gold-soft)',
+                            color: 'var(--brand-navy)',
+                            border: '1px solid var(--border-gold)',
                             fontSize: '0.75rem'
                           }}
                         >
-                          <FaGraduationCap className="me-1" />
+                          <FaGraduationCap className="me-1" aria-hidden="true" />
                           Batch {member.batch}
                         </span>
                       )}
@@ -250,13 +235,13 @@ export default function MembersPage() {
                         <span
                           className="badge px-2 py-1"
                           style={{
-                            background: 'rgba(56, 189, 248, 0.1)',
-                            color: '#38bdf8',
-                            border: '1px solid rgba(56, 189, 248, 0.25)',
+                            backgroundColor: '#E7EEF6',
+                            color: 'var(--brand-navy)',
+                            border: '1px solid rgba(23, 43, 70, 0.2)',
                             fontSize: '0.75rem'
                           }}
                         >
-                          <FaLayerGroup className="me-1" />
+                          <FaLayerGroup className="me-1" aria-hidden="true" />
                           {member.group}
                         </span>
                       )}
@@ -264,25 +249,22 @@ export default function MembersPage() {
 
                     {/* Occupation / Notes */}
                     {member.notes && (
-                      <div className="mb-3 small d-flex align-items-start gap-2" style={{ color: '#cbd5e1' }}>
-                        <FaBriefcase className="flex-shrink-0 text-muted mt-1" size={13} />
-                        <span style={{ lineHeight: 1.4 }}>{member.notes}</span>
+                      <div className="mb-3 small d-flex align-items-start gap-2" style={{ color: 'var(--text-secondary)' }}>
+                        <FaBriefcase className="flex-shrink-0 text-muted mt-1" size={13} aria-hidden="true" />
+                        <span style={{ lineHeight: 1.45 }}>{member.notes}</span>
                       </div>
                     )}
                   </div>
 
                   {/* Footer Meta */}
-                  <div className="pt-3 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-center flex-wrap gap-2 text-muted" style={{ fontSize: '0.75rem' }}>
+                  <div className="pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 text-muted" style={{ fontSize: '0.76rem', borderColor: 'var(--border-subtle)' }}>
                     <div className="d-flex align-items-center gap-1">
-                      <FaCalendarAlt size={12} />
+                      <FaCalendarAlt size={12} aria-hidden="true" />
                       <span>
-                        Enrolled:{' '}
-                        {member.joiningDate
-                          ? new Date(member.joiningDate).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
-                          : 'Member'}
+                        Enrolled: {formatDate(member.joiningDate, 'Member')}
                       </span>
                     </div>
-                    <span className="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25 px-2 py-1">
+                    <span className="badge-paid" style={{ fontSize: '0.72rem', padding: '3px 9px' }}>
                       Active Alumnus
                     </span>
                   </div>
@@ -291,9 +273,6 @@ export default function MembersPage() {
             ))}
           </Row>
         )}
-      </Container>
-
-      <Footer />
-    </div>
+    </ShellComponent>
   );
 }

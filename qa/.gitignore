@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.auth/
+.nemo/
+reports/
+test-results/
+playwright-report/
+nemo-check-report/
+node_modules/

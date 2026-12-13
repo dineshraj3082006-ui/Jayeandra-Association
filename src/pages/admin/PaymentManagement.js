@@ -21,6 +21,7 @@ import {
   runAutomaticEmailScheduler,
 } from '../../services/emailReminderService';
 import { FaCheck, FaTimes, FaSearch, FaBolt, FaRobot, FaExclamationTriangle, FaBell } from 'react-icons/fa';
+import { formatINR } from '../../utils/formatters';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -184,29 +185,25 @@ export default function PaymentManagement() {
       headerActions={
         <div className="d-flex gap-2 align-items-center flex-wrap">
           <Button
-            variant="info"
-            size="sm"
-            className="px-3 py-2 fw-semibold d-inline-flex align-items-center gap-1"
-            style={{ fontSize: '0.82rem', color: '#07090e', minHeight: 38 }}
+            className="btn-academic-gold px-3 py-2 btn-sm fw-semibold d-inline-flex align-items-center gap-1"
+            style={{ fontSize: '0.82rem', minHeight: 38 }}
             onClick={() => openEmailCampaign('auto')}
           >
             <FaRobot /> Auto-Email Scheduler
           </Button>
           <Button
-            variant="outline-warning"
-            size="sm"
-            className="px-3 py-2 fw-semibold d-inline-flex align-items-center gap-1"
+            className="btn-academic-outline px-3 py-2 btn-sm fw-semibold d-inline-flex align-items-center gap-1"
             style={{ fontSize: '0.82rem', minHeight: 38 }}
             onClick={() => setShowGatewayModal(true)}
           >
             <FaBolt /> Gateway Status
           </Button>
-          <Badge
-            className="px-3 py-2 fw-bold tabular-nums"
-            style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.35)', fontSize: '0.84rem' }}
+          <span
+            className="badge-paid px-3 py-2 fw-bold tabular-nums"
+            style={{ fontSize: '0.82rem' }}
           >
             ₹{totalCollectedThisMonth.toLocaleString()} Collected
-          </Badge>
+          </span>
         </div>
       }
     >
@@ -237,10 +234,10 @@ export default function PaymentManagement() {
       {/* ── Weekly Due Tracker & Automatic Email Scheduler Bar ── */}
       {isViewingCurrentMonth && (
         <div
-          className="dark-card p-3 p-sm-4 mb-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3"
+          className="surface-card p-3 p-sm-4 mb-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3"
           style={{
-            borderColor: weekSchedule.isEndingSoon ? 'rgba(239, 68, 68, 0.5)' : 'rgba(56, 189, 248, 0.35)',
-            background: weekSchedule.isEndingSoon ? 'rgba(127, 29, 29, 0.14)' : '#0d1527',
+            borderColor: weekSchedule.isEndingSoon ? 'rgba(180, 35, 24, 0.45)' : 'rgba(195, 161, 92, 0.55)',
+            background: weekSchedule.isEndingSoon ? '#FEF2F2' : '#FFFFFF',
           }}
         >
           <div>
@@ -248,12 +245,12 @@ export default function PaymentManagement() {
               {weekSchedule.isEndingSoon ? (
                 <FaExclamationTriangle className="text-danger" />
               ) : (
-                <FaBell className="text-info" />
+                <FaBell style={{ color: 'var(--brand-maroon)' }} />
               )}
-              <span className="fw-bold text-white">
+              <span className="fw-bold" style={{ color: 'var(--brand-navy)' }}>
                 {weekSchedule.currentWeek.label} Collection Window ({weekSchedule.currentWeek.rangeLabel})
               </span>
-              <Badge bg={weekSchedule.isEndingSoon ? 'danger' : 'info'} text={weekSchedule.isEndingSoon ? 'white' : 'dark'}>
+              <Badge bg={weekSchedule.isEndingSoon ? 'danger' : 'light'} text={weekSchedule.isEndingSoon ? 'white' : 'dark'} className={weekSchedule.isEndingSoon ? '' : 'border'}>
                 {weekSchedule.daysRemaining === 0
                   ? 'Ends TODAY — 2-Day Pending Alert Active'
                   : weekSchedule.isEndingSoon
@@ -284,18 +281,17 @@ export default function PaymentManagement() {
                 </Badge>
               )}
             </div>
-            <div className="small text-muted">
+            <div className="small" style={{ color: 'var(--text-muted)' }}>
               <strong>{dueReminderAudience.recipients.length}</strong> member(s) haven't paid {weekSchedule.currentWeek.label} yet •{' '}
               <strong>{weekOpenAudience.recipients.length}</strong> unpaid/partial total •{' '}
-              <span className="text-success">{weekOpenAudience.fullPaidSkipped.length} paid ₹100 (auto-skipped)</span>
+              <span style={{ color: 'var(--brand-forest)', fontWeight: 600 }}>{weekOpenAudience.fullPaidSkipped.length} paid ₹100 (auto-skipped)</span>
             </div>
           </div>
 
           <div className="d-flex flex-wrap gap-2 flex-shrink-0">
             <Button
-              variant="outline-info"
+              className="btn-academic-outline fw-semibold px-3 py-2 d-inline-flex align-items-center gap-2"
               size="sm"
-              className="fw-semibold px-3 py-2 d-inline-flex align-items-center gap-2"
               onClick={() => openEmailCampaign('auto')}
             >
               <FaRobot /> Auto-Email Settings &amp; Logs
@@ -308,34 +304,34 @@ export default function PaymentManagement() {
       <Row className="g-2 g-sm-3 mb-4">
         <Col xs={6} md={2}>
           <div className="stat-box-modern">
-            <div className="fw-bolder fs-3 text-white mb-1">{members.length}</div>
-            <div className="small fw-semibold" style={{ color: '#94a3b8' }}>Members</div>
+            <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--brand-navy)' }}>{members.length}</div>
+            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Members</div>
           </div>
         </Col>
         <Col xs={6} md={2}>
           <div className="stat-box-modern">
-            <div className="fw-bolder fs-3 text-success mb-1">{fullPaidMembers.length}</div>
-            <div className="small fw-semibold" style={{ color: '#94a3b8' }}>Full Paid (₹100)</div>
+            <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--brand-forest)' }}>{fullPaidMembers.length}</div>
+            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Full Paid (₹100)</div>
           </div>
         </Col>
         <Col xs={6} md={3}>
           <div className="stat-box-modern">
-            <div className="fw-bolder fs-3 text-warning mb-1">{partialPaidMembers.length}</div>
-            <div className="small fw-semibold" style={{ color: '#94a3b8' }}>Partially Paid (Weekly)</div>
+            <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--brand-gold-dark)' }}>{partialPaidMembers.length}</div>
+            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Partially Paid (Weekly)</div>
           </div>
         </Col>
         <Col xs={6} md={2}>
           <div className="stat-box-modern">
-            <div className="fw-bolder fs-3 text-danger mb-1">{unpaidMembers.length}</div>
-            <div className="small fw-semibold" style={{ color: '#94a3b8' }}>Unpaid (₹0)</div>
+            <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--brand-maroon)' }}>{unpaidMembers.length}</div>
+            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Unpaid (₹0)</div>
           </div>
         </Col>
         <Col xs={12} md={3}>
           <div className="stat-box-modern">
-            <div className="fw-bolder fs-3" style={{ color: '#dfb74c' }}>
+            <div className="fw-bolder fs-3 tabular-nums" style={{ color: 'var(--brand-navy)' }}>
               ₹{totalCollectedThisMonth.toLocaleString()}
             </div>
-            <div className="small fw-semibold" style={{ color: '#94a3b8' }}>
+            <div className="small fw-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
               Total Collected (Pending ₹{pendingAmount.toLocaleString()})
             </div>
           </div>
@@ -343,28 +339,26 @@ export default function PaymentManagement() {
       </Row>
 
       {/* ── Filters ── */}
-      <div className="dark-card p-3 p-sm-4 mb-4">
+      <div className="surface-card p-3 p-sm-4 mb-4">
         <Row className="g-3 align-items-end">
           <Col xs={12} md={4}>
-            <Form.Label className="fw-semibold small text-white">Search Member</Form.Label>
+            <Form.Label className="fw-semibold small">Search Member</Form.Label>
             <InputGroup>
-              <InputGroup.Text style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f59e0b' }}>
-                <FaSearch />
+              <InputGroup.Text>
+                <FaSearch style={{ color: 'var(--brand-maroon)' }} />
               </InputGroup.Text>
               <Form.Control
-                placeholder="Name or Member ID..."
+                placeholder="Name or Member ID…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               />
             </InputGroup>
           </Col>
           <Col xs={6} md={3}>
-            <Form.Label className="fw-semibold small text-white">Month</Form.Label>
+            <Form.Label className="fw-semibold small">Month</Form.Label>
             <Form.Select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
             >
               {MONTH_NAMES.map((m, i) => (
                 <option key={i} value={i + 1}>{m}</option>
@@ -372,21 +366,19 @@ export default function PaymentManagement() {
             </Form.Select>
           </Col>
           <Col xs={6} md={2}>
-            <Form.Label className="fw-semibold small text-white">Year</Form.Label>
+            <Form.Label className="fw-semibold small">Year</Form.Label>
             <Form.Select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
             >
               {years.map((y) => <option key={y} value={y}>{y}</option>)}
             </Form.Select>
           </Col>
           <Col xs={12} md={3}>
-            <Form.Label className="fw-semibold small text-white">Filter Status</Form.Label>
+            <Form.Label className="fw-semibold small">Filter Status</Form.Label>
             <Form.Select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
             >
               <option value="all">All ({rows.length})</option>
               <option value="paid">Full Paid ₹100 ({fullPaidMembers.length})</option>
@@ -398,51 +390,50 @@ export default function PaymentManagement() {
       </div>
 
       {/* ── Table ── */}
-      <div className="dark-card overflow-hidden">
-        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <span className="fw-bold text-white small">
+      <div className="surface-card">
+        <div className="ui-table-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span className="fw-bold text-white" style={{ fontSize: '0.96rem' }}>
             Weekly &amp; Monthly Payment Checklist — {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
           </span>
-          <small style={{ color: '#94a3b8' }}>Click any week (₹25) to toggle or click button to mark full month (₹100)</small>
+          <small>Click any week (₹25) to toggle or mark full month (₹100)</small>
         </div>
-          {loading ? (
-            <div className="text-center py-5">
-              <Spinner animation="border" variant="warning" />
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="ui-empty-state small">
-              No active members match your filter criteria.
-            </div>
-          ) : (
-            <>
-              {/* Mobile Payment Cards */}
-              <div className="d-md-none p-3 d-flex flex-column gap-3">
-                {rows.map((member) => {
-                  const payment = paymentMap[member.memberId];
-                  const isFullPaid = Boolean(payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4));
-                  const isPartial = payment?.isPartial === true;
-                  const weeks = payment?.weeks || { w1: false, w2: false, w3: false, w4: false };
-                  const busyFull = actionLoading[member.memberId];
+        {loading ? (
+          <div className="text-center py-5">
+            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="ui-empty-state small">
+            No active members match your filter criteria.
+          </div>
+        ) : (
+          <>
+            {/* Mobile Payment Cards */}
+            <div className="d-md-none p-3 d-flex flex-column gap-3">
+              {rows.map((member) => {
+                const payment = paymentMap[member.memberId];
+                const isFullPaid = Boolean(payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4));
+                const isPartial = payment?.isPartial === true;
+                const weeks = payment?.weeks || { w1: false, w2: false, w3: false, w4: false };
+                const busyFull = actionLoading[member.memberId];
 
                 return (
                   <div
                     key={`mob-pm-${member.id}`}
-                    className="p-3 rounded-3"
-                    style={{ background: '#080c15', border: '1px solid #1f293d' }}
+                    className="ui-surface-subcard p-3 rounded-3"
                   >
                     <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                       <div>
-                        <div className="fw-bold text-white">{member.name}</div>
-                        <code style={{ color: '#f59e0b', fontSize: '0.75rem' }}>{member.memberId}</code>
+                        <div className="fw-bold" style={{ color: 'var(--brand-navy)' }}>{member.name}</div>
+                        <code style={{ color: 'var(--brand-maroon)', fontSize: '0.75rem', fontWeight: 600 }}>{member.memberId}</code>
                       </div>
                       <div className="text-end">
-                        <div className="fw-bold" style={{ color: isFullPaid ? '#10b981' : isPartial ? '#f59e0b' : '#94a3b8' }}>
-                          ₹{payment?.amount || 0} / ₹100
+                        <div className="fw-bold tabular-nums" style={{ color: isFullPaid ? 'var(--brand-forest)' : isPartial ? 'var(--brand-maroon)' : 'var(--text-muted)' }}>
+                          {formatINR(payment?.amount || 0)} <span className="small fw-normal" style={{ color: 'var(--text-muted)' }}>of ₹100</span>
                         </div>
                         {isFullPaid ? (
                           <span className="badge-paid" style={{ fontSize: '0.7rem' }}>Paid</span>
                         ) : isPartial ? (
-                          <Badge bg="warning" text="dark" style={{ fontSize: '0.7rem' }}>Partial ({payment?.paidWeeksCount}/4)</Badge>
+                          <span className="badge-partial" style={{ fontSize: '0.7rem' }}>Partial ({payment?.paidWeeksCount}/4)</span>
                         ) : (
                           <span className="badge-unpaid" style={{ fontSize: '0.7rem' }}>Unpaid</span>
                         )}
@@ -465,9 +456,9 @@ export default function PaymentManagement() {
                                 fontSize: '0.78rem',
                                 fontWeight: 600,
                                 borderRadius: 8,
-                                border: isWeekPaid ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.16)',
-                                background: isWeekPaid ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.03)',
-                                color: isWeekPaid ? '#34d399' : '#cbd5e1',
+                                border: isWeekPaid ? '1px solid rgba(52, 70, 60, 0.45)' : '1px solid var(--border-input)',
+                                background: isWeekPaid ? '#E8F1EC' : '#FFFFFF',
+                                color: isWeekPaid ? '#21402E' : 'var(--text-muted)',
                               }}
                             >
                               {weekBusy ? <Spinner animation="border" size="sm" /> : isWeekPaid ? <FaCheck size={10} /> : <span>○</span>}
@@ -521,7 +512,7 @@ export default function PaymentManagement() {
             </div>
 
             {/* Desktop Table */}
-            <div className="table-responsive d-none d-md-block">
+            <div className="table-responsive ui-table-scroll d-none d-md-block">
               <Table hover className="table-dark-custom mb-0 align-middle">
                 <thead>
                   <tr>
@@ -546,13 +537,13 @@ export default function PaymentManagement() {
                       <tr key={member.id}>
                         <td>{idx + 1}</td>
                         <td style={{ whiteSpace: 'nowrap' }}>
-                          <code style={{ color: '#f59e0b', background: '#1c2638', padding: '3px 8px', borderRadius: 6, fontSize: '0.82rem' }}>
+                          <code style={{ color: 'var(--brand-maroon)', background: 'rgba(118, 43, 55, 0.08)', padding: '3px 8px', borderRadius: 6, fontSize: '0.82rem', fontWeight: 600 }}>
                             {member.memberId}
                           </code>
                         </td>
-                        <td className="fw-semibold text-white">
+                        <td className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>
                           <div>{member.name}</div>
-                          {member.batch && <small className="text-muted" style={{ fontSize: '0.72rem' }}>Batch: {member.batch}</small>}
+                          {member.batch && <small style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Batch: {member.batch}</small>}
                         </td>
 
                         {/* ── Interactive 4 Weeks Pills (₹25 each) ── */}
@@ -574,10 +565,10 @@ export default function PaymentManagement() {
                                     fontSize: '0.74rem',
                                     fontWeight: 600,
                                     borderRadius: 8,
-                                    border: isWeekPaid ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.15)',
-                                    background: isWeekPaid ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.03)',
-                                    color: isWeekPaid ? '#34d399' : '#94a3b8',
-                                    transition: 'all 0.15s ease',
+                                    border: isWeekPaid ? '1px solid rgba(52, 70, 60, 0.45)' : '1px solid var(--border-input)',
+                                    background: isWeekPaid ? '#E8F1EC' : '#FFFFFF',
+                                    color: isWeekPaid ? '#21402E' : 'var(--text-muted)',
+                                    transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
                                     cursor: 'pointer',
                                   }}
                                 >
@@ -586,7 +577,7 @@ export default function PaymentManagement() {
                                   ) : isWeekPaid ? (
                                     <FaCheck size={9} />
                                   ) : (
-                                    <span style={{ opacity: 0.4 }}>○</span>
+                                    <span style={{ opacity: 0.55 }}>○</span>
                                   )}
                                   <span>{w.label}</span>
                                 </button>
@@ -596,8 +587,8 @@ export default function PaymentManagement() {
                         </td>
 
                         {/* ── Total Paid Amount ── */}
-                        <td className="text-center fw-bold" style={{ color: isFullPaid ? '#10b981' : isPartial ? '#f59e0b' : '#94a3b8', whiteSpace: 'nowrap' }}>
-                          ₹{payment?.amount || 0} <span className="small text-muted fw-normal">/ ₹100</span>
+                        <td className="text-center fw-bold tabular-nums" style={{ color: isFullPaid ? 'var(--brand-forest)' : isPartial ? 'var(--brand-maroon)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                          {formatINR(payment?.amount || 0)} <span className="small fw-normal" style={{ color: 'var(--text-muted)' }}>of ₹100</span>
                         </td>
 
                         {/* ── Overall Month Status ── */}
@@ -625,9 +616,9 @@ export default function PaymentManagement() {
                               <span
                                 className="badge"
                                 style={{
-                                  background: payment.paymentMethod === 'upi_razorpay' ? 'rgba(56, 189, 248, 0.14)' : 'rgba(245, 158, 11, 0.14)',
-                                  color: payment.paymentMethod === 'upi_razorpay' ? '#38bdf8' : '#fbbf24',
-                                  border: '1px solid rgba(255,255,255,0.12)',
+                                  background: 'rgba(23, 43, 70, 0.08)',
+                                  color: 'var(--brand-navy)',
+                                  border: '1px solid var(--border-input)',
                                   fontSize: '0.68rem',
                                 }}
                               >
@@ -702,14 +693,14 @@ export default function PaymentManagement() {
       </div>
 
       {/* Accessible Confirm Unpaid Modal */}
-      <Modal show={Boolean(resetTarget)} onHide={() => setResetTarget(null)} centered contentClassName="dark-card text-white border" style={{ borderColor: '#1f293d' }}>
-        <Modal.Header closeButton closeVariant="white" style={{ borderColor: '#1f293d', background: '#0b101c' }}>
-          <Modal.Title className="text-warning fw-bold fs-5">Reset Payment Status?</Modal.Title>
+      <Modal show={Boolean(resetTarget)} onHide={() => setResetTarget(null)} centered>
+        <Modal.Header closeButton closeVariant="white">
+          <Modal.Title className="fw-bold fs-5 text-white">Reset Payment Status?</Modal.Title>
         </Modal.Header>
-        <Modal.Body style={{ background: '#111827' }}>
+        <Modal.Body>
           Reset <strong>{resetTarget?.name}</strong>&apos;s {MONTH_NAMES[selectedMonth - 1]} {selectedYear} contribution to <strong>UNPAID (₹0)</strong>?
         </Modal.Body>
-        <Modal.Footer style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+        <Modal.Footer>
           <Button variant="outline-secondary" size="sm" onClick={() => setResetTarget(null)}>
             Cancel
           </Button>

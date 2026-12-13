@@ -14,8 +14,8 @@ export default function MemberProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="d-flex justify-content-center align-items-center min-vh-100" style={{ backgroundColor: '#090d16' }}>
-        <Spinner animation="border" variant="warning" />
+      <div className="loading-overlay" role="status" aria-live="polite">
+        <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
       </div>
     );
   }

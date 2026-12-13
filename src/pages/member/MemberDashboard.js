@@ -3,12 +3,13 @@ import {
   Container, Row, Col, Table, Spinner,
   Button, Alert, Modal, ProgressBar, Badge, Form, InputGroup
 } from 'react-bootstrap';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { supabase } from '../../supabase';
 import { toAppMember, updateOwnMemberProfile } from '../../services/memberService';
 import { validateMemberProfileForm, SCHOOL_GROUPS } from '../../services/profileSchema';
 import ProfessionalStatusFields from '../../components/ProfessionalStatusFields';
 import MemberProfileDetailsGrid from '../../components/MemberProfileDetailsGrid';
+import CopyableId from '../../components/CopyableId';
 import {
   WEEKS_LIST,
   WEEKLY_AMOUNT,
@@ -18,17 +19,18 @@ import {
 } from '../../services/paymentService';
 import { useAuth } from '../../contexts/AuthContext';
 import PublicNavbar from '../../components/Navbar';
-import PortalShell from '../../components/PortalShell';
+import MemberShell from './MemberShell';
 import UpiPaymentModal from '../../components/UpiPaymentModal';
 import { fetchVerifiedPaymentStatus } from '../../services/upiGatewayService';
 import { evaluateMemberDueStatus } from '../../services/dueScheduleService';
+import { formatDate, formatTime, formatINR } from '../../utils/formatters';
 import {
   FaUserGraduate, FaIdCard, FaCalendarCheck,
   FaHistory, FaCheckCircle, FaTimesCircle,
   FaShieldAlt, FaExchangeAlt, FaArrowRight, FaClock,
   FaCreditCard, FaReceipt, FaExclamationTriangle, FaBell,
-  FaTachometerAlt, FaSearch, FaChevronLeft, FaChevronRight,
-  FaUsers, FaRupeeSign, FaEdit, FaSave
+  FaSearch, FaChevronLeft, FaChevronRight,
+  FaRupeeSign, FaEdit, FaSave
 } from 'react-icons/fa';
 
 const MONTHS = [
@@ -36,8 +38,12 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
+const VALID_SECTIONS = new Set(['dashboard', 'profile', 'payments', 'history', 'notifications']);
+
 export default function MemberDashboard() {
   const { currentUser, isAdmin, isAuthenticated, logout, refreshCurrentUser, loading: authLoading } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
@@ -53,7 +59,28 @@ export default function MemberDashboard() {
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeSection, setActiveSection] = useState('dashboard');
+  const [activeSection, setActiveSection] = useState(() => {
+    const tab = new URLSearchParams(location.search).get('tab');
+    return VALID_SECTIONS.has(tab) ? tab : 'dashboard';
+  });
+
+  useEffect(() => {
+    const tab = new URLSearchParams(location.search).get('tab');
+    if (VALID_SECTIONS.has(tab)) {
+      setActiveSection(tab);
+    } else if (!tab) {
+      setActiveSection('dashboard');
+    }
+  }, [location.search]);
+
+  function handleSelectSection(sectionKey) {
+    const next = VALID_SECTIONS.has(sectionKey) ? sectionKey : 'dashboard';
+    setActiveSection(next);
+    const nextSearch = next === 'dashboard' ? '' : `?tab=${encodeURIComponent(next)}`;
+    if (location.search !== nextSearch) {
+      navigate(`/member/dashboard${nextSearch}`, { replace: true });
+    }
+  }
 
   // Selected contribution month/year navigator
   const [viewMonth, setViewMonth] = useState(currentMonth);
@@ -152,7 +179,6 @@ export default function MemberDashboard() {
 
   // Admin preview switch confirmation
   const [showSwitchModal, setShowSwitchModal] = useState(false);
-  const navigate = useNavigate();
 
   // 1. Auth guard
   useEffect(() => {
@@ -330,15 +356,6 @@ export default function MemberDashboard() {
     );
   }
 
-  async function handleLogout() {
-    navigate('/', { replace: true });
-    try {
-      await logout();
-    } catch (err) {
-      console.warn('Member dashboard logout error:', err);
-    }
-  }
-
   async function handleConfirmSwitch() {
     setShowSwitchModal(false);
     await logout();
@@ -398,23 +415,21 @@ export default function MemberDashboard() {
     return list;
   }, [transactions, txSearch, txStatusFilter, txSort]);
 
-  const joiningDate = memberProfile?.joiningDate?.toDate
-    ? memberProfile.joiningDate.toDate().toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })
-    : memberProfile?.joiningDate || 'Enrolled';
+  const joiningDate = formatDate(memberProfile?.joiningDate, 'Enrolled');
 
   const notificationCount = !isAdmin && !dueStatus.isFullMonthPaid ? 1 : 0;
 
   if (loading || authLoading) {
     return (
-      <div className="d-flex justify-content-center align-items-center min-vh-100" style={{ background: 'var(--bg-deep)' }}>
-        <Spinner animation="border" style={{ color: '#dfb74c' }} />
+      <div className="loading-overlay">
+        <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div style={{ background: 'var(--bg-deep)', minHeight: '100vh', color: 'var(--text-primary)' }}>
+      <div style={{ background: 'var(--bg-ivory)', minHeight: '100vh', color: 'var(--text-primary)' }}>
         <PublicNavbar />
         <Container className="py-5 text-center">
           <Alert variant="danger" className="d-inline-block p-4 rounded-4">{error}</Alert>
@@ -426,37 +441,6 @@ export default function MemberDashboard() {
     );
   }
 
-  const sidebarItems = [
-    { key: 'dashboard', label: 'Dashboard', mobileLabel: 'Home', icon: <FaTachometerAlt /> },
-    { key: 'profile', label: 'My Profile', mobileLabel: 'Profile', icon: <FaUserGraduate /> },
-    {
-      key: 'payments',
-      label: 'Contributions',
-      mobileLabel: 'Pay',
-      icon: <FaCreditCard />,
-      badge: selectedMonthRemaining > 0 && !isAdmin ? `₹${selectedMonthRemaining}` : null,
-      badgeBg: 'warning',
-    },
-    {
-      key: 'history',
-      label: 'Payment History',
-      mobileLabel: 'History',
-      icon: <FaHistory />,
-      badge: transactions.length > 0 ? transactions.length : null,
-      badgeBg: 'info',
-    },
-    {
-      key: 'notifications',
-      label: 'Notifications',
-      icon: <FaBell />,
-      badge: notificationCount > 0 ? notificationCount : null,
-      badgeBg: dueStatus.showTwoDayPendingAlert ? 'danger' : 'warning',
-      badgeText: dueStatus.showTwoDayPendingAlert ? 'white' : 'dark',
-    },
-    { key: 'dir', label: 'Alumni Directory', icon: <FaUsers />, to: '/members' },
-    { key: 'status', label: 'Public Ledger', icon: <FaCalendarCheck />, to: '/payment-status' },
-  ];
-
   const sectionHeadingMap = {
     dashboard: `Welcome, ${memberProfile?.name}`,
     profile: 'My Member Profile',
@@ -467,12 +451,15 @@ export default function MemberDashboard() {
 
   function renderMonthlyPaymentSection() {
     return (
-      <div className="dark-card p-3 p-sm-4 mb-4" style={{ borderColor: selectedMonthFull ? 'rgba(16, 185, 129, 0.35)' : 'rgba(223, 183, 76, 0.4)' }}>
+      <div
+        className="surface-card p-3 p-sm-4 mb-4"
+        style={{ borderColor: selectedMonthFull ? 'rgba(52, 70, 60, 0.35)' : 'rgba(195, 161, 92, 0.55)' }}
+      >
         {/* Header & Month Navigation */}
-        <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pb-3 mb-3 border-bottom" style={{ borderColor: 'var(--border-navy)' }}>
+        <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pb-3 mb-3 border-bottom">
           <div>
             <div className="d-flex align-items-center gap-2 flex-wrap">
-              <h4 className="fw-bold text-white mb-0" style={{ fontSize: '1.12rem' }}>
+              <h4 className="fw-bold mb-0" style={{ fontSize: '1.12rem', color: 'var(--brand-navy)' }}>
                 {MONTHS[viewMonth - 1]} {viewYear} Contribution
               </h4>
               {selectedMonthFull ? (
@@ -485,7 +472,7 @@ export default function MemberDashboard() {
                 <span className="badge-pending">Pending (₹{MONTHLY_AMOUNT})</span>
               )}
             </div>
-            <div className="small text-muted mt-1">
+            <div className="small mt-1" style={{ color: 'var(--text-muted)' }}>
               ₹{WEEKLY_AMOUNT}/week • ₹{MONTHLY_AMOUNT}/month • Navigate months to view weekly breakdown or settle remaining balance
             </div>
           </div>
@@ -501,14 +488,19 @@ export default function MemberDashboard() {
             >
               <FaChevronLeft />
             </Button>
-            <Badge
-              bg="dark"
-              className="px-3 py-2"
-              style={{ border: '1px solid var(--border-navy)', color: '#dfb74c', fontSize: '0.78rem' }}
+            <span
+              className="badge px-3 py-2"
+              style={{
+                background: 'rgba(23, 43, 70, 0.06)',
+                border: '1px solid var(--border-input)',
+                color: 'var(--brand-navy)',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+              }}
             >
               {MONTHS[viewMonth - 1]} {viewYear}
               {viewMonth === currentMonth && viewYear === currentYear ? ' • Auto' : ''}
-            </Badge>
+            </span>
             <Button
               variant="outline-secondary"
               size="sm"
@@ -525,29 +517,32 @@ export default function MemberDashboard() {
         {/* Structured Payment Summary Grid (7 required payment details) */}
         <Row className="g-3 align-items-center mb-3">
           <Col xs={6} sm={3}>
-            <div className="p-3 rounded-3 text-center" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-              <div className="text-muted" style={{ fontSize: '0.72rem' }}>Monthly Contribution</div>
-              <div className="fw-bold text-white fs-5">₹{MONTHLY_AMOUNT}</div>
+            <div className="ui-surface-subcard p-3 rounded-3 text-center">
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Monthly Contribution</div>
+              <div className="fw-bold fs-5 tabular-nums" style={{ color: 'var(--brand-navy)' }}>₹{MONTHLY_AMOUNT}</div>
             </div>
           </Col>
           <Col xs={6} sm={3}>
-            <div className="p-3 rounded-3 text-center" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-              <div className="text-muted" style={{ fontSize: '0.72rem' }}>Previously Paid</div>
-              <div className="fw-bold text-success fs-5">₹{selectedMonthAmount}</div>
+            <div className="ui-surface-subcard p-3 rounded-3 text-center">
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Previously Paid</div>
+              <div className="fw-bold fs-5 tabular-nums" style={{ color: 'var(--brand-forest)' }}>₹{selectedMonthAmount}</div>
             </div>
           </Col>
           <Col xs={6} sm={3}>
-            <div className="p-3 rounded-3 text-center" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-              <div className="text-muted" style={{ fontSize: '0.72rem' }}>Outstanding Balance</div>
-              <div className="fw-bold fs-5" style={{ color: selectedMonthRemaining > 0 ? '#dfb74c' : '#10b981' }}>
+            <div className="ui-surface-subcard p-3 rounded-3 text-center">
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Outstanding Balance</div>
+              <div
+                className="fw-bold fs-5 tabular-nums"
+                style={{ color: selectedMonthRemaining > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)' }}
+              >
                 ₹{selectedMonthRemaining}
               </div>
             </div>
           </Col>
           <Col xs={6} sm={3}>
-            <div className="p-3 rounded-3 text-center" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-              <div className="text-muted" style={{ fontSize: '0.72rem' }}>Payment Method</div>
-              <div className="fw-semibold text-info small mt-1">Razorpay Checkout</div>
+            <div className="ui-surface-subcard p-3 rounded-3 text-center">
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Payment Method</div>
+              <div className="fw-semibold small mt-1" style={{ color: 'var(--brand-navy)' }}>Razorpay Checkout</div>
             </div>
           </Col>
         </Row>
@@ -556,30 +551,22 @@ export default function MemberDashboard() {
           now={selectedMonthAmount}
           max={MONTHLY_AMOUNT}
           variant={selectedMonthFull ? 'success' : 'warning'}
-          style={{ height: 8, background: '#07090e' }}
+          style={{ height: 8, background: 'rgba(23, 43, 70, 0.08)' }}
           className="mb-3"
         />
 
         {/* Weekly Status Breakdown & Single Pay Now Action */}
         <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center justify-content-between gap-3">
-          <div className="d-flex flex-wrap gap-2">
+          <div className="weekly-chip-list">
             {WEEKS_LIST.map((w) => {
               const isWeekPaid = selectedMonthFull || Boolean(selectedMonthPay?.weeks?.[w.key]);
               return (
                 <span
                   key={w.key}
-                  className="badge d-inline-flex align-items-center gap-1"
-                  style={{
-                    background: isWeekPaid ? 'rgba(16, 185, 129, 0.16)' : 'rgba(100, 116, 139, 0.12)',
-                    color: isWeekPaid ? '#34d399' : '#94a3b8',
-                    border: isWeekPaid ? '1px solid rgba(16, 185, 129, 0.4)' : '1px dashed rgba(100, 116, 139, 0.35)',
-                    padding: '6px 10px',
-                    borderRadius: 8,
-                    fontSize: '0.76rem',
-                  }}
+                  className={`weekly-chip ${isWeekPaid ? 'weekly-chip--paid' : 'weekly-chip--pending'}`}
                 >
-                  {isWeekPaid ? <FaCheckCircle size={11} /> : <FaClock size={11} />}
-                  {w.label}: {isWeekPaid ? `Paid (₹${WEEKLY_AMOUNT})` : 'Pending'}
+                  {isWeekPaid ? <FaCheckCircle size={11} aria-hidden="true" /> : <FaClock size={11} aria-hidden="true" />}
+                  <span>{w.label}: {isWeekPaid ? `Paid (₹${WEEKLY_AMOUNT})` : 'Pending'}</span>
                 </span>
               );
             })}
@@ -592,7 +579,7 @@ export default function MemberDashboard() {
               </span>
             ) : (
               <Button
-                className="hero-btn-primary px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2 w-100 w-lg-auto"
+                className="btn-academic-gold px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2 w-100 w-lg-auto"
                 onClick={() => openPayModal(viewMonth, viewYear, null)}
               >
                 <FaCreditCard />
@@ -603,7 +590,7 @@ export default function MemberDashboard() {
         </div>
 
         {!selectedMonthFull && selectedUnpaidWeeks.length > 0 && (
-          <div className="small text-muted mt-2">
+          <div className="small mt-2" style={{ color: 'var(--text-muted)' }}>
             Enter custom amount or clear ₹{selectedMonthRemaining} via Razorpay Checkout (UPI, Cards, Netbanking).
           </div>
         )}
@@ -613,30 +600,35 @@ export default function MemberDashboard() {
 
   function renderTransactionHistoryTable() {
     return (
-      <div className="dark-card overflow-hidden mb-4">
-        <div className="ui-table-header p-3 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-2">
-          <div className="d-flex align-items-center gap-2">
-            <FaReceipt style={{ color: '#dfb74c' }} />
-            <span className="fw-bold text-white" style={{ fontSize: '0.96rem' }}>
-              Transaction History ({filteredTransactions.length})
+      <div className="surface-card mb-4">
+        <div className="ui-table-header">
+          <div className="ui-table-header-title">
+            <span className="ui-table-header-icon" aria-hidden="true">
+              <FaReceipt />
             </span>
+            <span>Transaction History ({filteredTransactions.length})</span>
           </div>
+          <small className="ui-table-header-meta">Online payment receipts &amp; Razorpay verification records</small>
+        </div>
 
-          <div className="d-flex flex-wrap gap-2">
-            <InputGroup size="sm" className="flex-grow-1 flex-sm-grow-0" style={{ minWidth: 190, maxWidth: 240 }}>
-              <InputGroup.Text style={{ minHeight: 40 }}><FaSearch size={12} /></InputGroup.Text>
+        <div className="ui-table-toolbar">
+          <div className="ui-toolbar-grid">
+            <InputGroup size="sm">
+              <InputGroup.Text aria-hidden="true">
+                <FaSearch size={12} />
+              </InputGroup.Text>
               <Form.Control
-                placeholder="Payment / Order / Month"
+                aria-label="Search transactions by payment ID, order ID, or month"
+                placeholder="Search Payment ID, Order ID, or Month…"
                 value={txSearch}
                 onChange={(e) => setTxSearch(e.target.value)}
-                style={{ minHeight: 40 }}
               />
             </InputGroup>
             <Form.Select
               size="sm"
+              aria-label="Filter transactions by status"
               value={txStatusFilter}
               onChange={(e) => setTxStatusFilter(e.target.value)}
-              style={{ width: 'auto', minWidth: 125, minHeight: 40 }}
             >
               <option value="all">All Status</option>
               <option value="captured">Paid</option>
@@ -645,9 +637,9 @@ export default function MemberDashboard() {
             </Form.Select>
             <Form.Select
               size="sm"
+              aria-label="Sort transactions"
               value={txSort}
               onChange={(e) => setTxSort(e.target.value)}
-              style={{ width: 'auto', minWidth: 135, minHeight: 40 }}
             >
               <option value="newest">Newest First</option>
               <option value="oldest">Oldest First</option>
@@ -657,25 +649,32 @@ export default function MemberDashboard() {
         </div>
 
         {filteredTransactions.length === 0 ? (
-          <div className="p-4 text-center text-muted small">
+          <div className="ui-empty-state small">
             {transactions.length === 0
               ? 'No online payment transactions recorded yet.'
               : 'No transactions match your current search or filter.'}
           </div>
         ) : (
           <>
-            {/* Mobile Card List */}
+            {/* Mobile Card List (< md) */}
             <div className="d-md-none p-3 d-flex flex-column gap-2">
               {filteredTransactions.map((tx, idx) => {
                 const txStatus = String(tx.status || 'captured').toLowerCase();
+                const txTs = tx.captured_at || tx.created_at;
+                const weeksText = Array.isArray(tx.week_keys) && tx.week_keys.length === 4
+                  ? 'Full Month (W1–W4)'
+                  : Array.isArray(tx.week_keys) && tx.week_keys.length > 0
+                    ? tx.week_keys.map((k) => k.toUpperCase()).join(', ')
+                    : '—';
                 return (
                   <div
                     key={`mob-${tx.id || tx.razorpay_payment_id || idx}`}
-                    className="p-3 rounded-3"
-                    style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}
+                    className="ui-surface-subcard p-3 rounded-3"
                   >
-                    <div className="d-flex justify-content-between align-items-center mb-1">
-                      <span className="fw-bold text-white small">{MONTHS[(tx.month || 1) - 1]} {tx.year}</span>
+                    <div className="d-flex justify-content-between align-items-center mb-1 gap-2">
+                      <span className="fw-bold small" style={{ color: 'var(--brand-navy)' }}>
+                        {MONTHS[(tx.month || 1) - 1]} {tx.year}
+                      </span>
                       {txStatus === 'captured' ? (
                         <span className="badge-paid" style={{ fontSize: '0.7rem' }}>Paid</span>
                       ) : txStatus === 'cancelled' ? (
@@ -686,73 +685,125 @@ export default function MemberDashboard() {
                         <span className="badge-unpaid" style={{ fontSize: '0.7rem' }}>Failed</span>
                       )}
                     </div>
-                    <div className="d-flex justify-content-between align-items-center mb-2">
-                      <span className="fw-bold fs-5" style={{ color: '#dfb74c' }}>₹{tx.amount}</span>
-                      <Badge bg="info" text="dark" style={{ fontSize: '0.68rem' }}>
+                    <div className="d-flex justify-content-between align-items-center mb-2 gap-2">
+                      <span className="fw-bold fs-5 tabular-nums" style={{ color: 'var(--brand-maroon)' }}>
+                        {formatINR(tx.amount)}
+                      </span>
+                      <Badge bg="light" text="dark" className="border" style={{ fontSize: '0.68rem' }}>
                         {tx.payment_method ? String(tx.payment_method).toUpperCase() : (tx.mode === 'live' ? 'RAZORPAY' : 'TEST')}
                       </Badge>
                     </div>
-                    <div className="small text-muted text-break">
-                      Payment: <code style={{ color: txStatus === 'captured' ? '#34d399' : '#fca5a5' }}>{tx.razorpay_payment_id || '—'}</code>
+                    <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
+                      Weeks Covered: <strong style={{ color: 'var(--brand-navy)' }}>{weeksText}</strong>
                     </div>
-                    {tx.razorpay_order_id && (
-                      <div className="small text-muted text-break">Order: <code>{tx.razorpay_order_id}</code></div>
-                    )}
-                    <div className="small text-muted mt-1">
-                      {(tx.captured_at || tx.created_at) ? new Date(tx.captured_at || tx.created_at).toLocaleString('en-IN') : '—'}
+                    <div className="small d-flex flex-column gap-1" style={{ color: 'var(--text-muted)' }}>
+                      <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                        <span>Payment ID:</span>
+                        <CopyableId
+                          value={tx.razorpay_payment_id}
+                          label="Payment ID"
+                          fullOnSmall
+                          color={txStatus === 'captured' ? 'var(--brand-forest)' : 'var(--status-danger)'}
+                        />
+                      </div>
+                      {tx.razorpay_order_id && (
+                        <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                          <span>Order ID:</span>
+                          <CopyableId
+                            value={tx.razorpay_order_id}
+                            label="Order ID"
+                            fullOnSmall
+                            color="var(--text-muted)"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div className="small mt-2 pt-2 border-top d-flex justify-content-between align-items-center" style={{ color: 'var(--text-subtle)', borderColor: 'var(--border-subtle)' }}>
+                      <span>{formatDate(txTs)}</span>
+                      <span>{formatTime(txTs)}</span>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Desktop Table */}
-            <div className="table-responsive d-none d-md-block">
-              <Table hover className="table-dark-custom mb-0 align-middle">
+            {/* Desktop & Tablet Table */}
+            <div className="table-responsive ui-table-scroll d-none d-md-block">
+              <Table hover className="table-dark-custom table-tx-history mb-0 align-middle">
+                <colgroup>
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '11%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '9%' }} />
+                  <col style={{ width: '11%' }} />
+                  <col style={{ width: '11%' }} />
+                  <col style={{ width: '15%' }} />
+                </colgroup>
                 <thead>
                   <tr>
                     <th className="ps-3">Payment ID</th>
                     <th>Order ID</th>
-                    <th>Contribution Month</th>
+                    <th>Period</th>
                     <th>Weeks Covered</th>
-                    <th>Amount</th>
-                    <th>Payment Method</th>
-                    <th>Status</th>
+                    <th className="text-end">Amount</th>
+                    <th>Method</th>
+                    <th className="text-center">Status</th>
                     <th className="pe-3">Transaction Date</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredTransactions.map((tx, idx) => {
                     const txStatus = String(tx.status || 'captured').toLowerCase();
+                    const txTs = tx.captured_at || tx.created_at;
+                    const monthShort = (MONTHS[(tx.month || 1) - 1] || '').slice(0, 3);
+                    const weeksFull = Array.isArray(tx.week_keys) && tx.week_keys.length === 4;
+                    const weeksListText = Array.isArray(tx.week_keys) && tx.week_keys.length > 0
+                      ? tx.week_keys.map((k) => k.toUpperCase()).join(', ')
+                      : '—';
+
                     return (
                       <tr key={tx.id || tx.razorpay_payment_id || `${tx.razorpay_order_id}-${idx}`}>
-                        <td className="ps-3" style={{ whiteSpace: 'nowrap' }}>
-                          <code style={{ color: txStatus === 'captured' ? '#34d399' : '#fca5a5', fontSize: '0.78rem' }}>
-                            {tx.razorpay_payment_id || '—'}
-                          </code>
+                        <td className="ps-3">
+                          <CopyableId
+                            value={tx.razorpay_payment_id}
+                            label="Payment ID"
+                            head={7}
+                            tail={4}
+                            color={txStatus === 'captured' ? 'var(--brand-forest)' : 'var(--status-danger)'}
+                          />
                         </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <code className="text-muted" style={{ fontSize: '0.76rem' }}>
-                            {tx.razorpay_order_id || '—'}
-                          </code>
-                        </td>
-                        <td className="small text-white fw-semibold" style={{ whiteSpace: 'nowrap' }}>
-                          {MONTHS[(tx.month || 1) - 1]} {tx.year}
-                        </td>
-                        <td className="small text-muted">
-                          {Array.isArray(tx.week_keys) && tx.week_keys.length === 4
-                            ? 'Full Month (W1–W4)'
-                            : Array.isArray(tx.week_keys) && tx.week_keys.length > 0
-                              ? tx.week_keys.map((k) => k.toUpperCase()).join(', ')
-                              : '—'}
-                        </td>
-                        <td className="fw-bold" style={{ color: '#dfb74c' }}>₹{tx.amount}</td>
                         <td>
-                          <Badge bg="info" text="dark" style={{ fontSize: '0.7rem' }}>
-                            {tx.payment_method ? String(tx.payment_method).toUpperCase() : (tx.mode === 'live' ? 'RAZORPAY' : 'RAZORPAY TEST')}
+                          <CopyableId
+                            value={tx.razorpay_order_id}
+                            label="Order ID"
+                            head={7}
+                            tail={4}
+                            color="var(--text-muted)"
+                          />
+                        </td>
+                        <td className="small fw-semibold" style={{ color: 'var(--brand-navy)', whiteSpace: 'nowrap' }}>
+                          {monthShort} {tx.year}
+                        </td>
+                        <td className="small" style={{ color: 'var(--text-muted)' }}>
+                          {weeksFull ? (
+                            <>
+                              <div className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>Full Month</div>
+                              <div style={{ fontSize: '0.72rem' }}>W1–W4</div>
+                            </>
+                          ) : (
+                            <span>{weeksListText}</span>
+                          )}
+                        </td>
+                        <td className="text-end fw-bold tabular-nums" style={{ color: 'var(--brand-maroon)', whiteSpace: 'nowrap' }}>
+                          {formatINR(tx.amount)}
+                        </td>
+                        <td>
+                          <Badge bg="light" text="dark" className="border" style={{ fontSize: '0.68rem', whiteSpace: 'nowrap' }}>
+                            {tx.payment_method ? String(tx.payment_method).toUpperCase() : (tx.mode === 'live' ? 'RAZORPAY' : 'TEST')}
                           </Badge>
                         </td>
-                        <td>
+                        <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
                           {txStatus === 'captured' ? (
                             <span className="badge-paid" style={{ fontSize: '0.72rem' }}>Paid</span>
                           ) : txStatus === 'cancelled' ? (
@@ -763,10 +814,15 @@ export default function MemberDashboard() {
                             <span className="badge-unpaid" style={{ fontSize: '0.72rem' }}>Failed</span>
                           )}
                         </td>
-                        <td className="pe-3 small text-muted" style={{ whiteSpace: 'nowrap' }}>
-                          {(tx.captured_at || tx.created_at)
-                            ? new Date(tx.captured_at || tx.created_at).toLocaleString('en-IN')
-                            : '—'}
+                        <td className="pe-3 small tabular-nums">
+                          <div className="fw-medium" style={{ color: 'var(--brand-navy)', whiteSpace: 'nowrap' }}>
+                            {formatDate(txTs)}
+                          </div>
+                          {formatTime(txTs) && (
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                              {formatTime(txTs)}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -782,14 +838,17 @@ export default function MemberDashboard() {
 
   function renderMonthlyLedgerTable() {
     return (
-      <div className="dark-card overflow-hidden mb-4">
-        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div className="d-flex align-items-center gap-2">
-            <FaCalendarCheck style={{ color: '#dfb74c' }} />
-            <span className="fw-bold text-white" style={{ fontSize: '0.96rem' }}>
-              Contribution Records ({payments.length} Month{payments.length !== 1 ? 's' : ''})
+      <div className="surface-card mb-4">
+        <div className="ui-table-header">
+          <div className="ui-table-header-title">
+            <span className="ui-table-header-icon" aria-hidden="true">
+              <FaCalendarCheck />
             </span>
+            <span>Contribution Records ({payments.length} Month{payments.length !== 1 ? 's' : ''})</span>
           </div>
+          <small className="ui-table-header-meta">
+            Monthly expectation: {formatINR(MONTHLY_AMOUNT)} ({formatINR(WEEKLY_AMOUNT)}/week)
+          </small>
         </div>
 
         {payments.length === 0 ? (
@@ -803,17 +862,17 @@ export default function MemberDashboard() {
               {payments.map((p) => {
                 const isFull = Boolean(p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4);
                 const isPart = Boolean(p.isPartial);
-                const amountPaid = isFull ? 100 : (p.amount || 0);
+                const amountPaid = isFull ? MONTHLY_AMOUNT : (p.amount || 0);
                 const balanceDue = Math.max(0, MONTHLY_AMOUNT - amountPaid);
+                const paidDateText = amountPaid > 0 ? formatDate(p.paidDate) : '—';
 
                 return (
                   <div
                     key={`mob-pay-${p.id}`}
-                    className="p-3 rounded-3"
-                    style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}
+                    className="ui-surface-subcard p-3 rounded-3"
                   >
-                    <div className="d-flex justify-content-between align-items-center mb-2">
-                      <span className="fw-bold text-white">{MONTHS[p.month - 1]} {p.year}</span>
+                    <div className="d-flex justify-content-between align-items-center mb-2 gap-2">
+                      <span className="fw-bold" style={{ color: 'var(--brand-navy)' }}>{MONTHS[p.month - 1]} {p.year}</span>
                       {isFull ? (
                         <span className="badge-paid">Paid</span>
                       ) : isPart ? (
@@ -822,134 +881,134 @@ export default function MemberDashboard() {
                         <span className="badge-pending">Pending</span>
                       )}
                     </div>
-                    <div className="d-flex justify-content-between align-items-center mb-2 small">
-                      <span className="text-muted">Paid: <strong className="text-white">₹{amountPaid}</strong> / ₹{MONTHLY_AMOUNT}</span>
+                    <div className="d-flex justify-content-between align-items-center mb-2 small flex-wrap gap-2">
+                      <div className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                        Paid: <strong style={{ color: 'var(--brand-navy)' }}>{formatINR(amountPaid)}</strong>
+                        {' • '}Expected: {formatINR(MONTHLY_AMOUNT)}
+                        {' • '}Balance: <strong style={{ color: balanceDue > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)' }}>{formatINR(balanceDue)}</strong>
+                      </div>
                       {balanceDue > 0 && (
                         <Button
                           size="sm"
-                          className="hero-btn-primary py-1 px-3"
-                          style={{ minHeight: 32, fontSize: '0.78rem' }}
+                          className="btn-academic-gold py-1 px-3"
+                          style={{ minHeight: 34, fontSize: '0.78rem' }}
                           onClick={() => openPayModal(p.month, p.year, null)}
                         >
-                          Pay Now (₹{balanceDue})
+                          Pay Now ({formatINR(balanceDue)})
                         </Button>
                       )}
                     </div>
-                    <div className="d-flex flex-wrap gap-1">
+                    <div className="weekly-chip-list mb-1">
                       {WEEKS_LIST.map((w) => {
                         const isWeekPaid = isFull || Boolean(p.weeks?.[w.key]);
                         return (
                           <span
                             key={w.key}
-                            className="badge"
-                            style={{
-                              background: isWeekPaid ? 'rgba(16, 185, 129, 0.16)' : 'rgba(100, 116, 139, 0.1)',
-                              color: isWeekPaid ? '#10b981' : '#94a3b8',
-                              fontSize: '0.68rem',
-                            }}
+                            className={`weekly-chip ${isWeekPaid ? 'weekly-chip--paid' : 'weekly-chip--pending'}`}
                           >
-                            {w.label}
+                            {isWeekPaid ? <FaCheckCircle size={10} aria-hidden="true" /> : <FaTimesCircle size={10} aria-hidden="true" />}
+                            <span>{w.label}</span>
                           </span>
                         );
                       })}
                     </div>
+                    {paidDateText !== '—' && (
+                      <div className="small mt-1" style={{ color: 'var(--text-subtle)' }}>
+                        Paid on: {paidDateText}
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
 
-            {/* Desktop Table */}
-            <div className="table-responsive d-none d-md-block">
-              <Table hover className="table-dark-custom mb-0 align-middle">
-              <thead>
-                <tr>
-                  <th className="ps-3">Month</th>
-                  <th>Year</th>
-                  <th>Weekly Breakdown</th>
-                  <th>Amount Paid</th>
-                  <th className="text-center">Status</th>
-                  <th>Date</th>
-                  <th className="text-center pe-3">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map(p => {
-                  const paidDate = p.paidDate?.toDate
-                    ? p.paidDate.toDate().toLocaleDateString('en-IN')
-                    : p.paidDate
-                      ? new Date(p.paidDate).toLocaleDateString('en-IN')
-                      : '—';
-                  const isFull = Boolean(p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4);
-                  const isPart = Boolean(p.isPartial);
-                  const amountPaid = isFull ? 100 : (p.amount || 0);
-                  const balanceDue = Math.max(0, MONTHLY_AMOUNT - amountPaid);
+            {/* Desktop & Tablet Table */}
+            <div className="table-responsive ui-table-scroll d-none d-md-block">
+              <Table hover className="table-dark-custom table-contribution-ledger mb-0 align-middle">
+                <thead>
+                  <tr>
+                    <th className="ps-3">Period</th>
+                    <th>Weekly Breakdown</th>
+                    <th className="text-end">Amount Paid</th>
+                    <th className="text-end">Expected</th>
+                    <th className="text-end">Balance</th>
+                    <th className="text-center">Status</th>
+                    <th>Paid On</th>
+                    <th className="text-center pe-3">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map(p => {
+                    const isFull = Boolean(p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4);
+                    const isPart = Boolean(p.isPartial);
+                    const amountPaid = isFull ? MONTHLY_AMOUNT : (p.amount || 0);
+                    const balanceDue = Math.max(0, MONTHLY_AMOUNT - amountPaid);
+                    const paidDate = amountPaid > 0 ? formatDate(p.paidDate) : '—';
 
-                  return (
-                    <tr key={p.id}>
-                      <td className="ps-3 fw-semibold text-white">{MONTHS[p.month - 1]}</td>
-                      <td>{p.year}</td>
-                      <td>
-                        <div className="d-flex align-items-center gap-1 flex-wrap">
-                          {WEEKS_LIST.map((w) => {
-                            const isWeekPaid = isFull || Boolean(p.weeks?.[w.key]);
-                            return (
-                              <span
-                                key={w.key}
-                                className="badge d-inline-flex align-items-center gap-1"
-                                style={{
-                                  background: isWeekPaid ? 'rgba(16, 185, 129, 0.16)' : 'rgba(100, 116, 139, 0.1)',
-                                  color: isWeekPaid ? '#10b981' : '#94a3b8',
-                                  border: isWeekPaid ? '1px solid rgba(16, 185, 129, 0.4)' : '1px dashed rgba(100, 116, 139, 0.35)',
-                                  fontSize: '0.72rem',
-                                  padding: '3px 7px',
-                                  borderRadius: 6
-                                }}
-                              >
-                                {isWeekPaid ? <FaCheckCircle size={10} /> : <FaTimesCircle size={10} />}
-                                {w.label}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </td>
-                      <td style={{ whiteSpace: 'nowrap' }}>
-                        <span className="fw-bold" style={{ color: isFull ? '#10b981' : isPart ? '#fbbf24' : '#94a3b8' }}>
-                          ₹{amountPaid}
-                        </span>
-                        <span className="text-muted small"> / ₹{MONTHLY_AMOUNT}</span>
-                      </td>
-                      <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
-                        {isFull ? (
-                          <span className="badge-paid">Paid</span>
-                        ) : isPart ? (
-                          <span className="badge-partial">Partially Paid</span>
-                        ) : (
-                          <span className="badge-pending">Pending</span>
-                        )}
-                      </td>
-                      <td className="text-muted small" style={{ whiteSpace: 'nowrap' }}>
-                        {amountPaid > 0 ? paidDate : '—'}
-                      </td>
-                      <td className="text-center pe-3" style={{ whiteSpace: 'nowrap' }}>
-                        {isFull ? (
-                          <span className="text-success small fw-semibold">Cleared</span>
-                        ) : (
-                          <Button
-                            size="sm"
-                            className="hero-btn-primary py-1 px-2 d-inline-flex align-items-center gap-1"
-                            style={{ minHeight: 34, fontSize: '0.76rem' }}
-                            onClick={() => openPayModal(p.month, p.year, null)}
-                          >
-                            <FaCreditCard size={11} /> Pay Now (₹{balanceDue})
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </Table>
-          </div>
+                    return (
+                      <tr key={p.id}>
+                        <td className="ps-3 fw-semibold" style={{ color: 'var(--brand-navy)', whiteSpace: 'nowrap' }}>
+                          {MONTHS[p.month - 1]} {p.year}
+                        </td>
+                        <td>
+                          <div className="weekly-chip-list">
+                            {WEEKS_LIST.map((w) => {
+                              const isWeekPaid = isFull || Boolean(p.weeks?.[w.key]);
+                              return (
+                                <span
+                                  key={w.key}
+                                  className={`weekly-chip ${isWeekPaid ? 'weekly-chip--paid' : 'weekly-chip--pending'}`}
+                                >
+                                  {isWeekPaid ? <FaCheckCircle size={10} aria-hidden="true" /> : <FaTimesCircle size={10} aria-hidden="true" />}
+                                  <span>{w.label}</span>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </td>
+                        <td className="text-end" style={{ whiteSpace: 'nowrap' }}>
+                          <span className="fw-bold tabular-nums" style={{ color: isFull ? 'var(--brand-forest)' : isPart ? 'var(--brand-maroon)' : 'var(--text-muted)' }}>
+                            {formatINR(amountPaid)}
+                          </span>
+                        </td>
+                        <td className="text-end small tabular-nums" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                          {formatINR(MONTHLY_AMOUNT)}
+                        </td>
+                        <td className="text-end fw-semibold tabular-nums" style={{ color: balanceDue > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)', whiteSpace: 'nowrap' }}>
+                          {formatINR(balanceDue)}
+                        </td>
+                        <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
+                          {isFull ? (
+                            <span className="badge-paid">Paid</span>
+                          ) : isPart ? (
+                            <span className="badge-partial">Partially Paid</span>
+                          ) : (
+                            <span className="badge-pending">Pending</span>
+                          )}
+                        </td>
+                        <td className="small tabular-nums" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>
+                          {paidDate}
+                        </td>
+                        <td className="text-center pe-3" style={{ whiteSpace: 'nowrap' }}>
+                          {isFull ? (
+                            <span className="small fw-semibold" style={{ color: 'var(--brand-forest)' }}>Cleared</span>
+                          ) : (
+                            <Button
+                              size="sm"
+                              className="btn-academic-gold py-1 px-2 d-inline-flex align-items-center gap-1"
+                              style={{ minHeight: 34, fontSize: '0.76rem' }}
+                              onClick={() => openPayModal(p.month, p.year, null)}
+                            >
+                              <FaCreditCard size={11} aria-hidden="true" /> Pay Now ({formatINR(balanceDue)})
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </div>
           </>
         )}
       </div>
@@ -958,23 +1017,22 @@ export default function MemberDashboard() {
 
   return (
     <>
-      <PortalShell
-        portalTitle="Jayeandra Member"
-        portalSubtitle="Sri Jayeandra Saraswathy Vidyaalayaa"
-        roleLabel={isAdmin ? 'ADMIN PREVIEW' : 'ALUMNI MEMBER'}
-        isAdminShell={false}
-        userName={memberProfile?.name || 'Member'}
-        userMeta={memberProfile?.memberId}
-        navItems={sidebarItems}
+      <MemberShell
         activeKey={activeSection}
-        onSelectNav={setActiveSection}
-        onLogout={handleLogout}
+        onSelectSection={handleSelectSection}
+        memberProfile={memberProfile}
+        badges={{
+          payments: selectedMonthRemaining > 0 && !isAdmin ? `₹${selectedMonthRemaining}` : null,
+          history: transactions.length > 0 ? transactions.length : null,
+          notifications: notificationCount > 0 ? notificationCount : null,
+          notificationUrgent: dueStatus.showTwoDayPendingAlert,
+        }}
         headerTitle={sectionHeadingMap[activeSection]}
         headerSubtitle={`Membership ID: ${memberProfile?.memberId} • ₹${WEEKLY_AMOUNT}/wk • ₹${MONTHLY_AMOUNT}/mo`}
         headerActions={
           !isAdmin ? (
             <Button
-              className="hero-btn-primary btn-sm px-3 d-inline-flex align-items-center gap-2"
+              className="btn-academic-gold btn-sm px-3 d-inline-flex align-items-center gap-2"
               style={{ minHeight: 38 }}
               onClick={() => openPayModal(viewMonth, viewYear, null)}
             >
@@ -988,8 +1046,7 @@ export default function MemberDashboard() {
               as={Link}
               to="/admin/dashboard"
               size="sm"
-              variant="warning"
-              className="fw-bold d-inline-flex align-items-center gap-1"
+              className="btn-academic-outline fw-bold d-inline-flex align-items-center gap-1"
             >
               <FaShieldAlt /> Admin Console
             </Button>
@@ -1024,12 +1081,11 @@ export default function MemberDashboard() {
               <Alert
                 variant="danger"
                 className="mb-4 p-3 rounded-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
-                style={{ background: 'rgba(127, 29, 29, 0.25)', borderColor: 'rgba(239, 68, 68, 0.5)', color: '#fee2e2' }}
               >
                 <div className="d-flex align-items-start gap-3">
                   <FaExclamationTriangle size={20} className="text-danger mt-1 flex-shrink-0" />
                   <div>
-                    <div className="fw-bold text-white mb-1">
+                    <div className="fw-bold mb-1" style={{ color: '#991B1B' }}>
                       Payment Pending: {weekSchedule.currentWeek.label} ends {weekSchedule.daysRemaining === 0 ? 'TODAY' : `in ${weekSchedule.daysRemaining} day(s)`}
                     </div>
                     <div className="small">
@@ -1052,46 +1108,61 @@ export default function MemberDashboard() {
             <Row className="g-3 mb-4">
               <Col xs={6} md={4}>
                 <div className="kpi-card">
-                  <div className="text-muted small mb-1"><FaIdCard className="me-1 text-warning" /> Member &amp; ID</div>
-                  <div className="fw-bold text-white text-truncate">{memberProfile?.name}</div>
-                  <div className="small mt-1"><code style={{ color: '#dfb74c' }}>{memberProfile?.memberId}</code></div>
+                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
+                    <FaIdCard className="me-1" style={{ color: 'var(--brand-maroon)' }} /> Member &amp; ID
+                  </div>
+                  <div className="fw-bold text-truncate" style={{ color: 'var(--brand-navy)' }}>{memberProfile?.name}</div>
+                  <div className="small mt-1"><code style={{ color: 'var(--brand-maroon)', fontWeight: 600 }}>{memberProfile?.memberId}</code></div>
                 </div>
               </Col>
               <Col xs={6} md={4}>
                 <div className="kpi-card">
-                  <div className="text-muted small mb-1"><FaCalendarCheck className="me-1 text-info" /> Enrollment Date</div>
-                  <div className="fw-bold text-white">{joiningDate}</div>
-                  <div className="small text-muted text-truncate">{memberProfile?.batch} • {memberProfile?.group}</div>
+                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
+                    <FaCalendarCheck className="me-1" style={{ color: 'var(--brand-navy)' }} /> Enrollment Date
+                  </div>
+                  <div className="fw-bold" style={{ color: 'var(--brand-navy)' }}>{joiningDate}</div>
+                  <div className="small text-truncate" style={{ color: 'var(--text-muted)' }}>{memberProfile?.batch} • {memberProfile?.group}</div>
                 </div>
               </Col>
               <Col xs={6} md={4}>
                 <div className="kpi-card">
-                  <div className="text-muted small mb-1"><FaRupeeSign className="me-1 text-warning" /> Current Month Plan</div>
-                  <div className="fw-bold text-white">₹{MONTHLY_AMOUNT} / month</div>
-                  <div className="small text-muted">₹{WEEKLY_AMOUNT} weekly option</div>
+                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
+                    <FaRupeeSign className="me-1" style={{ color: 'var(--brand-gold-dark)' }} /> Current Month Plan
+                  </div>
+                  <div className="fw-bold tabular-nums" style={{ color: 'var(--brand-navy)' }}>₹{MONTHLY_AMOUNT} / month</div>
+                  <div className="small" style={{ color: 'var(--text-muted)' }}>₹{WEEKLY_AMOUNT} weekly option</div>
                 </div>
               </Col>
               <Col xs={6} md={4}>
                 <div className="kpi-card">
-                  <div className="text-muted small mb-1"><FaCheckCircle className="me-1 text-success" /> Amount Paid ({MONTHS[viewMonth - 1]})</div>
-                  <div className="fw-bold fs-4 text-success">₹{selectedMonthAmount}</div>
-                  <div className="small text-muted">All-time paid: ₹{totalPaid.toLocaleString()}</div>
+                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
+                    <FaCheckCircle className="me-1" style={{ color: 'var(--brand-forest)' }} /> Amount Paid ({MONTHS[viewMonth - 1]})
+                  </div>
+                  <div className="fw-bold fs-4 tabular-nums" style={{ color: 'var(--brand-forest)' }}>₹{selectedMonthAmount}</div>
+                  <div className="small tabular-nums" style={{ color: 'var(--text-muted)' }}>All-time paid: ₹{totalPaid.toLocaleString()}</div>
                 </div>
               </Col>
               <Col xs={6} md={4}>
                 <div className="kpi-card">
-                  <div className="text-muted small mb-1"><FaClock className="me-1 text-warning" /> Outstanding Balance</div>
-                  <div className="fw-bold fs-4" style={{ color: selectedMonthRemaining > 0 ? '#fbbf24' : '#10b981' }}>
+                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
+                    <FaClock className="me-1" style={{ color: 'var(--brand-maroon)' }} /> Outstanding Balance
+                  </div>
+                  <div
+                    className="fw-bold fs-4 tabular-nums"
+                    style={{ color: selectedMonthRemaining > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)' }}
+                  >
                     ₹{selectedMonthRemaining}
                   </div>
-                  <div className="small text-muted">{MONTHS[viewMonth - 1]} {viewYear}</div>
+                  <div className="small" style={{ color: 'var(--text-muted)' }}>{MONTHS[viewMonth - 1]} {viewYear}</div>
                 </div>
               </Col>
               <Col xs={6} md={4}>
                 <div className="kpi-card">
-                  <div className="text-muted small mb-1"><FaHistory className="me-1 text-info" /> Full Months Cleared</div>
-                  <div className="fw-bold fs-4 text-white">{fullPaidCount}</div>
-                  <div className="small text-muted">{partialCount} partial • ₹{pendingDues} logged pending</div>
+                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
+                    <FaHistory className="me-1" style={{ color: 'var(--brand-navy)' }} /> Full Months Cleared
+                  </div>
+                  <div className="fw-bold fs-4 tabular-nums" style={{ color: 'var(--brand-navy)' }}>{fullPaidCount}</div>
+                  <div className="small tabular-nums" style={{ color: 'var(--text-muted)' }}>{partialCount} partial • ₹{pendingDues} logged pending</div>
                 </div>
               </Col>
             </Row>
@@ -1104,25 +1175,31 @@ export default function MemberDashboard() {
 
         {/* Active Section: MY PROFILE */}
         {activeSection === 'profile' && (
-          <div className="dark-card p-4">
-            <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
-              <div>
-                <h4 className="fw-bold text-white mb-1" style={{ fontSize: '1.12rem' }}>Alumni Membership Information</h4>
-                <div className="small text-muted">
-                  View and keep your academic and current professional details up to date.
-                </div>
+          <div className="surface-card mb-4">
+            <div className="ui-table-header">
+              <div className="ui-table-header-title">
+                <span className="ui-table-header-icon" aria-hidden="true">
+                  <FaUserGraduate />
+                </span>
+                <span>Alumni Membership Information</span>
               </div>
-              {!isAdmin && memberProfile && !editingProfile && (
-                <Button
-                  size="sm"
-                  variant="outline-warning"
-                  className="d-inline-flex align-items-center gap-1 align-self-start align-self-sm-center"
-                  onClick={openProfileEditor}
-                >
-                  <FaEdit /> Edit Profile Details
-                </Button>
-              )}
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <small className="ui-table-header-meta">
+                  Academic and current professional profile
+                </small>
+                {!isAdmin && memberProfile && !editingProfile && (
+                  <Button
+                    size="sm"
+                    className="btn-academic-gold py-1 px-3 d-inline-flex align-items-center gap-1"
+                    style={{ minHeight: 34, fontSize: '0.78rem' }}
+                    onClick={openProfileEditor}
+                  >
+                    <FaEdit aria-hidden="true" /> Edit Profile
+                  </Button>
+                )}
+              </div>
             </div>
+            <div className="p-3 p-sm-4">
 
             {profileSaveMsg && (
               <Alert variant="success" dismissible onClose={() => setProfileSaveMsg('')} className="mb-3">
@@ -1139,54 +1216,49 @@ export default function MemberDashboard() {
               <Form onSubmit={handleSaveOwnProfile} noValidate>
                 <Row className="g-3 mb-4">
                   <Col xs={12} sm={6}>
-                    <Form.Label className="fw-semibold small text-white">Full Name *</Form.Label>
+                    <Form.Label className="fw-semibold small">Full Name *</Form.Label>
                     <Form.Control
                       value={profileForm.name || ''}
                       onChange={(e) => updateProfileField('name', e.target.value)}
                       isInvalid={Boolean(profileErrors.name)}
-                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                     />
                     {profileErrors.name && (
                       <Form.Control.Feedback type="invalid" className="d-block">{profileErrors.name}</Form.Control.Feedback>
                     )}
                   </Col>
                   <Col xs={12} sm={6}>
-                    <Form.Label className="fw-semibold small text-white">Mobile Number *</Form.Label>
+                    <Form.Label className="fw-semibold small">Mobile Number *</Form.Label>
                     <Form.Control
                       value={profileForm.phone || ''}
                       onChange={(e) => updateProfileField('phone', e.target.value)}
                       isInvalid={Boolean(profileErrors.phone)}
-                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                     />
                     {profileErrors.phone && (
                       <Form.Control.Feedback type="invalid" className="d-block">{profileErrors.phone}</Form.Control.Feedback>
                     )}
                   </Col>
                   <Col xs={12} sm={4}>
-                    <Form.Label className="fw-semibold small text-white">Date of Birth</Form.Label>
+                    <Form.Label className="fw-semibold small">Date of Birth</Form.Label>
                     <Form.Control
                       type="date"
                       value={profileForm.dateOfBirth || ''}
                       onChange={(e) => updateProfileField('dateOfBirth', e.target.value)}
                       isInvalid={Boolean(profileErrors.dateOfBirth)}
-                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                     />
                   </Col>
                   <Col xs={6} sm={4}>
-                    <Form.Label className="fw-semibold small text-white">School Batch</Form.Label>
+                    <Form.Label className="fw-semibold small">School Batch</Form.Label>
                     <Form.Control
                       value={profileForm.batch || ''}
                       onChange={(e) => updateProfileField('batch', e.target.value)}
-                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                     />
                   </Col>
                   <Col xs={6} sm={4}>
-                    <Form.Label className="fw-semibold small text-white">School Group *</Form.Label>
+                    <Form.Label className="fw-semibold small">School Group *</Form.Label>
                     <Form.Select
                       value={profileForm.group || ''}
                       onChange={(e) => updateProfileField('group', e.target.value)}
                       isInvalid={Boolean(profileErrors.group)}
-                      style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                     >
                       {SCHOOL_GROUPS.map((g) => (
                         <option key={g} value={g}>{g}</option>
@@ -1197,50 +1269,45 @@ export default function MemberDashboard() {
                   {profileForm.currentStatus !== 'Student' && (
                     <>
                       <Col xs={12} sm={6}>
-                        <Form.Label className="fw-semibold small text-white">College / Institution</Form.Label>
+                        <Form.Label className="fw-semibold small">College / Institution</Form.Label>
                         <Form.Control
                           value={profileForm.institutionName || ''}
                           onChange={(e) => updateProfileField('institutionName', e.target.value)}
                           placeholder="Optional"
-                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                         />
                       </Col>
                       <Col xs={12} sm={6}>
-                        <Form.Label className="fw-semibold small text-white">Degree / Course</Form.Label>
+                        <Form.Label className="fw-semibold small">Degree / Course</Form.Label>
                         <Form.Control
                           value={profileForm.degree || ''}
                           onChange={(e) => updateProfileField('degree', e.target.value)}
                           placeholder="Optional"
-                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                         />
                       </Col>
                       <Col xs={12} sm={4}>
-                        <Form.Label className="fw-semibold small text-white">Department</Form.Label>
+                        <Form.Label className="fw-semibold small">Department</Form.Label>
                         <Form.Control
                           value={profileForm.department || ''}
                           onChange={(e) => updateProfileField('department', e.target.value)}
                           placeholder="Optional"
-                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                         />
                       </Col>
                       <Col xs={6} sm={4}>
-                        <Form.Label className="fw-semibold small text-white">Graduation Year</Form.Label>
+                        <Form.Label className="fw-semibold small">Graduation Year</Form.Label>
                         <Form.Control
                           value={profileForm.expectedGraduationYear || ''}
                           onChange={(e) => updateProfileField('expectedGraduationYear', e.target.value)}
                           placeholder="e.g. 2024"
                           maxLength={4}
                           isInvalid={Boolean(profileErrors.expectedGraduationYear)}
-                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                         />
                       </Col>
                       <Col xs={6} sm={4}>
-                        <Form.Label className="fw-semibold small text-white">Register Number</Form.Label>
+                        <Form.Label className="fw-semibold small">Register Number</Form.Label>
                         <Form.Control
                           value={profileForm.registerNumber || ''}
                           onChange={(e) => updateProfileField('registerNumber', e.target.value)}
                           placeholder="Optional"
-                          style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                         />
                       </Col>
                     </>
@@ -1257,18 +1324,17 @@ export default function MemberDashboard() {
                 </div>
 
                 <Form.Group className="mb-4">
-                  <Form.Label className="fw-semibold small text-white">Remarks / Bio</Form.Label>
+                  <Form.Label className="fw-semibold small">Remarks / Bio</Form.Label>
                   <Form.Control
                     as="textarea"
                     rows={2}
                     value={profileForm.notes || ''}
                     onChange={(e) => updateProfileField('notes', e.target.value)}
-                    style={{ background: '#080c15', borderColor: '#1f293d', color: '#f3f4f6' }}
                   />
                 </Form.Group>
 
                 <div className="d-flex gap-2 flex-wrap">
-                  <Button type="submit" className="hero-btn-primary btn-sm px-4" disabled={profileSaving}>
+                  <Button type="submit" className="btn-academic-gold btn-sm px-4" disabled={profileSaving}>
                     {profileSaving ? <Spinner animation="border" size="sm" /> : <><FaSave className="me-1" /> Save Profile Changes</>}
                   </Button>
                   <Button
@@ -1286,15 +1352,16 @@ export default function MemberDashboard() {
               <>
                 <MemberProfileDetailsGrid member={memberProfile} formattedJoiningDate={joiningDate} />
                 <div className="mt-4 d-flex gap-2 flex-wrap">
-                  <Button className="hero-btn-primary btn-sm" onClick={() => setActiveSection('payments')}>
+                  <Button className="btn-academic-gold btn-sm" onClick={() => handleSelectSection('payments')}>
                     Go to Contribution Payments <FaArrowRight className="ms-1" size={12} />
                   </Button>
-                  <Button variant="outline-info" size="sm" onClick={() => setActiveSection('history')}>
+                  <Button className="btn-academic-outline" size="sm" onClick={() => handleSelectSection('history')}>
                     View Payment History
                   </Button>
                 </div>
               </>
             )}
+            </div>
           </div>
         )}
 
@@ -1316,8 +1383,19 @@ export default function MemberDashboard() {
 
         {/* Active Section: NOTIFICATIONS */}
         {activeSection === 'notifications' && (
-          <div className="dark-card p-4">
-            <h4 className="fw-bold text-white mb-3" style={{ fontSize: '1.12rem' }}>Weekly Schedule &amp; Payment Alerts</h4>
+          <div className="surface-card mb-4">
+            <div className="ui-table-header">
+              <div className="ui-table-header-title">
+                <span className="ui-table-header-icon" aria-hidden="true">
+                  <FaBell />
+                </span>
+                <span>Weekly Schedule &amp; Payment Alerts</span>
+              </div>
+              <small className="ui-table-header-meta">
+                {MONTHS[currentMonth - 1]} {currentYear} collection window
+              </small>
+            </div>
+            <div className="p-3 p-sm-4">
             {dueStatus.isFullMonthPaid ? (
               <Alert variant="success" className="mb-3">
                 All 4 weeks for <strong>{MONTHS[currentMonth - 1]} {currentYear}</strong> (₹{MONTHLY_AMOUNT}) are paid. No action required.
@@ -1336,7 +1414,7 @@ export default function MemberDashboard() {
                 <span>
                   <strong>{weekSchedule.currentWeek.label} Open:</strong> Closes on {weekSchedule.dueDateLabel} ({weekSchedule.daysRemaining} days remaining).
                 </span>
-                <Button size="sm" className="hero-btn-primary" onClick={() => openPayModal(currentMonth, currentYear, weekSchedule.currentWeek.key)}>
+                <Button size="sm" className="btn-academic-gold" onClick={() => openPayModal(currentMonth, currentYear, weekSchedule.currentWeek.key)}>
                   Pay ₹{WEEKLY_AMOUNT}
                 </Button>
               </Alert>
@@ -1347,9 +1425,9 @@ export default function MemberDashboard() {
                 const paid = dueStatus.isFullMonthPaid || Boolean(currentMonthPay?.weeks?.[w.key]);
                 return (
                   <Col xs={6} md={3} key={w.key}>
-                    <div className="p-3 rounded-3" style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}>
-                      <div className="fw-bold text-white small">{w.label}</div>
-                      <div className="text-muted" style={{ fontSize: '0.75rem' }}>₹{w.amount} contribution</div>
+                    <div className="ui-surface-subcard p-3 rounded-3">
+                      <div className="fw-bold small" style={{ color: 'var(--brand-navy)' }}>{w.label}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>₹{w.amount} contribution</div>
                       <div className="mt-2">
                         {paid ? <span className="badge-paid">Paid</span> : <span className="badge-pending">Pending</span>}
                       </div>
@@ -1358,9 +1436,10 @@ export default function MemberDashboard() {
                 );
               })}
             </Row>
+            </div>
           </div>
         )}
-      </PortalShell>
+      </MemberShell>
 
       {/* Razorpay Checkout Modal */}
       {!isAdmin && memberProfile && (
@@ -1376,31 +1455,25 @@ export default function MemberDashboard() {
       )}
 
       {/* Switch Account Confirmation Modal for Admin Preview */}
-      <Modal
-        show={showSwitchModal}
-        onHide={() => setShowSwitchModal(false)}
-        centered
-        contentClassName="dark-card text-white border"
-        style={{ borderColor: '#1f293d' }}
-      >
-        <Modal.Header closeButton closeVariant="white" style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+      <Modal show={showSwitchModal} onHide={() => setShowSwitchModal(false)} centered>
+        <Modal.Header closeButton closeVariant="white">
           <Modal.Title className="fw-bold fs-5 text-white d-flex align-items-center gap-2">
-            <FaExchangeAlt style={{ color: '#dfb74c' }} /> Switch to Member Account
+            <FaExchangeAlt style={{ color: 'var(--brand-gold)' }} /> Switch to Member Account
           </Modal.Title>
         </Modal.Header>
-        <Modal.Body style={{ background: '#111827' }} className="p-4">
-          <p className="text-white mb-2 fw-semibold">
+        <Modal.Body className="p-4">
+          <p className="mb-2 fw-semibold" style={{ color: 'var(--brand-navy)' }}>
             Are you sure you want to switch to an Alumni Member account?
           </p>
-          <p className="text-muted small mb-0">
+          <p className="small mb-0" style={{ color: 'var(--text-muted)' }}>
             You will be signed out of your Administrator session and taken to the Member Login page.
           </p>
         </Modal.Body>
-        <Modal.Footer style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+        <Modal.Footer>
           <Button variant="outline-secondary" size="sm" onClick={() => setShowSwitchModal(false)}>
             Cancel
           </Button>
-          <Button className="hero-btn-primary" size="sm" onClick={handleConfirmSwitch}>
+          <Button className="btn-academic-gold" size="sm" onClick={handleConfirmSwitch}>
             Sign Out &amp; Switch
           </Button>
         </Modal.Footer>

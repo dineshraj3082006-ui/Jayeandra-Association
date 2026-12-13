@@ -1,0 +1,38 @@
+suite: Public Website & Guest Navigation Smoke
+tier: smoke
+tags: [smoke, desktop, public]
+
+tests:
+  - name: renders homepage hero, school archway photograph, About and Contact sections
+    steps:
+      - goto: /
+      - expect_visible: { role: heading, name: "Jayeandra Association", exact: false }
+      - expect_visible: { role: img, name: "Entrance archway of Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram" }
+      - expect_visible: { role: link, name: "About", in: navigation }
+      - expect_visible: { role: link, name: "Contact", in: navigation }
+      - click: { role: link, name: "About", in: navigation }
+      - expect_url: { contains: "#about" }
+      - click: { role: link, name: "Contact", in: navigation }
+      - expect_url: { contains: "#contact" }
+      - expect_fits_width: true
+      - expect_no_errors: true
+
+  - name: renders member registration form sections and status selector read-only
+    steps:
+      - goto: /member/register
+      - expect_visible: { text: "SECTION 1", exact: false }
+      - expect_visible: { text: "SECTION 3", exact: false }
+      - expect_visible: { label: "What is your current status", exact: false }
+      - expect_fits_width: true
+      - expect_no_errors: true
+
+  - name: renders member login and admin login entry points cleanly
+    steps:
+      - goto: /member/login
+      - expect_visible: { role: button, name: "Access Member Portal" }
+      - expect_fits_width: true
+      - expect_no_errors: true
+      - goto: /admin/login
+      - expect_visible: { role: button, name: "Secure Admin Sign In" }
+      - expect_fits_width: true
+      - expect_no_errors: true

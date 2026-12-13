@@ -1,0 +1,71 @@
+# Nemo QA configuration for Jayeandra Association (read-only smoke & auth-guard suites).
+# Run from qa/:
+#   E2E_ENV=local npx nemo-qa validate
+#   E2E_ENV=local E2E_PROFILE=desktop npx nemo-qa test
+#   E2E_ENV=local E2E_PROFILE=phone npx nemo-qa test
+#   QA_PREVIEW_URL=https://your-preview.vercel.app E2E_ENV=preview E2E_PROFILE=all-public npx nemo-qa test
+
+environments:
+  local:
+    base_url: http://localhost:3000
+    allowed_tiers: [smoke, phone-smoke]
+  preview:
+    base_url: https://jayeandra-association.vercel.app
+    allowed_tiers: [smoke, phone-smoke]
+  preview-member:
+    base_url: https://jayeandra-association.vercel.app
+    credentials: MEMBER
+    login:
+      path: /member/login
+      submit: "Access Member Portal"
+      done: /member/dashboard
+    allowed_tiers: [smoke, phone-smoke, member-smoke]
+
+tiers:
+  smoke:
+    description: Read-only desktop checks across public routes and access guards.
+    read_only: true
+    workers: 2
+    retries: 1
+  phone-smoke:
+    description: Read-only Pixel 7 mobile checks verifying responsive width and navigation.
+    read_only: true
+    workers: 2
+    retries: 1
+  member-smoke:
+    description: Authenticated read-only member journey using dedicated QA credentials (QA_MEMBER_EMAIL/PASSWORD).
+    read_only: true
+    workers: 1
+    retries: 0
+
+profiles:
+  desktop:
+    description: Read-only desktop verification suite.
+    tiers: [smoke]
+    global_timeout: 10m
+  phone:
+    description: Read-only mobile (Pixel 7) verification suite.
+    tiers: [phone-smoke]
+    device: Pixel 7
+    global_timeout: 10m
+
+default_profile: desktop
+
+safety:
+  data_prefix: "[QA] "
+  protected_titles: []
+
+cleanup:
+  on_pass: delete
+  on_fail: keep
+  on_interrupt: delete
+
+sweeper:
+  older_than: 1d
+  max_deletes: 10
+
+error_monitor:
+  auto_check: true
+  console_errors: true
+  site_errors: true
+  ignore: []

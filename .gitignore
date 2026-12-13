@@ -38,3 +38,9 @@ ui-debug.log
 # Local verification artifacts & deployment caches
 .playwright-mcp/
 .vercel/
+nemo-check-report/
+qa/.env
+qa/.auth/
+qa/reports/
+qa/test-results/
+qa/playwright-report/

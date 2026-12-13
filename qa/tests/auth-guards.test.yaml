@@ -1,0 +1,30 @@
+suite: Route Authorization & Redirect Guards
+tier: smoke
+tags: [smoke, security]
+
+tests:
+  - name: unauthenticated visitor accessing member portal routes redirects to member login
+    steps:
+      - goto: /member/dashboard
+      - expect_url: { matches: "/member/login([?#]|$)" }
+      - expect_visible: { role: button, name: "Access Member Portal" }
+      - expect_no_errors: true
+      - goto: /members
+      - expect_url: { matches: "/member/login([?#]|$)" }
+      - expect_no_errors: true
+      - goto: /payment-status
+      - expect_url: { matches: "/member/login([?#]|$)" }
+      - expect_no_errors: true
+
+  - name: unauthenticated visitor accessing admin portal routes redirects to admin login
+    steps:
+      - goto: /admin/dashboard
+      - expect_url: { matches: "/admin/login([?#]|$)" }
+      - expect_visible: { role: button, name: "Secure Admin Sign In" }
+      - expect_no_errors: true
+      - goto: /admin/members
+      - expect_url: { matches: "/admin/login([?#]|$)" }
+      - expect_no_errors: true
+      - goto: /admin/payments
+      - expect_url: { matches: "/admin/login([?#]|$)" }
+      - expect_no_errors: true

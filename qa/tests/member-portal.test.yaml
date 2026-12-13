@@ -1,0 +1,34 @@
+suite: Authenticated Member Portal Read-Only Smoke
+tier: member-smoke
+tags: [authenticated, member, read-only]
+environments: [preview-member]
+
+tests:
+  - name: member dashboard navigation, contribution records, and search toolbar render cleanly
+    steps:
+      - goto: /member/dashboard
+      - expect_url: { matches: "/member/dashboard([?#]|$)" }
+      - expect_visible: { text: "Contribution Records", exact: false }
+      - expect_fits_width: true
+      - click: { button: "My Profile" }
+      - expect_visible: { text: "Alumni Membership Information", exact: false }
+      - click: { button: "My Contributions" }
+      - expect_visible: { text: "Contribution", exact: false }
+      - click: { button: "Payment History" }
+      - expect_visible: { text: "Transaction History", exact: false }
+      - fill: { placeholder: "Search Payment ID, Order ID, or Month…", value: "2026" }
+      - click: { button: "Notifications" }
+      - expect_visible: { text: "Weekly Schedule", exact: false }
+      - expect_no_errors: true
+
+  - name: member directory and payment ledger preserve consistent sidebar and admin routes are denied
+    steps:
+      - goto: /members
+      - expect_visible: { role: heading, name: "Alumni Directory", exact: false }
+      - expect_fits_width: true
+      - goto: /payment-status
+      - expect_visible: { text: "Payment Ledger", exact: false }
+      - expect_fits_width: true
+      - goto: /admin/dashboard
+      - expect_url: { matches: "/admin/login([?#]|$)" }
+      - expect_no_errors: true

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Container, Row, Col, Button } from 'react-bootstrap';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import PublicNavbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
@@ -12,7 +12,7 @@ import {
   FaHandHoldingHeart, FaGraduationCap, FaArrowRight,
   FaPhoneAlt, FaEnvelope, FaGlobe, FaShieldAlt, FaChartLine,
   FaCheckCircle, FaQuoteLeft, FaCompass, FaBullseye, FaLock,
-  FaBell, FaCreditCard
+  FaBell, FaCreditCard, FaUserGraduate
 } from 'react-icons/fa';
 
 const MONTH_NAMES = [
@@ -42,7 +42,7 @@ export default function HomePage() {
         return;
       }
 
-      // Only query authenticated routes when signed in; never bypass RLS for anonymous visitors
+      // Query authenticated routes only when signed in; preserve RLS for anonymous visitors
       if (currentUser) {
         if (isAdmin) {
           unsubMembers = subscribeToActiveMembers((members) => {
@@ -99,7 +99,7 @@ export default function HomePage() {
       navigate('/member/login', {
         state: {
           from: targetPath,
-          message: `Please log in to ${actionName}.`
+          message: `Please sign in to ${actionName}.`
         }
       });
     }
@@ -120,536 +120,579 @@ export default function HomePage() {
     }
   }
 
+  const schoolPhotoUrl = `${process.env.PUBLIC_URL || ''}/images/sjsv.jpeg`;
+
   return (
-    <div style={{ backgroundColor: 'var(--bg-deep)', minHeight: '100vh', color: 'var(--text-primary)', overflowX: 'hidden' }}>
+    <div style={{ backgroundColor: 'var(--brand-ivory)', minHeight: '100vh', color: 'var(--text-primary)', overflowX: 'clip' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
       <PublicNavbar />
 
       <main id="main-content">
-      {/* ── Regal Hero Section ─────────────────────────────────────────── */}
-      <section className="hero-section text-center position-relative">
-        <Container>
-          <div className="hero-editorial-card">
-
-            {/* Official Jayeandra Alumni Emblem Logo */}
-            <div className="mb-3 mb-md-4 d-inline-block position-relative">
-              <div
-                className="rounded-circle overflow-hidden shadow-lg hero-logo-emblem"
-                style={{
-                  margin: '0 auto',
-                  border: '2.5px solid rgba(197, 155, 39, 0.75)',
-                  boxShadow: '0 0 45px rgba(197, 155, 39, 0.3)',
-                  background: '#07090e'
-                }}
-              >
-                <img
-                  src="/logo.png"
-                  alt="Jayeandra Alumni Association Official Emblem"
-                  width="155"
-                  height="155"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              </div>
-            </div>
-
-            {/* School Formal Nomenclature Badge */}
-            <div className="d-flex justify-content-center mb-3">
-              <div
-                className="d-inline-flex align-items-center justify-content-center gap-2 text-wrap text-center py-2 px-3 px-sm-4"
-                style={{
-                  background: 'rgba(197, 155, 39, 0.08)',
-                  border: '1px solid rgba(197, 155, 39, 0.35)',
-                  borderRadius: 50,
-                  color: '#dfb74c',
-                  fontSize: 'clamp(0.72rem, 2.4vw, 0.86rem)',
-                  fontWeight: 600,
-                  letterSpacing: '0.03em',
-                  maxWidth: '100%',
-                  lineHeight: 1.4
-                }}
-              >
-                <FaSchool size={15} style={{ color: '#dfb74c', flexShrink: 0 }} />
-                <span>
-                  Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric. Hr. Sec. School, Villupuram
-                </span>
-              </div>
-            </div>
-
-            {/* Main Academic Title */}
-            <h1 className="academic-title mb-2" style={{ fontSize: 'clamp(1.75rem, 5.5vw, 3.6rem)', lineHeight: 1.2 }}>
-              <span className="gold-gradient-title">Jayeandra Association</span>
-            </h1>
-
-            <p className="lead mb-4 mx-auto" style={{ maxWidth: 720, fontSize: 'clamp(0.95rem, 2.5vw, 1.15rem)', color: '#94a3b8', fontWeight: 400, lineHeight: 1.75 }}>
-              A lifelong fellowship honoring our alma mater, cultivating camaraderie,
-              and championing mutual support across generations of scholars.
-            </p>
-
-            <div className="mb-4">
-              <span
-                className="fst-italic px-3 py-1 text-uppercase"
-                style={{
-                  fontSize: 'clamp(0.72rem, 2vw, 0.82rem)',
-                  letterSpacing: '0.12em',
-                  color: '#dfb74c',
-                  borderTop: '1px solid rgba(197, 155, 39, 0.3)',
-                  borderBottom: '1px solid rgba(197, 155, 39, 0.3)'
-                }}
-              >
-                Together We Grow • Together We Stand
-              </span>
-            </div>
-
-            {/* Structured CTAs with full responsiveness */}
-            <div className="d-flex justify-content-center gap-2 gap-sm-3 flex-wrap pt-2">
-              <Button
-                onClick={handleRegisterCta}
-                className="btn-academic-gold d-inline-flex align-items-center justify-content-center gap-2 w-100 w-sm-auto"
-              >
-                <FaGraduationCap size={16} /> {loggedInUser ? 'Open My Dashboard' : 'Register as a Member'}
-              </Button>
-              <Button
-                onClick={() => handleActionClick('/members', 'view the member directory')}
-                className="btn-academic-outline d-inline-flex align-items-center justify-content-center gap-2 w-100 w-sm-auto"
-              >
-                <FaUsers size={15} /> Member Directory {!loggedInUser && <FaLock className="ms-1 opacity-75" size={12} />}
-              </Button>
-              <Button
-                onClick={() => handleActionClick('/payment-status', 'view payment records')}
-                className="btn-academic-outline d-inline-flex align-items-center justify-content-center gap-2 w-100 w-sm-auto"
-              >
-                <FaCalendarCheck size={15} /> View Payment Status {!loggedInUser && <FaLock className="ms-1 opacity-75" size={12} />}
-              </Button>
-            </div>
-          </div>
-        </Container>
-      </section>
-
-      {/* ── Key Metrics Staging ─────────────────────────────────────────── */}
-      <section style={{ marginTop: '-26px', position: 'relative', zIndex: 10 }} aria-labelledby="key-metrics-heading">
-        <h2 id="key-metrics-heading" className="visually-hidden">Association Key Metrics</h2>
-        <Container>
-          <Row className="g-2 g-sm-3">
-            <Col xs={6} lg={3}>
-              <div
-                className="stat-box-regal"
-                role="button"
-                tabIndex={0}
-                style={{ cursor: 'pointer' }}
-                onClick={() => handleActionClick('/members', 'view active alumni')}
-                onKeyDown={(e) => handleCardKeyDown(e, '/members', 'view active alumni')}
-                aria-label={`Registered Alumni: ${memberCount}. View member directory`}
-              >
-                <div style={{ color: '#dfb74c', marginBottom: 6 }}>
-                  <FaUsers size={24} />
-                </div>
-                <div className="fw-bold tabular-nums mb-1" style={{ fontSize: 'clamp(1.35rem, 3.5vw, 2rem)', color: '#ffffff', lineHeight: 1.15 }}>
-                  {statsStatus === 'loading' ? '...' : memberCount !== null ? memberCount : '—'}
-                </div>
-                <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                  Registered Alumni
-                </div>
-                {statsStatus === 'unavailable' && memberCount === null && (
-                  <div className="small text-muted mt-1" style={{ fontSize: '0.72rem' }}>
-                    Sign in to view directory
-                  </div>
-                )}
-              </div>
-            </Col>
-
-            <Col xs={6} lg={3}>
-              <div
-                className="stat-box-regal"
-                role="button"
-                tabIndex={0}
-                style={{ cursor: 'pointer' }}
-                onClick={() => handleActionClick('/payment-status', 'view collections')}
-                onKeyDown={(e) => handleCardKeyDown(e, '/payment-status', 'view collections')}
-                aria-label={totalCollected !== null ? `${recentMonth} Collections: ₹${totalCollected.toLocaleString()}. View payment status` : `${recentMonth} Collections: sign in to view payment status`}
-              >
-                <div style={{ color: '#10b981', marginBottom: 6 }}>
-                  <FaRupeeSign size={24} />
-                </div>
-                <div className="fw-bold tabular-nums mb-1" style={{ fontSize: 'clamp(1.25rem, 3.3vw, 2rem)', color: '#ffffff', lineHeight: 1.15 }}>
-                  {statsStatus === 'loading' ? '...' : totalCollected !== null ? `₹${totalCollected.toLocaleString()}` : '—'}
-                </div>
-                <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                  {recentMonth} Collections
-                </div>
-                {statsStatus === 'unavailable' && totalCollected === null && (
-                  <div className="small text-muted mt-1" style={{ fontSize: '0.72rem' }}>
-                    Sign in to view ledger
-                  </div>
-                )}
-              </div>
-            </Col>
-
-            <Col xs={6} lg={3}>
-              <div className="stat-box-regal">
-                <div style={{ color: '#dfb74c', marginBottom: 6 }}>
-                  <FaHandHoldingHeart size={24} />
-                </div>
-                <div className="fw-bold tabular-nums mb-1" style={{ fontSize: 'clamp(1.35rem, 3.5vw, 2rem)', color: '#ffffff', lineHeight: 1.15 }}>₹100</div>
-                <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                  Monthly Dues
-                </div>
-              </div>
-            </Col>
-
-            <Col xs={6} lg={3}>
-              <div className="stat-box-regal">
-                <div style={{ color: '#06b6d4', marginBottom: 6 }}>
-                  <FaSchool size={24} />
-                </div>
-                <div className="fw-bold mb-1" style={{ fontSize: 'clamp(1.2rem, 3vw, 1.7rem)', color: '#ffffff', lineHeight: 1.15 }}>Villupuram</div>
-                <div style={{ color: '#f8fafc', fontSize: 'clamp(0.68rem, 1.8vw, 0.85rem)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                  PIN: 605 601
-                </div>
-              </div>
-            </Col>
-          </Row>
-        </Container>
-      </section>
-
-      {/* ── About Association & Editorial Stanza ─────────────────────── */}
-      <section id="about" className="py-4 py-md-5 mt-4 mt-md-5" style={{ scrollMarginTop: 84 }}>
-        <Container>
-          <div className="dark-card p-4 p-md-5 position-relative overflow-hidden">
+        {/* ── Heritage Split Editorial Hero ───────────────────────────────── */}
+        <section className="hero-editorial-band">
+          <Container>
             <Row className="align-items-center g-4 g-lg-5">
-              <Col lg={8}>
-                <span className="badge px-3 py-1 rounded-pill fw-semibold text-uppercase mb-3" style={{ background: 'rgba(197, 155, 39, 0.12)', color: '#dfb74c', border: '1px solid rgba(197, 155, 39, 0.3)', letterSpacing: '0.06em' }}>
-                  About Association
-                </span>
-                <h2 className="academic-title mb-3" style={{ fontSize: 'clamp(1.5rem, 3.5vw, 2.1rem)' }}>
-                  Our Unity. Our Strength. Our Future.
-                </h2>
-                <p style={{ color: '#94a3b8', fontSize: '1rem', lineHeight: 1.8 }}>
-                  Time may change our paths, careers, and destinations, but the bond we forged at Sri Jayeandra Saraswathy
-                  Vidyaalayaa endures. Our association provides a dignified forum to rekindle enduring friendships,
-                  extend mentorship to one another, and build a lasting welfare foundation.
+              <Col lg={7} className="text-center text-lg-start">
+                <div className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill mb-3" style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--border-stone)' }}>
+                  <img
+                    src="/logo.png"
+                    alt="Jayeandra Association Crest"
+                    width="24"
+                    height="24"
+                    className="rounded-circle flex-shrink-0"
+                    style={{ objectFit: 'cover' }}
+                  />
+                  <span className="small fw-semibold tamil-text" style={{ color: 'var(--brand-navy)' }}>
+                    ஸ்ரீ ஜெயேந்திர சரஸ்வதி வித்யாலயா • Villupuram
+                  </span>
+                </div>
+
+                <h1
+                  className="display-heading mb-3"
+                  style={{
+                    fontSize: 'clamp(2rem, 4.6vw, 3.25rem)',
+                    lineHeight: 1.15,
+                    color: 'var(--brand-navy)',
+                  }}
+                >
+                  Jayeandra Association
+                </h1>
+
+                <p
+                  className="mb-3 mx-auto mx-lg-0"
+                  style={{
+                    maxWidth: '58ch',
+                    fontSize: 'clamp(1rem, 2.2vw, 1.12rem)',
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.72,
+                  }}
+                >
+                  The official alumni fraternity of Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matriculation Higher Secondary School, Villupuram — uniting former students in lifelong fellowship, mentorship, and transparent welfare stewardship.
                 </p>
-                <p className="fw-semibold mb-0" style={{ color: '#dfb74c', fontSize: '0.98rem' }}>
-                  We believe that even the smallest contribution, combined with collective dedication, fosters enduring generational progress.
+
+                <p className="fw-semibold mb-4" style={{ color: 'var(--brand-maroon)', fontSize: '0.92rem' }}>
+                  Once a Jayeandrian, Always a Jayeandrian
                 </p>
+
+                <div className="d-flex flex-column flex-sm-row justify-content-center justify-content-lg-start gap-2 gap-sm-3 mb-3">
+                  <Button
+                    onClick={handleRegisterCta}
+                    className="btn-heritage-maroon"
+                  >
+                    <FaGraduationCap size={16} aria-hidden="true" />
+                    <span>{loggedInUser ? 'Open My Dashboard' : 'Register as a Member'}</span>
+                  </Button>
+                  {!loggedInUser && (
+                    <Button
+                      as={Link}
+                      to="/member/login"
+                      className="btn-heritage-navy"
+                    >
+                      <FaUserGraduate size={14} aria-hidden="true" />
+                      <span>Member Login</span>
+                    </Button>
+                  )}
+                </div>
+
+                <div className="d-flex flex-wrap justify-content-center justify-content-lg-start gap-3 pt-1 small">
+                  <button
+                    type="button"
+                    onClick={() => handleActionClick('/members', 'view the alumni directory')}
+                    className="btn btn-link p-0 text-decoration-none fw-semibold d-inline-flex align-items-center gap-1"
+                    style={{ color: 'var(--brand-navy)', minHeight: 36 }}
+                  >
+                    <FaUsers size={13} aria-hidden="true" />
+                    <span>Alumni Directory</span>
+                    {!loggedInUser && <FaLock size={11} className="opacity-75" aria-hidden="true" />}
+                  </button>
+                  <span className="d-none d-sm-inline" style={{ color: 'var(--border-stone-strong)' }} aria-hidden="true">|</span>
+                  <button
+                    type="button"
+                    onClick={() => handleActionClick('/payment-status', 'view contribution records')}
+                    className="btn btn-link p-0 text-decoration-none fw-semibold d-inline-flex align-items-center gap-1"
+                    style={{ color: 'var(--brand-navy)', minHeight: 36 }}
+                  >
+                    <FaCalendarCheck size={13} aria-hidden="true" />
+                    <span>Contributions</span>
+                    {!loggedInUser && <FaLock size={11} className="opacity-75" aria-hidden="true" />}
+                  </button>
+                </div>
               </Col>
-              <Col lg={4} className="text-center text-lg-end">
-                <div className="p-3 p-sm-4 rounded-4" style={{ background: '#07090e', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <FaQuoteLeft size={28} className="mb-2 opacity-40" style={{ color: '#dfb74c' }} />
-                  <p className="fst-italic text-white mb-2" style={{ fontSize: '0.94rem', lineHeight: 1.65 }}>
-                    "The strength of an association is not measured by how many people belong to it, but by how strongly its members stand together."
-                  </p>
-                  <small className="fw-bold" style={{ color: '#dfb74c' }}>— Jayeandra Association</small>
+
+              <Col lg={5}>
+                <figure className="hero-photo-frame mb-0">
+                  <div className="hero-photo-frame-inner">
+                    <img
+                      src={schoolPhotoUrl}
+                      alt="Entrance archway of Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
+                      width="447"
+                      height="447"
+                      fetchpriority="high"
+                      className="w-100 h-100 d-block"
+                      style={{ objectFit: 'cover' }}
+                    />
+                  </div>
+                  <figcaption className="hero-photo-caption">
+                    <div className="tamil-text fw-semibold small" style={{ color: 'var(--brand-navy)' }}>
+                      ஸ்ரீ ஜெயேந்திர சரஸ்வதி வித்யாலயா
+                    </div>
+                    <div className="text-muted" style={{ fontSize: '0.78rem' }}>
+                      Main Entrance Arch • Villupuram — 605 601
+                    </div>
+                  </figcaption>
+                </figure>
+              </Col>
+            </Row>
+          </Container>
+        </section>
+
+        {/* ── Key Metrics Strip ───────────────────────────────────────────── */}
+        <section className="py-4" style={{ marginTop: '-22px', position: 'relative', zIndex: 5 }} aria-labelledby="key-metrics-heading">
+          <h2 id="key-metrics-heading" className="visually-hidden">Association Key Metrics</h2>
+          <Container>
+            <Row className="g-3">
+              <Col xs={6} lg={3}>
+                <div
+                  className="stat-box-regal"
+                  role="button"
+                  tabIndex={0}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => handleActionClick('/members', 'view active alumni')}
+                  onKeyDown={(e) => handleCardKeyDown(e, '/members', 'view active alumni')}
+                  aria-label={`Registered Alumni: ${memberCount !== null ? memberCount : 'sign in to view'}`}
+                >
+                  <div className="mb-2" style={{ color: 'var(--brand-navy)' }}>
+                    <FaUsers size={22} aria-hidden="true" />
+                  </div>
+                  <div className="fw-bold tabular-nums mb-1" style={{ fontSize: 'clamp(1.35rem, 3.2vw, 1.9rem)', color: 'var(--brand-navy)', lineHeight: 1.15 }}>
+                    {statsStatus === 'loading' ? '…' : memberCount !== null ? memberCount : '—'}
+                  </div>
+                  <div className="small fw-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    Registered Alumni
+                  </div>
+                  {statsStatus === 'unavailable' && memberCount === null && (
+                    <div className="text-muted mt-1" style={{ fontSize: '0.75rem' }}>
+                      Sign in to view directory
+                    </div>
+                  )}
+                </div>
+              </Col>
+
+              <Col xs={6} lg={3}>
+                <div
+                  className="stat-box-regal"
+                  role="button"
+                  tabIndex={0}
+                  style={{ cursor: 'pointer', borderTopColor: 'var(--brand-forest)' }}
+                  onClick={() => handleActionClick('/payment-status', 'view collections')}
+                  onKeyDown={(e) => handleCardKeyDown(e, '/payment-status', 'view collections')}
+                  aria-label={totalCollected !== null ? `${recentMonth} Collections: ₹${totalCollected.toLocaleString()}` : `${recentMonth} Collections: sign in to view ledger`}
+                >
+                  <div className="mb-2" style={{ color: 'var(--brand-forest)' }}>
+                    <FaRupeeSign size={22} aria-hidden="true" />
+                  </div>
+                  <div className="fw-bold tabular-nums mb-1" style={{ fontSize: 'clamp(1.25rem, 3.1vw, 1.9rem)', color: 'var(--brand-forest)', lineHeight: 1.15 }}>
+                    {statsStatus === 'loading' ? '…' : totalCollected !== null ? `₹${totalCollected.toLocaleString('en-IN')}` : '—'}
+                  </div>
+                  <div className="small fw-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    {recentMonth} Collections
+                  </div>
+                  {statsStatus === 'unavailable' && totalCollected === null && (
+                    <div className="text-muted mt-1" style={{ fontSize: '0.75rem' }}>
+                      Sign in to view ledger
+                    </div>
+                  )}
+                </div>
+              </Col>
+
+              <Col xs={6} lg={3}>
+                <div className="stat-box-regal" style={{ borderTopColor: 'var(--brand-maroon)' }}>
+                  <div className="mb-2" style={{ color: 'var(--brand-maroon)' }}>
+                    <FaHandHoldingHeart size={22} aria-hidden="true" />
+                  </div>
+                  <div className="fw-bold tabular-nums mb-1" style={{ fontSize: 'clamp(1.35rem, 3.2vw, 1.9rem)', color: 'var(--brand-navy)', lineHeight: 1.15 }}>
+                    ₹100
+                  </div>
+                  <div className="small fw-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    Monthly Contribution
+                  </div>
+                  <div className="text-muted mt-1" style={{ fontSize: '0.75rem' }}>
+                    ₹25/week option available
+                  </div>
+                </div>
+              </Col>
+
+              <Col xs={6} lg={3}>
+                <div className="stat-box-regal">
+                  <div className="mb-2" style={{ color: 'var(--brand-navy)' }}>
+                    <FaSchool size={22} aria-hidden="true" />
+                  </div>
+                  <div className="fw-bold mb-1" style={{ fontSize: 'clamp(1.2rem, 2.8vw, 1.7rem)', color: 'var(--brand-navy)', lineHeight: 1.15 }}>
+                    Villupuram
+                  </div>
+                  <div className="small fw-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    PIN: 605 601
+                  </div>
                 </div>
               </Col>
             </Row>
-          </div>
-        </Container>
-      </section>
+          </Container>
+        </section>
 
-      {/* ── Mission & Vision ─────────────────────────────────────────────── */}
-      <section className="py-3 py-md-4">
-        <Container>
-          <Row className="g-3 g-md-4">
-            <Col md={6}>
-              <div className="pillar-card-regal">
-                <div className="rounded-3 p-3 d-inline-block mb-3" style={{ background: 'rgba(197, 155, 39, 0.1)', color: '#dfb74c' }}>
-                  <FaBullseye size={26} />
-                </div>
-                <h3 className="academic-title mb-3" style={{ fontSize: '1.4rem' }}>Our Mission</h3>
-                <p style={{ color: '#94a3b8', lineHeight: 1.75, fontSize: '0.95rem' }} className="mb-0">
-                  To cultivate a unified, dignified, and proactive association where every alumnus feels acknowledged,
-                  supported, and connected. We foster lifelong professional mentorship, mutual assistance, and concerted initiatives for our school community.
-                </p>
-              </div>
-            </Col>
-
-            <Col md={6}>
-              <div className="pillar-card-regal">
-                <div className="rounded-3 p-3 d-inline-block mb-3" style={{ background: 'rgba(99, 102, 241, 0.1)', color: '#818cf8' }}>
-                  <FaCompass size={26} />
-                </div>
-                <h3 className="academic-title mb-3" style={{ fontSize: '1.4rem' }}>Our Vision</h3>
-                <p style={{ color: '#94a3b8', lineHeight: 1.75, fontSize: '0.95rem' }} className="mb-0">
-                  To establish an association that stands resilient through decades — an institution founded upon mutual honor,
-                  fiscal integrity, and collective responsibility, actively empowering current and future alumni.
-                </p>
-              </div>
-            </Col>
-          </Row>
-        </Container>
-      </section>
-
-      {/* ── One Community. One Responsibility. ──────────────────────────── */}
-      <section className="py-4 py-md-5 my-4" style={{ background: '#0a0d16', borderTop: '1px solid var(--border-subtle)', borderBottom: '1px solid var(--border-subtle)' }}>
-        <Container>
-          <Row className="align-items-center g-4 g-lg-5">
-            <Col lg={7}>
-              <span className="badge px-3 py-1 rounded-pill fw-semibold text-uppercase mb-3" style={{ background: '#dfb74c', color: '#07090e', letterSpacing: '0.06em' }}>
-                Civic Responsibility
-              </span>
-              <h2 className="academic-title mb-3" style={{ fontSize: 'clamp(1.5rem, 3.5vw, 2.1rem)' }}>
-                One Community. One Responsibility.
-              </h2>
-              <p style={{ color: '#94a3b8', lineHeight: 1.8, fontSize: '0.98rem' }}>
-                Every alumnus forms an essential link in our collective chain. The monthly contribution of <strong className="text-white">₹100</strong> is
-                a testament of steadfast commitment, active fellowship, and joint stewardship of our shared heritage.
-              </p>
-              <p style={{ color: '#94a3b8', lineHeight: 1.8, fontSize: '0.98rem' }}>
-                When all members contribute consistently, small individual actions solidify into an unyielding financial pillar for upcoming generations.
-              </p>
-
-              <div className="d-flex flex-column flex-sm-row gap-2 gap-sm-3 mt-4">
-                <Button
-                  onClick={() => handleActionClick('/payment-status', 'view payment status')}
-                  className="btn-academic-gold d-inline-flex align-items-center justify-content-center gap-2"
-                >
-                  View Payment Status {!loggedInUser && <FaLock className="ms-1 opacity-75" size={12} />} <FaArrowRight className="ms-1" />
-                </Button>
-                <Button
-                  onClick={() => handleActionClick('/members', 'browse the directory')}
-                  className="btn-academic-outline d-inline-flex align-items-center justify-content-center gap-2"
-                >
-                  Browse Alumni Directory {!loggedInUser && <FaLock className="ms-1 opacity-75" size={12} />}
-                </Button>
-              </div>
-            </Col>
-
-            <Col lg={5}>
-              <div
-                className="p-4 p-md-5 rounded-4 text-center border shadow-lg mt-3 mt-lg-0"
-                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-gold)' }}
-              >
-                <div className="badge px-3 py-1 rounded-pill mb-3" style={{ background: 'rgba(16,185,129,0.12)', color: '#34d399', border: '1px solid rgba(16,185,129,0.35)' }}>
-                  Transparent &amp; Audited
-                </div>
-                <h4 className="academic-title mb-2" style={{ fontSize: '1.35rem' }}>Monthly Contribution</h4>
-                <div className="display-5 fw-bold gold-gradient-title my-2" style={{ fontFamily: 'Cinzel, serif' }}>₹100</div>
-                <p className="text-muted small mb-3">per member, each calendar month</p>
-                <p className="small text-muted mb-0" style={{ lineHeight: 1.65 }}>
-                  A humble, structured commitment ensuring our welfare corpus remains ready to assist members in need
-                  and support school initiatives.
-                </p>
-              </div>
-            </Col>
-          </Row>
-        </Container>
-      </section>
-
-      {/* ── Association Activities & Important Announcements ────────────── */}
-      <section id="activities" className="py-4 py-md-5" style={{ scrollMarginTop: 84 }}>
-        <Container>
-          <Row className="g-3 g-md-4 align-items-stretch">
-            <Col lg={7}>
-              <div className="dark-card p-4 h-100">
-                <span className="badge px-3 py-1 rounded-pill fw-semibold text-uppercase mb-2" style={{ background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.3)', letterSpacing: '0.06em' }}>
-                  Association Activities
-                </span>
-                <h3 className="academic-title mb-3" style={{ fontSize: '1.35rem' }}>Fellowship, Directory &amp; Digital Stewardship</h3>
-                <Row className="g-3">
-                  <Col sm={6}>
-                    <div className="p-3 rounded-3 h-100" style={{ background: '#080c15', border: '1px solid #1d2940' }}>
-                      <FaUsers className="text-warning mb-2" size={18} />
-                      <div className="fw-bold text-white small mb-1">Verified Alumni Directory</div>
-                      <div className="text-muted small">Connect across batches and school groups (Computer Science, Commerce, Bio Maths, Pure Science).</div>
-                    </div>
-                  </Col>
-                  <Col sm={6}>
-                    <div className="p-3 rounded-3 h-100" style={{ background: '#080c15', border: '1px solid #1d2940' }}>
-                      <FaCreditCard className="text-success mb-2" size={18} />
-                      <div className="fw-bold text-white small mb-1">Weekly &amp; Monthly Contributions</div>
-                      <div className="text-muted small">Flexible ₹25/week or ₹100/month contributions via Razorpay Checkout with instant digital receipts.</div>
-                    </div>
-                  </Col>
-                </Row>
-              </div>
-            </Col>
-
-            <Col lg={5}>
-              <div id="announcements" className="dark-card p-4 h-100" style={{ borderColor: 'rgba(223, 183, 76, 0.4)' }}>
-                <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-                  <span className="badge px-3 py-1 rounded-pill fw-semibold text-uppercase" style={{ background: 'rgba(223, 183, 76, 0.14)', color: '#dfb74c', border: '1px solid rgba(223, 183, 76, 0.35)' }}>
-                    <FaBell className="me-1" /> Important Notice
-                  </span>
-                  <small className="text-info fw-semibold">{weekSchedule.currentWeek.label}</small>
-                </div>
-                <h4 className="academic-title mb-2" style={{ fontSize: '1.15rem' }}>
-                  {MONTH_NAMES[weekSchedule.month - 1]} {weekSchedule.year} Collection Window
-                </h4>
-                <p className="text-muted small mb-3" style={{ lineHeight: 1.65 }}>
-                  Current cycle: <strong className="text-white">{weekSchedule.currentWeek.label} ({weekSchedule.currentWeek.rangeLabel})</strong>.{' '}
-                  {weekSchedule.daysRemaining === 0
-                    ? 'Current week closes today.'
-                    : `${weekSchedule.daysRemaining} day(s) remaining (due by ${weekSchedule.dueDateLabel}).`}
-                </p>
-                <Button
-                  onClick={() => handleActionClick('/member/dashboard', 'open your member dashboard & pay contributions')}
-                  className="hero-btn-primary btn-sm w-100"
-                >
-                  {loggedInUser ? 'Go to Member Dashboard' : 'Member Login & Contribute'} <FaArrowRight className="ms-2" size={12} />
-                </Button>
-              </div>
-            </Col>
-          </Row>
-        </Container>
-      </section>
-
-      {/* ── Core Values: What Makes Us Strong ────────────────────────────── */}
-      <section className="py-4 py-md-5">
-        <Container>
-          <div className="text-center mb-4 mb-md-5">
-            <span className="badge px-3 py-1 rounded-pill fw-semibold text-uppercase mb-2" style={{ background: 'rgba(197, 155, 39, 0.12)', color: '#dfb74c', border: '1px solid rgba(197, 155, 39, 0.3)', letterSpacing: '0.06em' }}>
-              Institutional Pillars
-            </span>
-            <h2 className="academic-title" style={{ fontSize: 'clamp(1.5rem, 3.5vw, 2.1rem)' }}>What Makes Us Strong?</h2>
-            <p className="mx-auto" style={{ maxWidth: 640, color: '#94a3b8', fontSize: '0.95rem' }}>
-              The principled values governing our alumni brotherhood.
-            </p>
-          </div>
-
-          <Row className="g-3 g-md-4">
-            {[
-              {
-                icon: <FaUsers size={22} />,
-                color: '#dfb74c',
-                title: 'Unity',
-                desc: 'Standing firm together regardless of graduation year, background, or geographic distance.'
-              },
-              {
-                icon: <FaShieldAlt size={22} />,
-                color: '#10b981',
-                title: 'Trust',
-                desc: 'Practicing absolute transparency, publishing monthly dues, and maintaining fiscal integrity.'
-              },
-              {
-                icon: <FaHandHoldingHeart size={22} />,
-                color: '#ec4899',
-                title: 'Support',
-                desc: 'Assisting brethren in times of need, cheering personal triumphs, and sharing career pathways.'
-              },
-              {
-                icon: <FaCheckCircle size={22} />,
-                color: '#818cf8',
-                title: 'Commitment',
-                desc: 'Contributing consistently towards our shared goals and upholding the school’s esteemed reputation.'
-              },
-              {
-                icon: <FaChartLine size={22} />,
-                color: '#06b6d4',
-                title: 'Growth',
-                desc: 'Mentoring junior scholars, celebrating alumni achievements, and investing in our collective future.'
-              }
-            ].map((pillar, i) => (
-              <Col xs={12} sm={6} lg={i === 4 ? 12 : 6} key={i}>
-                <div className="pillar-card-regal d-flex align-items-start gap-3">
-                  <div
-                    className="rounded-3 p-3 d-flex align-items-center justify-content-center flex-shrink-0"
-                    style={{ background: `${pillar.color}15`, color: pillar.color, width: 48, height: 48 }}
+        {/* ── About Association & Editorial Quote ─────────────────────────── */}
+        <section id="about" className="py-4 py-md-5">
+          <Container>
+            <div className="surface-card p-4 p-md-5">
+              <Row className="align-items-center g-4 g-lg-5">
+                <Col lg={7}>
+                  <div className="section-kicker mb-2">About the Association</div>
+                  <h2 className="display-heading mb-3" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.1rem)' }}>
+                    Our Unity. Our Strength. Our Future.
+                  </h2>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.98rem', lineHeight: 1.78, maxWidth: '64ch' }}>
+                    Time may change our paths, careers, and destinations, yet the bond forged at Sri Jayeandra Saraswathy
+                    Vidyaalayaa endures. Our association provides a dignified forum to rekindle friendships,
+                    extend mentorship across graduating batches, and sustain a transparent welfare fund.
+                  </p>
+                  <p className="fw-semibold mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.96rem' }}>
+                    Every small contribution, combined with collective consistency, strengthens support for fellow alumni and our school community.
+                  </p>
+                </Col>
+                <Col lg={5}>
+                  <blockquote
+                    className="p-4 rounded-4 mb-0"
+                    style={{
+                      backgroundColor: 'var(--brand-ivory)',
+                      borderLeft: '4px solid var(--brand-maroon)',
+                      borderTop: '1px solid var(--border-stone)',
+                      borderRight: '1px solid var(--border-stone)',
+                      borderBottom: '1px solid var(--border-stone)',
+                    }}
                   >
-                    {pillar.icon}
+                    <FaQuoteLeft size={22} className="mb-2" style={{ color: 'var(--brand-gold-deep)' }} aria-hidden="true" />
+                    <p className="fst-italic mb-3" style={{ color: 'var(--brand-navy)', fontSize: '0.96rem', lineHeight: 1.7, fontFamily: 'var(--font-display)' }}>
+                      “The strength of an association is not measured by how many people belong to it, but by how strongly its members stand together.”
+                    </p>
+                    <footer className="fw-bold small" style={{ color: 'var(--brand-maroon)' }}>
+                      — Jayeandra Association Charter
+                    </footer>
+                  </blockquote>
+                </Col>
+              </Row>
+            </div>
+          </Container>
+        </section>
+
+        {/* ── Mission & Vision ────────────────────────────────────────────── */}
+        <section className="py-3 py-md-4">
+          <Container>
+            <Row className="g-4">
+              <Col md={6}>
+                <div className="pillar-card-regal">
+                  <div className="rounded-3 p-3 d-inline-flex align-items-center justify-content-center mb-3" style={{ background: 'var(--brand-gold-soft)', color: 'var(--brand-navy)' }}>
+                    <FaBullseye size={22} aria-hidden="true" />
+                  </div>
+                  <h3 className="display-heading mb-2" style={{ fontSize: '1.35rem' }}>Our Mission</h3>
+                  <p className="mb-0" style={{ color: 'var(--text-secondary)', lineHeight: 1.75, fontSize: '0.95rem' }}>
+                    To cultivate a unified, transparent, and proactive alumni community where every former student feels connected, supported, and engaged in mentorship and school welfare initiatives.
+                  </p>
+                </div>
+              </Col>
+
+              <Col md={6}>
+                <div className="pillar-card-regal">
+                  <div className="rounded-3 p-3 d-inline-flex align-items-center justify-content-center mb-3" style={{ background: 'var(--brand-forest-soft)', color: 'var(--brand-forest)' }}>
+                    <FaCompass size={22} aria-hidden="true" />
+                  </div>
+                  <h3 className="display-heading mb-2" style={{ fontSize: '1.35rem' }}>Our Vision</h3>
+                  <p className="mb-0" style={{ color: 'var(--text-secondary)', lineHeight: 1.75, fontSize: '0.95rem' }}>
+                    To uphold an enduring association grounded in mutual respect, accountable financial stewardship, and meaningful service to both alumni families and future scholars.
+                  </p>
+                </div>
+              </Col>
+            </Row>
+          </Container>
+        </section>
+
+        {/* ── Membership & Transparent Contributions ──────────────────────── */}
+        <section className="py-4 py-md-5 my-3" style={{ backgroundColor: '#FFFFFF', borderTop: '1px solid var(--border-stone)', borderBottom: '1px solid var(--border-stone)' }}>
+          <Container>
+            <Row className="align-items-center g-4 g-lg-5">
+              <Col lg={7}>
+                <div className="section-kicker mb-2">Membership &amp; Contributions</div>
+                <h2 className="display-heading mb-3" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.05rem)' }}>
+                  Simple Weekly &amp; Monthly Stewardship
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', lineHeight: 1.75, fontSize: '0.97rem', maxWidth: '62ch' }}>
+                  Members contribute <strong style={{ color: 'var(--brand-navy)' }}>₹100 per month</strong>—either in full or flexibly in <strong style={{ color: 'var(--brand-navy)' }}>₹25 weekly installments</strong>—or pay through verified association cash collection.
+                </p>
+                <p style={{ color: 'var(--text-secondary)', lineHeight: 1.75, fontSize: '0.97rem', maxWidth: '62ch' }}>
+                  To join, complete the four-section registration form with your school batch, academic background, and current career status, then sign in to your Member Dashboard.
+                </p>
+
+                <div className="d-flex flex-column flex-sm-row gap-2 gap-sm-3 mt-4">
+                  <Button
+                    onClick={() => handleActionClick('/payment-status', 'view contributions')}
+                    className="btn-heritage-maroon"
+                  >
+                    <span>Contributions</span>
+                    {!loggedInUser && <FaLock size={12} aria-hidden="true" />}
+                    <FaArrowRight size={12} aria-hidden="true" />
+                  </Button>
+                  <Button
+                    onClick={() => handleActionClick('/members', 'browse the alumni directory')}
+                    className="btn-academic-outline"
+                  >
+                    <span>Alumni Directory</span>
+                    {!loggedInUser && <FaLock size={12} aria-hidden="true" />}
+                  </Button>
+                </div>
+              </Col>
+
+              <Col lg={5}>
+                <div
+                  className="p-4 p-md-5 rounded-4 text-center"
+                  style={{
+                    backgroundColor: 'var(--brand-ivory)',
+                    border: '1px solid var(--border-stone)',
+                    borderTop: '4px solid var(--brand-navy)',
+                  }}
+                >
+                  <span className="badge-paid mb-3">Transparent Ledger</span>
+                  <h3 className="display-heading mb-2" style={{ fontSize: '1.3rem' }}>Monthly Contribution</h3>
+                  <div className="display-5 fw-bold tabular-nums my-2" style={{ color: 'var(--brand-navy)', fontFamily: 'var(--font-display)' }}>
+                    ₹100
+                  </div>
+                  <p className="text-muted small mb-2">per member, each calendar month (or ₹25/week)</p>
+                  <p className="small mb-0" style={{ color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                    Every verified online payment and admin cash entry automatically updates your monthly and weekly breakdown.
+                  </p>
+                </div>
+              </Col>
+            </Row>
+          </Container>
+        </section>
+
+        {/* ── Activities & Current Collection Window Notice ────────────────── */}
+        <section id="activities" className="py-4 py-md-5">
+          <Container>
+            <Row className="g-4 align-items-stretch">
+              <Col lg={7}>
+                <div className="surface-card p-4 h-100">
+                  <div className="section-kicker mb-2">Alumni Portal Features</div>
+                  <h3 className="display-heading mb-3" style={{ fontSize: '1.35rem' }}>
+                    Fellowship, Directory &amp; Digital Records
+                  </h3>
+                  <Row className="g-3">
+                    <Col sm={6}>
+                      <div className="ui-surface-subcard p-3 h-100">
+                        <FaUsers className="mb-2" size={18} style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
+                        <div className="fw-bold small mb-1" style={{ color: 'var(--brand-navy)' }}>Verified Alumni Directory</div>
+                        <div className="text-muted small">
+                          Browse batches and school groups across Computer Science, Commerce, Bio Maths, and Pure Science.
+                        </div>
+                      </div>
+                    </Col>
+                    <Col sm={6}>
+                      <div className="ui-surface-subcard p-3 h-100">
+                        <FaCreditCard className="mb-2" size={18} style={{ color: 'var(--brand-forest)' }} aria-hidden="true" />
+                        <div className="fw-bold small mb-1" style={{ color: 'var(--brand-navy)' }}>Online &amp; Cash Receipts</div>
+                        <div className="text-muted small">
+                          Settle ₹25 weekly or ₹100 monthly contributions via Razorpay Checkout with verifiable payment receipts.
+                        </div>
+                      </div>
+                    </Col>
+                  </Row>
+                </div>
+              </Col>
+
+              <Col lg={5}>
+                <div
+                  id="announcements"
+                  className="surface-card p-4 h-100 d-flex flex-column justify-content-between"
+                  style={{ borderTop: '4px solid var(--brand-maroon)' }}
+                >
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                      <span className="badge-partial">
+                        <FaBell size={11} aria-hidden="true" /> Collection Notice
+                      </span>
+                      <small className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>{weekSchedule.currentWeek.label}</small>
+                    </div>
+                    <h4 className="display-heading mb-2" style={{ fontSize: '1.15rem' }}>
+                      {MONTH_NAMES[weekSchedule.month - 1]} {weekSchedule.year} Cycle
+                    </h4>
+                    <p className="small mb-3" style={{ color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                      Active window: <strong style={{ color: 'var(--brand-navy)' }}>{weekSchedule.currentWeek.label} ({weekSchedule.currentWeek.rangeLabel})</strong>.{' '}
+                      {weekSchedule.daysRemaining === 0
+                        ? 'Current weekly window closes today.'
+                        : `${weekSchedule.daysRemaining} day(s) remaining (due by ${weekSchedule.dueDateLabel}).`}
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => handleActionClick('/member/dashboard', 'open your member dashboard & pay contributions')}
+                    className="btn-heritage-navy btn-sm w-100"
+                  >
+                    <span>{loggedInUser ? 'Go to Member Dashboard' : 'Member Login & Contribute'}</span>
+                    <FaArrowRight size={12} aria-hidden="true" />
+                  </Button>
+                </div>
+              </Col>
+            </Row>
+          </Container>
+        </section>
+
+        {/* ── Core Institutional Pillars ──────────────────────────────────── */}
+        <section className="py-4 py-md-5">
+          <Container>
+            <div className="text-center mb-4">
+              <div className="section-kicker justify-content-center mb-1">Core Values</div>
+              <h2 className="display-heading" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.05rem)' }}>What Makes Us Strong</h2>
+              <p className="mx-auto text-muted mb-0" style={{ maxWidth: 620, fontSize: '0.95rem' }}>
+                The shared commitments guiding our alumni fraternity.
+              </p>
+            </div>
+
+            <Row className="g-3 g-md-4">
+              {[
+                {
+                  icon: <FaUsers size={20} aria-hidden="true" />,
+                  color: 'var(--brand-navy)',
+                  bg: 'var(--brand-gold-soft)',
+                  title: 'Unity',
+                  desc: 'Standing firm together regardless of graduation year, career field, or geographic distance.'
+                },
+                {
+                  icon: <FaShieldAlt size={20} aria-hidden="true" />,
+                  color: 'var(--brand-forest)',
+                  bg: 'var(--brand-forest-soft)',
+                  title: 'Trust',
+                  desc: 'Practicing complete accountability in monthly contribution ledgers and association funds.'
+                },
+                {
+                  icon: <FaHandHoldingHeart size={20} aria-hidden="true" />,
+                  color: 'var(--brand-maroon)',
+                  bg: 'rgba(118, 43, 55, 0.1)',
+                  title: 'Support',
+                  desc: 'Assisting fellow alumni in times of need, celebrating milestones, and sharing guidance.'
+                },
+                {
+                  icon: <FaCheckCircle size={20} aria-hidden="true" />,
+                  color: 'var(--brand-navy)',
+                  bg: '#E7EEF6',
+                  title: 'Commitment',
+                  desc: 'Contributing steadily toward shared initiatives while upholding our alma mater’s values.'
+                },
+                {
+                  icon: <FaChartLine size={20} aria-hidden="true" />,
+                  color: 'var(--brand-forest)',
+                  bg: 'var(--brand-forest-soft)',
+                  title: 'Growth',
+                  desc: 'Mentoring younger graduates and investing in lasting educational and community programs.'
+                }
+              ].map((pillar, i) => (
+                <Col xs={12} sm={6} lg={i === 4 ? 12 : 6} key={pillar.title}>
+                  <div className="pillar-card-regal d-flex align-items-start gap-3">
+                    <div
+                      className="rounded-3 p-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                      style={{ background: pillar.bg, color: pillar.color, width: 48, height: 48 }}
+                    >
+                      {pillar.icon}
+                    </div>
+                    <div>
+                      <h5 className="fw-bold mb-1" style={{ fontSize: '1.08rem', color: 'var(--brand-navy)' }}>{pillar.title}</h5>
+                      <p className="small mb-0" style={{ color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                        {pillar.desc}
+                      </p>
+                    </div>
+                  </div>
+                </Col>
+              ))}
+            </Row>
+          </Container>
+        </section>
+
+        {/* ── Closing Call ────────────────────────────────────────────────── */}
+        <section className="py-4 py-md-5">
+          <Container>
+            <div
+              className="surface-card text-center p-4 p-md-5"
+              style={{ borderTop: '4px solid var(--brand-gold)' }}
+            >
+              <h2 className="display-heading mb-3" style={{ fontSize: 'clamp(1.5rem, 3.6vw, 2.25rem)' }}>
+                Our Members. Our Strength.
+              </h2>
+              <p className="mx-auto mb-3" style={{ maxWidth: 680, color: 'var(--text-secondary)', fontSize: '1rem', lineHeight: 1.78 }}>
+                Every alumnus brings lasting value to our fraternity. Join the directory, keep your career profile current, and participate in building an enduring support network for Sri Jayeandra Saraswathy Vidyaalayaa.
+              </p>
+              <p className="fw-semibold mb-4" style={{ color: 'var(--brand-maroon)' }}>
+                Together, We Are Stronger
+              </p>
+
+              <div className="d-flex flex-column flex-sm-row justify-content-center gap-2 gap-sm-3">
+                <Button onClick={handleRegisterCta} className="btn-heritage-maroon">
+                  {loggedInUser ? 'Open Portal Dashboard' : 'Register as a Member'}
+                </Button>
+                <Button
+                  onClick={() => handleActionClick('/members', 'meet active members')}
+                  className="btn-academic-outline"
+                >
+                  Meet Active Members {!loggedInUser && <FaLock size={12} aria-hidden="true" />}
+                </Button>
+              </div>
+            </div>
+          </Container>
+        </section>
+
+        {/* ── Official School Contact Bar ─────────────────────────────────── */}
+        <section id="contact" className="py-4" style={{ backgroundColor: '#FFFFFF', borderTop: '1px solid var(--border-stone)' }}>
+          <Container>
+            <Row className="align-items-center g-3">
+              <Col lg={7}>
+                <div className="d-flex align-items-center gap-3">
+                  <div className="rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0" style={{ background: 'var(--brand-ivory)', border: '1px solid var(--border-stone)', width: 46, height: 46 }}>
+                    <FaSchool size={20} style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
                   </div>
                   <div>
-                    <h5 className="fw-bold mb-2" style={{ fontSize: '1.1rem', color: '#ffffff' }}>{pillar.title}</h5>
-                    <p className="small mb-0" style={{ color: '#94a3b8', lineHeight: 1.65 }}>
-                      {pillar.desc}
-                    </p>
+                    <h3 className="display-heading mb-0" style={{ fontSize: 'clamp(0.95rem, 2.4vw, 1.08rem)' }}>
+                      Sri Jayeandra Saraswathy Vidyaalayaa
+                    </h3>
+                    <small className="text-muted">
+                      Sri Jayeandra Saraswathy Road, Jayeandrapuri, Villupuram — 605 601
+                    </small>
                   </div>
                 </div>
               </Col>
-            ))}
-          </Row>
-        </Container>
-      </section>
 
-      {/* ── Closing Call: Together We Are Stronger ────────────────────────── */}
-      <section className="py-4 py-md-5" style={{ background: '#05070c' }}>
-        <Container>
-          <div className="text-center p-4 p-md-5 rounded-4 dark-card" style={{ borderColor: 'var(--border-gold)' }}>
-            <h2 className="academic-title mb-3" style={{ fontSize: 'clamp(1.5rem, 4vw, 2.5rem)' }}>
-              Our Members. Our Strength.
-            </h2>
-            <p className="mx-auto text-muted mb-4" style={{ maxWidth: 740, fontSize: 'clamp(0.92rem, 2.5vw, 1.05rem)', lineHeight: 1.8 }}>
-              Every member brings irreplaceable value to our fraternity. Let us preserve our association as an honorable sanctuary
-              where no alumnus feels forgotten, where mutual respect thrives, and where brotherhood remains our greatest emblem.
-            </p>
-
-            <div className="mb-4">
-              <span className="fst-italic fw-semibold text-wrap d-inline-block" style={{ color: '#dfb74c', fontSize: 'clamp(0.85rem, 2.4vw, 1.02rem)' }}>
-                Let's stay connected • Let's support each other • Let's build something that lasts
-              </span>
-            </div>
-
-            <h3 className="academic-title gold-gradient-title mb-4" style={{ fontSize: 'clamp(1.3rem, 3.5vw, 1.8rem)' }}>
-              Together, We Are Stronger
-            </h3>
-
-            <div className="d-flex flex-column flex-sm-row justify-content-center gap-2 gap-sm-3">
-              <Button
-                onClick={handleRegisterCta}
-                className="btn-academic-gold"
-              >
-                {loggedInUser ? 'Open Portal Dashboard' : 'Register as a Member'}
-              </Button>
-              <Button
-                onClick={() => handleActionClick('/members', 'meet active members')}
-                className="btn-academic-outline"
-              >
-                Meet Active Members {!loggedInUser && <FaLock className="ms-1 opacity-75" size={12} />}
-              </Button>
-            </div>
-          </div>
-        </Container>
-      </section>
-
-      {/* ── Official School Contact Bar ─────────────────────────────────── */}
-      <section id="contact" className="py-3 py-md-4" style={{ background: '#030407', borderTop: '1px solid var(--border-subtle)', scrollMarginTop: 84 }}>
-        <Container>
-          <Row className="align-items-center text-white g-3">
-            <Col lg={7}>
-              <div className="d-flex align-items-center gap-3">
-                <div className="rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', width: 44, height: 44 }}>
-                  <FaSchool size={20} style={{ color: '#dfb74c' }} />
+              <Col lg={5}>
+                <div className="d-flex flex-wrap justify-content-start justify-content-lg-end gap-2">
+                  <a
+                    href="tel:+919944759759"
+                    className="btn-academic-outline py-2 px-3 small flex-grow-1 flex-sm-grow-0"
+                  >
+                    <FaPhoneAlt style={{ color: 'var(--brand-maroon)' }} aria-hidden="true" /> +91 99447 59759
+                  </a>
+                  <a
+                    href="mailto:office@sjsv.in"
+                    className="btn-academic-outline py-2 px-3 small flex-grow-1 flex-sm-grow-0"
+                  >
+                    <FaEnvelope style={{ color: 'var(--brand-navy)' }} aria-hidden="true" /> office@sjsv.in
+                  </a>
+                  <a
+                    href="https://sjsv.in"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-heritage-navy py-2 px-3 small flex-grow-1 flex-sm-grow-0"
+                  >
+                    <FaGlobe aria-hidden="true" /> sjsv.in
+                  </a>
                 </div>
-                <div>
-                  <h3 className="academic-title mb-0" style={{ fontSize: 'clamp(0.88rem, 2.5vw, 1rem)', letterSpacing: '0.03em' }}>Sri Jayeandra Saraswathy Vidyaalayaa</h3>
-                  <small style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
-                    Sri Jayeandra Saraswathy Road, Jayeandrapuri, Villupuram — 605 601
-                  </small>
-                </div>
-              </div>
-            </Col>
-
-            <Col lg={5}>
-              <div className="d-flex flex-wrap justify-content-start justify-content-lg-end gap-2 pt-2 pt-lg-0">
-                <a
-                  href="tel:+919944759759"
-                  className="btn btn-sm btn-outline-light rounded-2 px-3 py-2 d-inline-flex align-items-center gap-2 flex-grow-1 flex-sm-grow-0"
-                  style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', minHeight: 44 }}
-                >
-                  <FaPhoneAlt style={{ color: '#dfb74c' }} /> +91 99447 59759
-                </a>
-                <a
-                  href="mailto:office@sjsv.in"
-                  className="btn btn-sm btn-outline-light rounded-2 px-3 py-2 d-inline-flex align-items-center gap-2 flex-grow-1 flex-sm-grow-0"
-                  style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', minHeight: 44 }}
-                >
-                  <FaEnvelope style={{ color: '#06b6d4' }} /> office@sjsv.in
-                </a>
-                <a
-                  href="https://sjsv.in"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-sm rounded-2 px-3 py-2 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold flex-grow-1 flex-sm-grow-0"
-                  style={{ background: 'linear-gradient(135deg, #dfb74c, #c59b27)', color: '#07090e', minHeight: 44 }}
-                >
-                  <FaGlobe /> sjsv.in
-                </a>
-              </div>
-            </Col>
-          </Row>
-        </Container>
-      </section>
+              </Col>
+            </Row>
+          </Container>
+        </section>
       </main>
 
       <Footer />

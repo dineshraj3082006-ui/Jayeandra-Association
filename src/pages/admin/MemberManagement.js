@@ -16,6 +16,7 @@ import {
 } from '../../services/profileSchema';
 import ProfessionalStatusFields from '../../components/ProfessionalStatusFields';
 import MemberProfileDetailsGrid from '../../components/MemberProfileDetailsGrid';
+import { formatDate } from '../../utils/formatters';
 
 const EMPTY_FORM = {
   name: '',
@@ -68,62 +69,57 @@ function MemberModal({ show, onHide, onSave, initial, loading, error }) {
   }
 
   return (
-    <Modal show={show} onHide={onHide} centered size="lg" contentClassName="dark-card text-white border" style={{ borderColor: '#1f293d' }}>
-      <Modal.Header closeButton closeVariant="white" style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+    <Modal show={show} onHide={onHide} centered size="lg">
+      <Modal.Header closeButton closeVariant="white">
         <Modal.Title className="fw-bold fs-5 text-white d-flex align-items-center gap-2">
-          {initial ? <><FaEdit className="text-warning" /> Edit Member Profile</> : <><FaPlus className="text-warning" /> Add New Member</>}
+          {initial ? <><FaEdit style={{ color: 'var(--brand-gold)' }} /> Edit Member Profile</> : <><FaPlus style={{ color: 'var(--brand-gold)' }} /> Add New Member</>}
         </Modal.Title>
       </Modal.Header>
       <Form onSubmit={handleSubmit}>
-        <Modal.Body style={{ background: '#111827' }}>
+        <Modal.Body>
           {error && <Alert variant="danger" className="py-2 small">{error}</Alert>}
           <Row className="g-3">
             <Col xs={12}>
-              <Form.Label className="fw-semibold small text-white">Full Name *</Form.Label>
+              <Form.Label className="fw-semibold small">Full Name *</Form.Label>
               <Form.Control
                 required
                 value={form.name}
                 onChange={(e) => set('name', e.target.value)}
                 placeholder="e.g. Ramesh Kumar"
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               />
             </Col>
             <Col xs={12} sm={6}>
-              <Form.Label className="fw-semibold small text-white">Phone *</Form.Label>
+              <Form.Label className="fw-semibold small">Phone *</Form.Label>
               <Form.Control
                 required
                 value={form.phone}
                 onChange={(e) => set('phone', e.target.value)}
                 placeholder="9944759759"
                 maxLength={15}
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               />
             </Col>
             <Col xs={12} sm={6}>
-              <Form.Label className="fw-semibold small text-white">Email</Form.Label>
+              <Form.Label className="fw-semibold small">Email</Form.Label>
               <Form.Control
                 type="email"
                 value={form.email}
                 onChange={(e) => set('email', e.target.value)}
                 placeholder="ramesh@example.com"
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               />
             </Col>
             <Col xs={12} sm={6}>
-              <Form.Label className="fw-semibold small text-white">Batch (e.g. 23-24)</Form.Label>
+              <Form.Label className="fw-semibold small">Batch (e.g. 23-24)</Form.Label>
               <Form.Control
                 value={form.batch || ''}
                 onChange={(e) => set('batch', e.target.value)}
                 placeholder="23-24"
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               />
             </Col>
             <Col xs={12} sm={6}>
-              <Form.Label className="fw-semibold small text-white">School Group</Form.Label>
+              <Form.Label className="fw-semibold small">School Group</Form.Label>
               <Form.Select
                 value={form.group || ''}
                 onChange={(e) => set('group', e.target.value)}
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               >
                 <option value="">-- Select Group --</option>
                 <option value="Computer Science">Computer Science</option>
@@ -133,43 +129,39 @@ function MemberModal({ show, onHide, onSave, initial, loading, error }) {
               </Form.Select>
             </Col>
             <Col xs={12} sm={6}>
-              <Form.Label className="fw-semibold small text-white">Date of Birth</Form.Label>
+              <Form.Label className="fw-semibold small">Date of Birth</Form.Label>
               <Form.Control
                 type="date"
                 value={form.dateOfBirth || ''}
                 onChange={(e) => set('dateOfBirth', e.target.value)}
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               />
             </Col>
             <Col xs={12} sm={6}>
-              <Form.Label className="fw-semibold small text-white">Joining Date</Form.Label>
+              <Form.Label className="fw-semibold small">Joining Date</Form.Label>
               <Form.Control
                 type="date"
                 value={form.joiningDate}
                 onChange={(e) => set('joiningDate', e.target.value)}
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               />
             </Col>
             {form.currentStatus !== 'Student' && (
               <>
                 <Col xs={12} sm={6}>
-                  <Form.Label className="fw-semibold small text-white">College / Institution</Form.Label>
+                  <Form.Label className="fw-semibold small">College / Institution</Form.Label>
                   <Form.Control
                     value={form.institutionName || ''}
                     onChange={(e) => set('institutionName', e.target.value)}
                     placeholder="Optional college name"
-                    style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
                   />
                 </Col>
                 <Col xs={12} sm={6}>
-                  <Form.Label className="fw-semibold small text-white">Degree / Department</Form.Label>
+                  <Form.Label className="fw-semibold small">Degree / Department</Form.Label>
                   <Row className="g-2">
                     <Col xs={6}>
                       <Form.Control
                         value={form.degree || ''}
                         onChange={(e) => set('degree', e.target.value)}
                         placeholder="Degree"
-                        style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
                       />
                     </Col>
                     <Col xs={6}>
@@ -177,7 +169,6 @@ function MemberModal({ show, onHide, onSave, initial, loading, error }) {
                         value={form.department || ''}
                         onChange={(e) => set('department', e.target.value)}
                         placeholder="Department"
-                        style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
                       />
                     </Col>
                   </Row>
@@ -193,25 +184,24 @@ function MemberModal({ show, onHide, onSave, initial, loading, error }) {
               />
             </Col>
             <Col xs={12}>
-              <Form.Label className="fw-semibold small text-white">Notes / Remarks</Form.Label>
+              <Form.Label className="fw-semibold small">Notes / Remarks</Form.Label>
               <Form.Control
                 as="textarea"
                 rows={2}
                 value={form.notes}
                 onChange={(e) => set('notes', e.target.value)}
                 placeholder="Batch 2018, Science group, Software Engineer, etc."
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               />
             </Col>
           </Row>
         </Modal.Body>
-        <Modal.Footer style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+        <Modal.Footer>
           <Button variant="outline-secondary" size="sm" onClick={onHide} className="rounded-3">
             Cancel
           </Button>
           <Button
             type="submit"
-            className="hero-btn-primary py-2 px-4 rounded-3"
+            className="btn-academic-gold py-2 px-4 rounded-3"
             size="sm"
             disabled={loading}
           >
@@ -386,7 +376,7 @@ export default function MemberManagement() {
       headerSubtitle={`${members.filter((m) => m.isActive).length} active members • Add, modify, or archive members`}
       headerActions={
         <Button
-          className="hero-btn-primary d-inline-flex align-items-center gap-2 px-3 py-2 btn-sm"
+          className="btn-academic-gold d-inline-flex align-items-center gap-2 px-3 py-2 btn-sm"
           style={{ minHeight: 38 }}
           onClick={() => { setEditMember(null); setShowModal(true); setModalError(''); }}
         >
@@ -406,28 +396,26 @@ export default function MemberManagement() {
       )}
 
       {/* ── Filter Bar ── */}
-      <div className="dark-card p-3 p-sm-4 mb-4">
+      <div className="surface-card p-3 p-sm-4 mb-4">
         <Row className="g-3 align-items-end">
           <Col xs={12} md={4}>
-            <Form.Label className="fw-semibold small text-white">Search Members</Form.Label>
+            <Form.Label className="fw-semibold small">Search Members</Form.Label>
             <InputGroup>
-              <InputGroup.Text style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f59e0b' }}>
-                <FaSearch />
+              <InputGroup.Text>
+                <FaSearch style={{ color: 'var(--brand-maroon)' }} />
               </InputGroup.Text>
               <Form.Control
-                placeholder="Name, ID, college, company, status..."
+                placeholder="Name, ID, college, company, status…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
               />
             </InputGroup>
           </Col>
           <Col xs={6} md={2}>
-            <Form.Label className="fw-semibold small text-white">School Group</Form.Label>
+            <Form.Label className="fw-semibold small">School Group</Form.Label>
             <Form.Select
               value={filterGroup}
               onChange={(e) => setFilterGroup(e.target.value)}
-              style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
             >
               <option value="all">All Groups</option>
               <option value="Computer Science">Computer Science</option>
@@ -437,11 +425,10 @@ export default function MemberManagement() {
             </Form.Select>
           </Col>
           <Col xs={6} md={3}>
-            <Form.Label className="fw-semibold small text-white">Professional Status</Form.Label>
+            <Form.Label className="fw-semibold small">Professional Status</Form.Label>
             <Form.Select
               value={filterProfStatus}
               onChange={(e) => setFilterProfStatus(e.target.value)}
-              style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
             >
               <option value="all">All Statuses</option>
               {CURRENT_STATUS_OPTIONS.map((opt) => (
@@ -450,11 +437,10 @@ export default function MemberManagement() {
             </Form.Select>
           </Col>
           <Col xs={12} md={3}>
-            <Form.Label className="fw-semibold small text-white">Account Status</Form.Label>
+            <Form.Label className="fw-semibold small">Account Status</Form.Label>
             <Form.Select
               value={filterActive}
               onChange={(e) => setFilterActive(e.target.value)}
-              style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
             >
               <option value="all">All Members ({members.length})</option>
               <option value="active">Active Only ({members.filter(m => m.isActive).length})</option>
@@ -465,15 +451,15 @@ export default function MemberManagement() {
       </div>
 
       {/* ── Table ── */}
-      <div className="dark-card overflow-hidden">
-        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <span className="fw-bold text-white small">Alumni Members Roster</span>
-          <small style={{ color: '#94a3b8' }}>{filtered.length} member{filtered.length !== 1 ? 's' : ''}</small>
+      <div className="surface-card">
+        <div className="ui-table-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span className="fw-bold text-white" style={{ fontSize: '0.96rem' }}>Alumni Members Roster</span>
+          <small>{filtered.length} member{filtered.length !== 1 ? 's' : ''}</small>
         </div>
 
         {loading ? (
           <div className="text-center py-5">
-            <Spinner animation="border" variant="warning" />
+            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
           </div>
         ) : filtered.length === 0 ? (
           <div className="ui-empty-state small">
@@ -486,8 +472,7 @@ export default function MemberManagement() {
               {filtered.map((member) => (
                 <div
                   key={`mob-${member.id}`}
-                  className="p-3 rounded-3"
-                  style={{ background: '#080c15', border: '1px solid #1f293d' }}
+                  className="ui-surface-subcard p-3 rounded-3"
                 >
                   <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <div className="d-flex align-items-center gap-2 overflow-hidden">
@@ -495,23 +480,25 @@ export default function MemberManagement() {
                         <img
                           src={member.photoURL}
                           alt={member.name}
+                          width={38}
+                          height={38}
                           className="rounded-circle flex-shrink-0"
-                          style={{ width: 38, height: 38, objectFit: 'cover', border: '1px solid #dfb74c' }}
+                          style={{ width: 38, height: 38, objectFit: 'cover', border: '1.5px solid var(--brand-gold)' }}
                         />
                       )}
                       <div className="overflow-hidden">
-                        <div className="fw-bold text-white text-truncate">{member.name}</div>
+                        <div className="fw-bold text-truncate" style={{ color: 'var(--brand-navy)' }}>{member.name}</div>
                         <div className="d-flex align-items-center flex-wrap gap-1 mt-1">
-                          <code style={{ color: '#f59e0b', background: '#1c2638', padding: '1px 6px', borderRadius: 4, fontSize: '0.74rem' }}>
+                          <code style={{ color: 'var(--brand-maroon)', background: 'rgba(118, 43, 55, 0.08)', padding: '1px 6px', borderRadius: 4, fontSize: '0.74rem', fontWeight: 600 }}>
                             {member.memberId}
                           </code>
                           {member.batch && (
-                            <span className="badge px-2 py-0" style={{ background: 'rgba(223, 183, 76, 0.15)', color: '#dfb74c', fontSize: '0.7rem' }}>
+                            <span className="badge px-2 py-0" style={{ background: 'rgba(195, 161, 92, 0.2)', color: 'var(--brand-navy)', fontSize: '0.7rem' }}>
                               Batch {member.batch}
                             </span>
                           )}
                           {member.currentStatus && (
-                            <span className="badge px-2 py-0" style={{ background: 'rgba(56, 189, 248, 0.14)', color: '#38bdf8', fontSize: '0.7rem' }}>
+                            <span className="badge px-2 py-0" style={{ background: 'rgba(23, 43, 70, 0.08)', color: 'var(--brand-navy)', fontSize: '0.7rem' }}>
                               {member.currentStatus}
                             </span>
                           )}
@@ -524,15 +511,15 @@ export default function MemberManagement() {
                   </div>
 
                   {member.currentStatus && (
-                    <div className="small text-muted mb-2">{getMemberHeadline(member)}</div>
+                    <div className="small mb-2" style={{ color: 'var(--text-muted)' }}>{getMemberHeadline(member)}</div>
                   )}
-                  <div className="small text-muted text-break mb-3">
+                  <div className="small text-break mb-3" style={{ color: 'var(--text-muted)' }}>
                     {member.phone || '—'} {member.email ? `• ${member.email}` : ''}
                   </div>
 
                   <div className="d-flex flex-wrap gap-2">
                     <Button
-                      variant="outline-info"
+                      variant="outline-secondary"
                       size="sm"
                       onClick={() => setViewMember(member)}
                       style={{ minHeight: 40, flex: '1 1 auto' }}
@@ -540,7 +527,7 @@ export default function MemberManagement() {
                       <FaEye className="me-1" /> View
                     </Button>
                     <Button
-                      variant="outline-warning"
+                      variant="outline-dark"
                       size="sm"
                       onClick={() => openEdit(member)}
                       style={{ minHeight: 40, flex: '1 1 auto' }}
@@ -583,7 +570,7 @@ export default function MemberManagement() {
             </div>
 
             {/* Desktop Table */}
-            <div className="table-responsive d-none d-md-block">
+            <div className="table-responsive ui-table-scroll d-none d-md-block">
               <Table hover className="table-dark-custom mb-0">
                 <thead>
                   <tr>
@@ -600,7 +587,7 @@ export default function MemberManagement() {
                   {filtered.map((member) => (
                     <tr key={member.id}>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <code style={{ color: '#f59e0b', background: '#1c2638', padding: '3px 8px', borderRadius: 6, fontSize: '0.82rem' }}>
+                        <code style={{ color: 'var(--brand-maroon)', background: 'rgba(118, 43, 55, 0.08)', padding: '3px 8px', borderRadius: 6, fontSize: '0.82rem', fontWeight: 600 }}>
                           {member.memberId}
                         </code>
                       </td>
@@ -610,38 +597,38 @@ export default function MemberManagement() {
                             <img
                               src={member.photoURL}
                               alt={member.name}
+                              width={34}
+                              height={34}
                               className="rounded-circle flex-shrink-0"
-                              style={{ width: 34, height: 34, objectFit: 'cover', border: '1px solid #dfb74c' }}
+                              style={{ width: 34, height: 34, objectFit: 'cover', border: '1.5px solid var(--brand-gold)' }}
                             />
                           ) : null}
                           <div className="text-truncate" style={{ maxWidth: 220 }}>
-                            <div className="fw-semibold text-white">{member.name}</div>
+                            <div className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>{member.name}</div>
                             <div className="d-flex align-items-center flex-wrap gap-1 mt-1">
                               {member.batch && (
-                                <span className="badge px-2 py-0" style={{ background: 'rgba(223, 183, 76, 0.15)', color: '#dfb74c', fontSize: '0.7rem' }}>
+                                <span className="badge px-2 py-0" style={{ background: 'rgba(195, 161, 92, 0.2)', color: 'var(--brand-navy)', fontSize: '0.7rem' }}>
                                   Batch {member.batch}
                                 </span>
                               )}
                               {member.currentStatus && (
-                                <span className="badge px-2 py-0" style={{ background: 'rgba(56, 189, 248, 0.14)', color: '#38bdf8', fontSize: '0.7rem' }}>
+                                <span className="badge px-2 py-0" style={{ background: 'rgba(23, 43, 70, 0.08)', color: 'var(--brand-navy)', fontSize: '0.7rem' }}>
                                   {member.currentStatus}
                                 </span>
                               )}
                             </div>
                             {member.currentStatus && (
-                              <div className="small text-muted text-truncate mt-1" style={{ fontSize: '0.74rem' }}>
+                              <div className="small text-truncate mt-1" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                                 {getMemberHeadline(member)}
                               </div>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td className="small" style={{ whiteSpace: 'nowrap' }}>{member.phone || '—'}</td>
-                      <td className="small" style={{ color: '#94a3b8' }}>{member.email || '—'}</td>
-                      <td className="small" style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                        {member.joiningDate?.toDate
-                          ? member.joiningDate.toDate().toLocaleDateString('en-IN')
-                          : (member.joiningDate ? new Date(member.joiningDate).toLocaleDateString('en-IN') : '—')}
+                      <td className="small tabular-nums" style={{ whiteSpace: 'nowrap' }}>{member.phone || '—'}</td>
+                      <td className="small" style={{ color: 'var(--text-muted)' }}>{member.email || '—'}</td>
+                      <td className="small tabular-nums" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                        {formatDate(member.joiningDate)}
                       </td>
                       <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
                         <Badge bg={member.isActive ? 'success' : 'secondary'} pill style={{ fontSize: '0.75rem' }}>
@@ -651,7 +638,7 @@ export default function MemberManagement() {
                       <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
                         <div className="d-flex justify-content-center gap-1 gap-sm-2">
                           <Button
-                            variant="outline-info"
+                            variant="outline-secondary"
                             size="sm"
                             aria-label={`View details for ${member.name}`}
                             title="View Full Academic & Professional Details"
@@ -661,7 +648,7 @@ export default function MemberManagement() {
                             <FaEye />
                           </Button>
                           <Button
-                            variant="outline-warning"
+                            variant="outline-dark"
                             size="sm"
                             aria-label={`Edit ${member.name}`}
                             title="Edit Member"
@@ -715,14 +702,14 @@ export default function MemberManagement() {
       </div>
 
       {/* Deactivate Confirm Modal */}
-      <Modal show={Boolean(deactivatingMember)} onHide={() => setDeactivatingMember(null)} centered contentClassName="dark-card text-white border" style={{ borderColor: '#1f293d' }}>
-        <Modal.Header closeButton closeVariant="white" style={{ borderColor: '#1f293d', background: '#0b101c' }}>
-          <Modal.Title className="text-warning fw-bold fs-5">Deactivate Member?</Modal.Title>
+      <Modal show={Boolean(deactivatingMember)} onHide={() => setDeactivatingMember(null)} centered>
+        <Modal.Header closeButton closeVariant="white">
+          <Modal.Title className="fw-bold fs-5 text-white">Deactivate Member?</Modal.Title>
         </Modal.Header>
-        <Modal.Body style={{ background: '#111827' }}>
+        <Modal.Body>
           Are you sure you want to deactivate <strong>{deactivatingMember?.name}</strong>? You can reactivate them later.
         </Modal.Body>
-        <Modal.Footer style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+        <Modal.Footer>
           <Button variant="outline-secondary" size="sm" disabled={deactivateLoading} onClick={() => setDeactivatingMember(null)}>
             Cancel
           </Button>
@@ -733,17 +720,17 @@ export default function MemberManagement() {
       </Modal>
 
       {/* Delete Confirm Modal */}
-      <Modal show={showDeleteConfirm} onHide={() => setShowDeleteConfirm(false)} centered contentClassName="dark-card text-white border" style={{ borderColor: '#1f293d' }}>
-        <Modal.Header closeButton closeVariant="white" style={{ borderColor: '#1f293d', background: '#0b101c' }}>
-          <Modal.Title className="text-danger fw-bold fs-5 d-flex align-items-center gap-2">
-            <FaTrash size={16} /> Confirm Delete
+      <Modal show={showDeleteConfirm} onHide={() => setShowDeleteConfirm(false)} centered>
+        <Modal.Header closeButton closeVariant="white">
+          <Modal.Title className="fw-bold fs-5 text-white d-flex align-items-center gap-2">
+            <FaTrash size={16} style={{ color: 'var(--brand-gold)' }} /> Confirm Delete
           </Modal.Title>
         </Modal.Header>
-        <Modal.Body style={{ background: '#111827' }}>
+        <Modal.Body>
           Are you sure you want to permanently delete <strong>{deletingMember?.name}</strong>?
           This will remove all associated member profile information.
         </Modal.Body>
-        <Modal.Footer style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+        <Modal.Footer>
           <Button variant="outline-secondary" size="sm" disabled={deleteLoading} onClick={() => setShowDeleteConfirm(false)}>
             Cancel
           </Button>
@@ -759,32 +746,26 @@ export default function MemberManagement() {
         onHide={() => setViewMember(null)}
         centered
         size="lg"
-        contentClassName="dark-card text-white border"
-        style={{ borderColor: '#1f293d' }}
       >
-        <Modal.Header closeButton closeVariant="white" style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+        <Modal.Header closeButton closeVariant="white">
           <Modal.Title className="fw-bold fs-5 text-white d-flex align-items-center gap-2">
             <span>{viewMember?.name}</span>
             {viewMember?.memberId && (
-              <Badge bg="warning" text="dark" style={{ fontSize: '0.75rem' }}>
+              <Badge bg="light" text="dark" style={{ fontSize: '0.75rem' }}>
                 {viewMember.memberId}
               </Badge>
             )}
           </Modal.Title>
         </Modal.Header>
-        <Modal.Body style={{ background: '#111827' }}>
+        <Modal.Body>
           <MemberProfileDetailsGrid
             member={viewMember}
-            formattedJoiningDate={
-              viewMember?.joiningDate
-                ? new Date(viewMember.joiningDate).toLocaleDateString('en-IN')
-                : '—'
-            }
+            formattedJoiningDate={formatDate(viewMember?.joiningDate)}
           />
         </Modal.Body>
-        <Modal.Footer style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+        <Modal.Footer>
           <Button
-            variant="outline-warning"
+            className="btn-academic-outline"
             size="sm"
             onClick={() => {
               const m = viewMember;

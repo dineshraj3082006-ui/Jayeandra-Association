@@ -30,17 +30,13 @@ const BATCH_OPTIONS = (() => {
   return list;
 })();
 
-const darkInputStyle = {
-  background: '#07090e',
-  borderColor: '#1f293d',
-  color: '#f8fafc',
-};
+const darkInputStyle = {};
 
 function SectionHeader({ number, icon, title, subtitle }) {
   return (
     <div
       className="pb-2 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
-      style={{ borderBottom: '1px solid rgba(197, 155, 39, 0.25)' }}
+      style={{ borderBottom: '1px solid var(--border-subtle)' }}
     >
       <div className="d-flex align-items-center gap-2">
         <span
@@ -49,19 +45,19 @@ function SectionHeader({ number, icon, title, subtitle }) {
             width: 26,
             height: 26,
             fontSize: '0.78rem',
-            background: 'rgba(223, 183, 76, 0.16)',
-            color: '#dfb74c',
-            border: '1px solid rgba(223, 183, 76, 0.45)',
+            background: 'rgba(118, 43, 55, 0.1)',
+            color: 'var(--brand-maroon)',
+            border: '1px solid rgba(118, 43, 55, 0.3)',
           }}
         >
           {number}
         </span>
-        <span style={{ color: '#dfb74c' }}>{icon}</span>
-        <h3 className="h6 mb-0 fw-bold text-white" style={{ letterSpacing: '0.02em' }}>
+        <span style={{ color: 'var(--brand-maroon)' }}>{icon}</span>
+        <h3 className="h6 mb-0 fw-bold" style={{ color: 'var(--brand-navy)', letterSpacing: '0.01em' }}>
           {title}
         </h3>
       </div>
-      {subtitle && <span className="small text-muted">{subtitle}</span>}
+      {subtitle && <span className="small" style={{ color: 'var(--text-muted)' }}>{subtitle}</span>}
     </div>
   );
 }
@@ -334,64 +330,73 @@ export default function MemberRegisterPage() {
         {/* Header with Official Emblem */}
         <div className="text-center mb-3 mb-sm-4">
           <div
-            className="rounded-circle overflow-hidden shadow-lg mx-auto mb-3"
+            className="rounded-circle overflow-hidden shadow-sm mx-auto mb-3"
             style={{
-              width: 76,
-              height: 76,
-              border: '2px solid rgba(197, 155, 39, 0.75)',
-              background: '#07090e',
+              width: 72,
+              height: 72,
+              border: '2px solid var(--brand-gold)',
+              background: '#FFFFFF',
             }}
           >
-            <img src="/logo.png" alt="Emblem" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src="/logo.png" alt="Jayeandra Association Emblem" width={72} height={72} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
-          <h2 className="academic-title text-white mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.85rem)' }}>
+          <h1 className="academic-title mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.9rem)', color: 'var(--brand-navy)' }}>
             Member Registration
-          </h2>
-          <p style={{ color: '#dfb74c', fontSize: '0.82rem', fontWeight: 500 }}>
+          </h1>
+          <p className="mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.86rem', fontWeight: 600 }}>
             Sri Jayeandra Saraswathy Vidyaalayaa • Alumni Association
           </p>
         </div>
 
-        <Card className="dark-card border-0 shadow-lg p-1 p-sm-3">
+        <Card className="surface-card border-0 p-1 p-sm-3">
           <Card.Body className="p-3 p-sm-4">
             {isSupabaseConfigured === false && (
               <div
                 className="rounded-3 p-3 mb-4 d-flex align-items-start gap-2 small"
                 style={{
-                  background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(7, 9, 14, 0.95))',
-                  border: '1.5px solid #ef4444',
-                  color: '#f8fafc',
+                  background: '#FEF2F2',
+                  border: '1px solid rgba(180, 35, 24, 0.35)',
+                  color: '#991B1B',
                 }}
               >
-                <FaExclamationTriangle size={18} style={{ color: '#ef4444', flexShrink: 0, marginTop: 2 }} />
+                <FaExclamationTriangle size={18} style={{ color: 'var(--status-danger)', flexShrink: 0, marginTop: 2 }} />
                 <span>{SUPABASE_CONFIG_ERROR}</span>
               </div>
             )}
 
             {success && (
               <div
-                className="p-4 mb-4 text-center rounded-4 shadow-lg"
+                className="p-4 mb-4 text-center rounded-4 shadow-sm"
                 style={{
-                  background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(7, 9, 14, 0.95) 100%)',
-                  border: '1.5px solid rgba(16, 185, 129, 0.65)',
+                  background: '#EEF5F0',
+                  border: '1.5px solid rgba(52, 70, 60, 0.45)',
                 }}
               >
-                <div className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style={{ width: 56, height: 56, background: 'rgba(16, 185, 129, 0.16)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.4)' }}>
+                <div
+                  className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                  style={{
+                    width: 56,
+                    height: 56,
+                    background: 'rgba(52, 70, 60, 0.14)',
+                    color: 'var(--brand-forest)',
+                    border: '1px solid rgba(52, 70, 60, 0.35)',
+                  }}
+                >
                   <FaCheckCircle size={26} />
                 </div>
-                <h4 className="fw-bold text-white mb-2">
+                <h2 className="h4 fw-bold mb-2" style={{ color: 'var(--brand-navy)' }}>
                   Registration Successful!
-                </h4>
-                <p className="mb-2 text-success fw-bold" style={{ fontSize: '1.05rem' }}>
+                </h2>
+                <p className="mb-2 fw-bold" style={{ fontSize: '1.05rem', color: 'var(--brand-forest)' }}>
                   Now you have joined the association!
                 </p>
                 {registeredMemberId && (
                   <div
                     className="badge px-3 py-2 rounded-pill my-2"
                     style={{
-                      background: '#07090e',
-                      color: '#dfb74c',
-                      border: '1.5px solid rgba(197, 155, 39, 0.5)',
+                      background: '#FFFFFF',
+                      color: 'var(--brand-navy)',
+                      border: '1.5px solid rgba(195, 161, 92, 0.65)',
                       fontSize: '0.92rem',
                       letterSpacing: '0.04em',
                     }}
@@ -399,9 +404,9 @@ export default function MemberRegisterPage() {
                     Member ID: {registeredMemberId}
                   </div>
                 )}
-                <div className="text-white-50 small mt-3 d-flex align-items-center justify-content-center gap-2">
+                <div className="small mt-3 d-flex align-items-center justify-content-center gap-2" style={{ color: 'var(--text-muted)' }}>
                   <Spinner animation="border" size="sm" variant="success" />
-                  <span>Redirecting to Home page...</span>
+                  <span>Redirecting to Home page…</span>
                 </div>
               </div>
             )}
@@ -411,8 +416,8 @@ export default function MemberRegisterPage() {
               <div
                 className="p-3 mb-4 rounded-3 text-center"
                 style={{
-                  background: 'rgba(255, 255, 255, 0.02)',
-                  border: '1px dashed rgba(197, 155, 39, 0.4)',
+                  background: '#FAF8F4',
+                  border: '1.5px dashed rgba(195, 161, 92, 0.6)',
                 }}
               >
                 <div className="position-relative d-inline-block mb-2">
@@ -422,18 +427,20 @@ export default function MemberRegisterPage() {
                       width: 90,
                       height: 90,
                       margin: '0 auto',
-                      background: '#07090e',
-                      border: '2.5px solid #dfb74c',
+                      background: '#FFFFFF',
+                      border: '2.5px solid var(--brand-gold)',
                     }}
                   >
                     {photoURL ? (
                       <img
                         src={photoURL}
                         alt="Profile Preview"
+                        width={90}
+                        height={90}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     ) : (
-                      <FaUser size={36} style={{ color: '#64748b' }} />
+                      <FaUser size={36} style={{ color: 'var(--text-subtle)' }} />
                     )}
                   </div>
                   <button
@@ -443,9 +450,9 @@ export default function MemberRegisterPage() {
                     style={{
                       width: 30,
                       height: 30,
-                      background: '#dfb74c',
-                      color: '#07090e',
-                      border: '2px solid #07090e',
+                      background: 'var(--brand-maroon)',
+                      color: '#FFFFFF',
+                      border: '2px solid #FFFFFF',
                     }}
                     title="Upload or Change Photo"
                     aria-label="Upload or change profile photo"
@@ -486,14 +493,14 @@ export default function MemberRegisterPage() {
                     </Button>
                   )}
                 </div>
-                <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: 6 }}>
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 6 }}>
                   Optional passport or casual photo (JPG, PNG). Resized automatically.
                 </div>
                 {photoError && <div className="text-danger small mt-1">{photoError}</div>}
               </div>
 
               {/* ── SECTION 1: Personal Information ────────────────────────────── */}
-              <div className="p-3 p-sm-4 rounded-3 mb-4" style={{ background: '#0b101c', border: '1px solid #1a2336' }}>
+              <div className="ui-surface-subcard p-3 p-sm-4 rounded-3 mb-4">
                 <SectionHeader
                   number="1"
                   icon={<FaUser size={14} />}
@@ -503,12 +510,12 @@ export default function MemberRegisterPage() {
                 <Row className="g-3">
                   <Col xs={12} sm={6}>
                     <Form.Group controlId="reg-name">
-                      <Form.Label className="fw-semibold small text-white">
+                      <Form.Label className="fw-semibold small">
                         Full Name <span className="text-danger">*</span>
                       </Form.Label>
                       <div className="input-group">
                         <span className="input-group-text">
-                          <FaUser style={{ color: '#dfb74c' }} />
+                          <FaUser style={{ color: 'var(--brand-maroon)' }} />
                         </span>
                         <Form.Control
                           name="name"
@@ -530,12 +537,12 @@ export default function MemberRegisterPage() {
 
                   <Col xs={12} sm={6}>
                     <Form.Group controlId="reg-email">
-                      <Form.Label className="fw-semibold small text-white">
+                      <Form.Label className="fw-semibold small">
                         Email Address <span className="text-danger">*</span>
                       </Form.Label>
                       <div className="input-group">
                         <span className="input-group-text">
-                          <FaEnvelope style={{ color: '#dfb74c' }} />
+                          <FaEnvelope style={{ color: 'var(--brand-maroon)' }} />
                         </span>
                         <Form.Control
                           name="email"
@@ -557,12 +564,12 @@ export default function MemberRegisterPage() {
 
                   <Col xs={12} sm={6}>
                     <Form.Group controlId="reg-phone">
-                      <Form.Label className="fw-semibold small text-white">
+                      <Form.Label className="fw-semibold small">
                         Mobile Number <span className="text-danger">*</span>
                       </Form.Label>
                       <div className="input-group">
                         <span className="input-group-text">
-                          <FaPhone style={{ color: '#dfb74c' }} />
+                          <FaPhone style={{ color: 'var(--brand-maroon)' }} />
                         </span>
                         <Form.Control
                           name="phone"
@@ -584,13 +591,13 @@ export default function MemberRegisterPage() {
 
                   <Col xs={12} sm={6}>
                     <Form.Group controlId="reg-dob">
-                      <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                      <Form.Label className="fw-semibold small d-flex justify-content-between">
                         <span>Date of Birth</span>
-                        <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                        <span style={{ color: 'var(--text-subtle)', fontSize: '0.72rem' }}>Optional</span>
                       </Form.Label>
                       <div className="input-group">
                         <span className="input-group-text">
-                          <FaBirthdayCake style={{ color: '#dfb74c' }} />
+                          <FaBirthdayCake style={{ color: 'var(--brand-maroon)' }} />
                         </span>
                         <Form.Control
                           name="dateOfBirth"
@@ -611,7 +618,7 @@ export default function MemberRegisterPage() {
               </div>
 
               {/* ── SECTION 2: Academic Information ────────────────────────────── */}
-              <div className="p-3 p-sm-4 rounded-3 mb-4" style={{ background: '#0b101c', border: '1px solid #1a2336' }}>
+              <div className="ui-surface-subcard p-3 p-sm-4 rounded-3 mb-4">
                 <SectionHeader
                   number="2"
                   icon={<FaGraduationCap size={15} />}
@@ -621,8 +628,8 @@ export default function MemberRegisterPage() {
                 <Row className="g-3">
                   <Col xs={12} sm={6}>
                     <Form.Group controlId="reg-batch">
-                      <Form.Label className="fw-semibold small text-white d-flex align-items-center gap-1">
-                        <FaGraduationCap style={{ color: '#dfb74c' }} /> School Batch (e.g. 23-24){' '}
+                      <Form.Label className="fw-semibold small d-flex align-items-center gap-1">
+                        <FaGraduationCap style={{ color: 'var(--brand-maroon)' }} /> School Batch (e.g. 23-24){' '}
                         <span className="text-danger">*</span>
                       </Form.Label>
                       <Form.Select
@@ -651,8 +658,8 @@ export default function MemberRegisterPage() {
 
                   <Col xs={12} sm={6}>
                     <Form.Group controlId="reg-group">
-                      <Form.Label className="fw-semibold small text-white d-flex align-items-center gap-1">
-                        <FaLayerGroup style={{ color: '#dfb74c' }} /> School Group{' '}
+                      <Form.Label className="fw-semibold small d-flex align-items-center gap-1">
+                        <FaLayerGroup style={{ color: 'var(--brand-maroon)' }} /> School Group{' '}
                         <span className="text-danger">*</span>
                       </Form.Label>
                       <Form.Select
@@ -681,7 +688,7 @@ export default function MemberRegisterPage() {
                   {form.batch === 'other' && (
                     <Col xs={12}>
                       <Form.Group controlId="reg-customBatch">
-                        <Form.Label className="fw-semibold small text-white">
+                        <Form.Label className="fw-semibold small">
                           Specify Custom Batch <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
@@ -705,13 +712,13 @@ export default function MemberRegisterPage() {
 
                   <Col xs={12} sm={6}>
                     <Form.Group controlId="reg-joiningDate">
-                      <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                      <Form.Label className="fw-semibold small d-flex justify-content-between">
                         <span>Association Joining Date</span>
-                        <span className="text-muted" style={{ fontSize: '0.72rem' }}>Default Today</span>
+                        <span style={{ color: 'var(--text-subtle)', fontSize: '0.72rem' }}>Default Today</span>
                       </Form.Label>
                       <div className="input-group">
                         <span className="input-group-text">
-                          <FaCalendarAlt style={{ color: '#dfb74c' }} />
+                          <FaCalendarAlt style={{ color: 'var(--brand-maroon)' }} />
                         </span>
                         <Form.Control
                           name="joiningDate"
@@ -728,22 +735,22 @@ export default function MemberRegisterPage() {
                       <div
                         className="small p-2 rounded-3 w-100"
                         style={{
-                          background: 'rgba(223, 183, 76, 0.08)',
-                          border: '1px solid rgba(223, 183, 76, 0.25)',
-                          color: '#cbd5e1',
+                          background: 'rgba(195, 161, 92, 0.14)',
+                          border: '1px solid rgba(195, 161, 92, 0.45)',
+                          color: 'var(--text-primary)',
                         }}
                       >
                         Your current college, degree, department, and expected graduation year are collected under{' '}
-                        <strong style={{ color: '#dfb74c' }}>Student Details</strong> below.
+                        <strong style={{ color: 'var(--brand-navy)' }}>Student Details</strong> below.
                       </div>
                     </Col>
                   ) : (
                     <>
                       <Col xs={12} sm={6}>
                         <Form.Group controlId="reg-institutionName">
-                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                          <Form.Label className="fw-semibold small d-flex justify-content-between">
                             <span>College / Institution</span>
-                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                            <span style={{ color: 'var(--text-subtle)', fontSize: '0.72rem' }}>Optional</span>
                           </Form.Label>
                           <Form.Control
                             name="institutionName"
@@ -757,9 +764,9 @@ export default function MemberRegisterPage() {
                       </Col>
                       <Col xs={12} sm={6}>
                         <Form.Group controlId="reg-degree">
-                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                          <Form.Label className="fw-semibold small d-flex justify-content-between">
                             <span>Degree / Course</span>
-                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                            <span style={{ color: 'var(--text-subtle)', fontSize: '0.72rem' }}>Optional</span>
                           </Form.Label>
                           <Form.Control
                             name="degree"
@@ -773,9 +780,9 @@ export default function MemberRegisterPage() {
                       </Col>
                       <Col xs={12} sm={6}>
                         <Form.Group controlId="reg-department">
-                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                          <Form.Label className="fw-semibold small d-flex justify-content-between">
                             <span>Department</span>
-                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                            <span style={{ color: 'var(--text-subtle)', fontSize: '0.72rem' }}>Optional</span>
                           </Form.Label>
                           <Form.Control
                             name="department"
@@ -789,9 +796,9 @@ export default function MemberRegisterPage() {
                       </Col>
                       <Col xs={12} sm={6}>
                         <Form.Group controlId="reg-expectedGraduationYear">
-                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                          <Form.Label className="fw-semibold small d-flex justify-content-between">
                             <span>Graduation Year</span>
-                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                            <span style={{ color: 'var(--text-subtle)', fontSize: '0.72rem' }}>Optional</span>
                           </Form.Label>
                           <Form.Control
                             name="expectedGraduationYear"
@@ -813,9 +820,9 @@ export default function MemberRegisterPage() {
                       </Col>
                       <Col xs={12} sm={6}>
                         <Form.Group controlId="reg-registerNumber">
-                          <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                          <Form.Label className="fw-semibold small d-flex justify-content-between">
                             <span>Register Number</span>
-                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                            <span style={{ color: 'var(--text-subtle)', fontSize: '0.72rem' }}>Optional</span>
                           </Form.Label>
                           <Form.Control
                             name="registerNumber"
@@ -833,7 +840,7 @@ export default function MemberRegisterPage() {
               </div>
 
               {/* ── SECTION 3: Current Professional Information ──────────────── */}
-              <div className="p-3 p-sm-4 rounded-3 mb-4" style={{ background: '#0b101c', border: '1px solid #1a2336' }}>
+              <div className="ui-surface-subcard p-3 p-sm-4 rounded-3 mb-4">
                 <SectionHeader
                   number="3"
                   icon={<FaBriefcase size={14} />}
@@ -849,9 +856,9 @@ export default function MemberRegisterPage() {
                 />
 
                 <Form.Group className="mt-3" controlId="reg-notes">
-                  <Form.Label className="fw-semibold small text-white d-flex justify-content-between">
+                  <Form.Label className="fw-semibold small d-flex justify-content-between">
                     <span>General Remarks / Alumni Bio</span>
-                    <span className="text-muted" style={{ fontSize: '0.72rem' }}>Optional</span>
+                    <span style={{ color: 'var(--text-subtle)', fontSize: '0.72rem' }}>Optional</span>
                   </Form.Label>
                   <Form.Control
                     as="textarea"
@@ -866,7 +873,7 @@ export default function MemberRegisterPage() {
               </div>
 
               {/* ── SECTION 4: Account Information ───────────────────────────── */}
-              <div className="p-3 p-sm-4 rounded-3 mb-4" style={{ background: '#0b101c', border: '1px solid #1a2336' }}>
+              <div className="ui-surface-subcard p-3 p-sm-4 rounded-3 mb-4">
                 <SectionHeader
                   number="4"
                   icon={<FaLock size={14} />}
@@ -876,12 +883,12 @@ export default function MemberRegisterPage() {
                 <Row className="g-3">
                   <Col xs={12} sm={6}>
                     <Form.Group controlId="reg-password">
-                      <Form.Label className="fw-semibold small text-white">
+                      <Form.Label className="fw-semibold small">
                         Password <span className="text-danger">*</span>
                       </Form.Label>
                       <div className="input-group">
                         <span className="input-group-text">
-                          <FaLock style={{ color: '#dfb74c' }} />
+                          <FaLock style={{ color: 'var(--brand-maroon)' }} />
                         </span>
                         <Form.Control
                           name="password"
@@ -896,7 +903,7 @@ export default function MemberRegisterPage() {
                           type="button"
                           className="btn btn-outline-secondary"
                           onClick={() => setShowPassword(!showPassword)}
-                          style={{ borderColor: 'var(--border-navy)', color: '#94a3b8', background: 'var(--bg-input)', minWidth: 44 }}
+                          style={{ borderColor: 'var(--border-input)', color: 'var(--text-muted)', background: 'var(--bg-ivory-soft)', minWidth: 44 }}
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
                         >
                           {showPassword ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
@@ -912,12 +919,12 @@ export default function MemberRegisterPage() {
 
                   <Col xs={12} sm={6}>
                     <Form.Group controlId="reg-confirmPassword">
-                      <Form.Label className="fw-semibold small text-white">
+                      <Form.Label className="fw-semibold small">
                         Confirm Password <span className="text-danger">*</span>
                       </Form.Label>
                       <div className="input-group">
                         <span className="input-group-text">
-                          <FaLock style={{ color: '#dfb74c' }} />
+                          <FaLock style={{ color: 'var(--brand-maroon)' }} />
                         </span>
                         <Form.Control
                           name="confirmPassword"
@@ -932,7 +939,7 @@ export default function MemberRegisterPage() {
                           type="button"
                           className="btn btn-outline-secondary"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          style={{ borderColor: 'var(--border-navy)', color: '#94a3b8', background: 'var(--bg-input)', minWidth: 44 }}
+                          style={{ borderColor: 'var(--border-input)', color: 'var(--text-muted)', background: 'var(--bg-ivory-soft)', minWidth: 44 }}
                           aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                         >
                           {showConfirmPassword ? <FaEyeSlash size={14} /> : <FaEye size={14} />}
@@ -951,9 +958,13 @@ export default function MemberRegisterPage() {
               {/* Monthly Contribution Notice */}
               <div
                 className="rounded-3 p-3 mb-4 small"
-                style={{ background: '#07090e', border: '1px solid rgba(255,255,255,0.06)' }}
+                style={{
+                  background: 'rgba(195, 161, 92, 0.14)',
+                  border: '1px solid rgba(195, 161, 92, 0.45)',
+                  color: 'var(--text-primary)',
+                }}
               >
-                <strong style={{ color: '#dfb74c' }}>Monthly Contribution:</strong> ₹100 per member every month
+                <strong style={{ color: 'var(--brand-navy)' }}>Monthly Contribution:</strong> ₹100 per member every month
                 (₹25/week option), audited and dedicated towards alumni welfare initiatives.
               </div>
 
@@ -961,32 +972,32 @@ export default function MemberRegisterPage() {
               {error && !success && (
                 <div
                   ref={errorRef}
-                  className="rounded-3 p-3 mb-3 shadow"
+                  className="rounded-3 p-3 mb-3 shadow-sm"
                   role="alert"
                   style={{
-                    background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(7, 9, 14, 0.95))',
-                    border: '1.5px solid #ef4444',
+                    background: '#FEF2F2',
+                    border: '1px solid rgba(180, 35, 24, 0.4)',
                   }}
                 >
                   <div className="d-flex align-items-start gap-2">
-                    <FaExclamationTriangle size={20} style={{ color: '#ef4444', flexShrink: 0, marginTop: 2 }} />
+                    <FaExclamationTriangle size={20} style={{ color: 'var(--status-danger)', flexShrink: 0, marginTop: 2 }} />
                     <div className="w-100">
-                      <div className="fw-bold text-white mb-1" style={{ fontSize: '0.94rem' }}>
+                      <div className="fw-bold mb-1" style={{ fontSize: '0.94rem', color: '#991B1B' }}>
                         Registration Notice
                       </div>
-                      <div className="small mb-2" style={{ color: '#e2e8f0', lineHeight: 1.5 }}>
+                      <div className="small mb-2" style={{ color: '#7F1D1D', lineHeight: 1.5 }}>
                         {error}
                       </div>
                       <div className="d-flex gap-2 flex-wrap pt-1">
                         <Link
                           to="/member/login"
-                          className="btn btn-sm btn-warning text-dark fw-bold text-decoration-none px-3 py-1 d-inline-flex align-items-center gap-1"
+                          className="btn btn-sm btn-academic-gold text-decoration-none px-3 py-1 d-inline-flex align-items-center gap-1"
                         >
                           Sign In Now
                         </Link>
                         <Button
                           type="button"
-                          variant="outline-light"
+                          variant="outline-secondary"
                           size="sm"
                           className="py-1 px-3"
                           style={{ fontSize: '0.8rem' }}
@@ -1009,7 +1020,7 @@ export default function MemberRegisterPage() {
                 {loading ? (
                   <>
                     <Spinner size="sm" className="me-2" />
-                    Processing registration...
+                    Processing registration…
                   </>
                 ) : (
                   <>
@@ -1019,9 +1030,9 @@ export default function MemberRegisterPage() {
               </Button>
             </Form>
 
-            <hr className="my-3 my-sm-4" style={{ borderColor: 'rgba(255,255,255,0.08)' }} />
+            <hr className="my-3 my-sm-4" style={{ borderColor: 'var(--border-subtle)' }} />
             <div className="text-center">
-              <p className="small mb-2" style={{ color: '#94a3b8' }}>
+              <p className="small mb-2" style={{ color: 'var(--text-muted)' }}>
                 Already have an enrolled account?
               </p>
               <Link
@@ -1036,7 +1047,7 @@ export default function MemberRegisterPage() {
         </Card>
 
         <div className="text-center mt-3 mt-sm-4">
-          <Link to="/" className="text-muted small text-decoration-none hover-underline">
+          <Link to="/" className="small text-decoration-none fw-medium" style={{ color: 'var(--brand-navy)' }}>
             ← Back to Home Page
           </Link>
         </div>

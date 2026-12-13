@@ -2,9 +2,11 @@ import React from 'react';
 import { Container, Row, Col } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { FaPhoneAlt, FaEnvelope, FaMapMarkerAlt, FaGlobe } from 'react-icons/fa';
+import { useAuth } from '../contexts/AuthContext';
 
 export default function Footer() {
   const year = new Date().getFullYear();
+  const { isAuthenticated, isAdmin } = useAuth();
 
   return (
     <footer className="site-footer">
@@ -19,20 +21,22 @@ export default function Footer() {
                 style={{
                   width: 48,
                   height: 48,
-                  border: '1.5px solid rgba(197, 155, 39, 0.65)',
-                  background: '#07090e'
+                  border: '1.5px solid rgba(195, 161, 92, 0.7)',
+                  background: 'var(--brand-navy-deep)'
                 }}
               >
-                <img src="/logo.png" alt="Jayeandra Alumni Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src="/logo.png" alt="Jayeandra Alumni Logo" width={48} height={48} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </div>
               <div>
-                <div className="academic-title mb-0 fw-bold text-white" style={{ fontSize: '1.12rem' }}>
+                <div className="display-heading mb-0 fw-bold text-white" style={{ fontSize: '1.15rem' }}>
                   Jayeandra Association
                 </div>
-                <small style={{ color: '#dfb74c', fontWeight: 500, fontSize: '0.8rem' }}>Sri Jayeandra Saraswathy Vidyaalayaa</small>
+                <small className="tamil-text d-block" style={{ color: 'var(--brand-gold)', fontWeight: 500, fontSize: '0.8rem' }}>
+                  Sri Jayeandra Saraswathy Vidyaalayaa • ஸ்ரீ ஜெயேந்திர சரஸ்வதி வித்யாலயா
+                </small>
               </div>
             </div>
-            <p style={{ color: '#cbd5e1', fontSize: '0.88rem', lineHeight: 1.7 }}>
+            <p style={{ color: '#E2DFD6', fontSize: '0.89rem', lineHeight: 1.7 }}>
               Connecting alumni across generations. Diamond Jubilee Matric. Hr. Sec. School, Villupuram.
               Fostering fellowship, empowering students, and strengthening our alumni community.
             </p>
@@ -40,10 +44,10 @@ export default function Footer() {
               href="https://sjsv.in"
               target="_blank"
               rel="noreferrer"
-              className="d-inline-flex align-items-center gap-2 text-warning text-decoration-none fw-semibold"
-              style={{ fontSize: '0.88rem' }}
+              className="d-inline-flex align-items-center gap-2 text-decoration-none fw-semibold"
+              style={{ fontSize: '0.89rem', color: 'var(--brand-gold)' }}
             >
-              <FaGlobe /> Official School Portal: sjsv.in
+              <FaGlobe aria-hidden="true" /> Official School Portal: sjsv.in
             </a>
           </Col>
 
@@ -52,41 +56,54 @@ export default function Footer() {
             <h5>Quick Links</h5>
             <ul className="list-unstyled mb-0">
               <li className="mb-2"><Link to="/">Home</Link></li>
-              <li className="mb-2"><Link to="/members">Members Directory</Link></li>
-              <li className="mb-2"><Link to="/payment-status">Payment Status</Link></li>
-              <li className="mb-2"><Link to="/member/register">Register as Member</Link></li>
+              <li className="mb-2"><a href="/#about">About</a></li>
+              <li className="mb-2"><a href="/#contact">Contact</a></li>
             </ul>
           </Col>
 
           {/* ── Portals ── */}
           <Col xs={6} md={2}>
-            <h5>Portals</h5>
+            <h5>{isAuthenticated ? 'Member Area' : 'Portals'}</h5>
             <ul className="list-unstyled mb-0">
-              <li className="mb-2"><Link to="/member/login">Member Login</Link></li>
-              <li className="mb-2"><Link to="/member/dashboard">Member Dashboard</Link></li>
-              <li className="mb-2"><Link to="/admin/login">Admin Sign In</Link></li>
+              {isAuthenticated ? (
+                <>
+                  <li className="mb-2">
+                    <Link to={isAdmin ? '/admin/dashboard' : '/member/dashboard'}>
+                      {isAdmin ? 'Admin Dashboard' : 'Member Dashboard'}
+                    </Link>
+                  </li>
+                  <li className="mb-2"><Link to="/members">Alumni Directory</Link></li>
+                  <li className="mb-2"><Link to="/payment-status">Contributions</Link></li>
+                </>
+              ) : (
+                <>
+                  <li className="mb-2"><Link to="/member/login">Member Login</Link></li>
+                  <li className="mb-2"><Link to="/member/register">Join Association</Link></li>
+                  <li className="mb-2"><Link to="/admin/login">Admin Sign In</Link></li>
+                </>
+              )}
             </ul>
           </Col>
 
           {/* ── Contact ── */}
           <Col xs={12} md={4}>
             <h5>Contact Us</h5>
-            <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: '0.88rem', lineHeight: 1.8 }}>
+            <div style={{ color: '#E2DFD6', fontSize: '0.89rem', lineHeight: 1.8 }}>
               <div className="d-flex align-items-start gap-2 mb-2">
-                <FaMapMarkerAlt className="mt-1 flex-shrink-0" style={{ color: '#dfb74c' }} />
+                <FaMapMarkerAlt className="mt-1 flex-shrink-0" style={{ color: 'var(--brand-gold)' }} aria-hidden="true" />
                 <span>
                   Sri Jayeandra Saraswathy Road, Jayeandrapuri, Villupuram — 605 601
                 </span>
               </div>
               <div className="d-flex align-items-center gap-2 mb-2">
-                <FaPhoneAlt style={{ color: '#dfb74c' }} />
-                <a href="tel:+919944759759" style={{ color: 'rgba(255,255,255,0.85)', textDecoration: 'none' }}>
+                <FaPhoneAlt style={{ color: 'var(--brand-gold)' }} aria-hidden="true" />
+                <a href="tel:+919944759759" style={{ color: '#F5F3ED', textDecoration: 'none' }}>
                   +91 99447 59759
                 </a>
               </div>
               <div className="d-flex align-items-center gap-2">
-                <FaEnvelope style={{ color: '#06b6d4' }} />
-                <a href="mailto:office@sjsv.in" style={{ color: 'rgba(255,255,255,0.85)', textDecoration: 'none' }}>
+                <FaEnvelope style={{ color: 'var(--brand-gold)' }} aria-hidden="true" />
+                <a href="mailto:office@sjsv.in" style={{ color: '#F5F3ED', textDecoration: 'none' }}>
                   office@sjsv.in
                 </a>
               </div>
@@ -95,7 +112,7 @@ export default function Footer() {
         </Row>
 
         <div className="footer-bottom">
-          <p className="mb-0 text-muted">
+          <p className="mb-0" style={{ color: '#CBD5E1' }}>
             &copy; {year} Jayeandra Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.
             <span className="d-block d-sm-inline"> | Built with pride for our alumni fraternity.</span>
           </p>

@@ -22,6 +22,7 @@ import {
   FaBell, FaExclamationTriangle, FaRobot,
   FaCreditCard, FaWallet, FaReceipt
 } from 'react-icons/fa';
+import { formatDate } from '../../utils/formatters';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
@@ -37,8 +38,8 @@ function AdminStatCard({ icon, label, value, color, subtitle }) {
         className="mx-auto mb-2 mb-sm-3"
         style={{
           width: 48, height: 48, borderRadius: 12,
-          background: `${color}18`,
-          border: `1px solid ${color}35`,
+          background: `${color}14`,
+          border: `1px solid ${color}33`,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           color, fontSize: '1.35rem'
         }}
@@ -46,12 +47,12 @@ function AdminStatCard({ icon, label, value, color, subtitle }) {
         {icon}
       </div>
       <div>
-        <div className="tabular-nums" style={{ fontSize: 'clamp(1.35rem, 3.2vw, 1.8rem)', fontWeight: 800, color: '#f8fafc', lineHeight: 1.15 }}>
+        <div className="tabular-nums" style={{ fontSize: 'clamp(1.35rem, 3.2vw, 1.8rem)', fontWeight: 800, color: 'var(--brand-navy)', lineHeight: 1.15 }}>
           {value}
         </div>
-        <div className="fw-semibold mt-1" style={{ color: '#cbd5e1', fontSize: '0.84rem' }}>{label}</div>
+        <div className="fw-semibold mt-1" style={{ color: 'var(--text-primary)', fontSize: '0.84rem' }}>{label}</div>
         {subtitle && (
-          <div className="text-truncate mt-1" style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+          <div className="text-truncate mt-1" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
             {subtitle}
           </div>
         )}
@@ -101,9 +102,9 @@ export default function Dashboard() {
         datasets: [{
           label: 'Collections (₹)',
           data: data.map((d) => d.total),
-          backgroundColor: 'rgba(245, 158, 11, 0.8)',
-          hoverBackgroundColor: '#f59e0b',
-          borderColor: '#d97706',
+          backgroundColor: 'rgba(118, 43, 55, 0.85)',
+          hoverBackgroundColor: '#172B46',
+          borderColor: '#762B37',
           borderWidth: 1.5,
           borderRadius: 8,
         }],
@@ -172,10 +173,10 @@ export default function Dashboard() {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: '#1f293d',
-        titleColor: '#f59e0b',
-        bodyColor: '#fff',
-        borderColor: '#374151',
+        backgroundColor: '#172B46',
+        titleColor: '#DFC98E',
+        bodyColor: '#FFFFFF',
+        borderColor: '#C3A15C',
         borderWidth: 1,
         padding: 12,
         callbacks: {
@@ -187,13 +188,13 @@ export default function Dashboard() {
       y: {
         beginAtZero: true,
         ticks: {
-          color: '#94a3b8',
+          color: '#434B56',
           callback: (v) => `₹${v}`
         },
-        grid: { color: 'rgba(255,255,255,0.06)' },
+        grid: { color: 'rgba(23, 43, 70, 0.08)' },
       },
       x: {
-        ticks: { color: '#94a3b8', font: { size: 11 } },
+        ticks: { color: '#434B56', font: { size: 11 } },
         grid: { display: false }
       },
     },
@@ -206,97 +207,97 @@ export default function Dashboard() {
       headerSubtitle={`Overview & collection metrics for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`}
       headerActions={
         <div className="d-flex flex-wrap gap-2">
-          <Button as={Link} to="/admin/members" variant="outline-warning" className="px-3 py-2 btn-sm fw-semibold d-inline-flex align-items-center gap-2" style={{ minHeight: 38 }}>
+          <Button as={Link} to="/admin/members" className="btn-academic-outline px-3 py-2 btn-sm fw-semibold d-inline-flex align-items-center gap-2" style={{ minHeight: 38 }}>
             <FaUserPlus /> Add Member
           </Button>
-          <Button as={Link} to="/admin/payments" className="hero-btn-primary px-3 py-2 btn-sm d-inline-flex align-items-center gap-2" style={{ minHeight: 38 }}>
+          <Button as={Link} to="/admin/payments" className="btn-academic-gold px-3 py-2 btn-sm d-inline-flex align-items-center gap-2" style={{ minHeight: 38 }}>
             <FaMoneyBillWave /> Manage Payments
           </Button>
         </div>
       }
     >
-        {loading ? (
-          <div className="ui-empty-state">
-            <Spinner animation="border" variant="warning" />
-            <p className="mt-2 mb-0 small text-muted">Loading association metrics...</p>
-          </div>
-        ) : (
-          <>
-            {/* ── Weekly Due Countdown & Email Reminder Callout ── */}
-            <div
-              className="dark-card p-3 p-sm-4 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
-              style={{
-                borderColor: weekSchedule.isEndingSoon && pendingCurrentWeekMembers.length > 0
-                  ? 'rgba(239, 68, 68, 0.5)'
-                  : 'rgba(245, 158, 11, 0.35)',
-                background: weekSchedule.isEndingSoon && pendingCurrentWeekMembers.length > 0
-                  ? 'rgba(127, 29, 29, 0.16)'
-                  : '#111827',
-              }}
-            >
-              <div className="d-flex align-items-start gap-3">
-                <div
-                  className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-1"
-                  style={{
-                    width: 40,
-                    height: 40,
-                    background: weekSchedule.isEndingSoon ? 'rgba(239, 68, 68, 0.2)' : 'rgba(56, 189, 248, 0.15)',
-                    color: weekSchedule.isEndingSoon ? '#f87171' : '#38bdf8',
-                  }}
-                >
-                  {weekSchedule.isEndingSoon ? <FaExclamationTriangle size={18} /> : <FaBell size={18} />}
-                </div>
-                <div>
-                  <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-                    <span className="fw-bold text-white">
-                      {weekSchedule.currentWeek.label} Weekly Due ({weekSchedule.currentWeek.rangeLabel})
-                    </span>
-                    <Badge bg={weekSchedule.isEndingSoon ? 'danger' : 'warning'} text={weekSchedule.isEndingSoon ? 'white' : 'dark'}>
-                      {weekSchedule.daysRemaining === 0
-                        ? 'Ends TODAY'
-                        : `${weekSchedule.daysRemaining} day${weekSchedule.daysRemaining > 1 ? 's' : ''} left`}
+      {loading ? (
+        <div className="ui-empty-state">
+          <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
+          <p className="mt-2 mb-0 small" style={{ color: 'var(--text-muted)' }}>Loading association metrics…</p>
+        </div>
+      ) : (
+        <>
+          {/* ── Weekly Due Countdown & Email Reminder Callout ── */}
+          <div
+            className="surface-card p-3 p-sm-4 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
+            style={{
+              borderColor: weekSchedule.isEndingSoon && pendingCurrentWeekMembers.length > 0
+                ? 'rgba(180, 35, 24, 0.45)'
+                : 'rgba(195, 161, 92, 0.55)',
+              background: weekSchedule.isEndingSoon && pendingCurrentWeekMembers.length > 0
+                ? '#FEF2F2'
+                : '#FFFFFF',
+            }}
+          >
+            <div className="d-flex align-items-start gap-3">
+              <div
+                className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-1"
+                style={{
+                  width: 40,
+                  height: 40,
+                  background: weekSchedule.isEndingSoon ? 'rgba(180, 35, 24, 0.12)' : 'rgba(23, 43, 70, 0.08)',
+                  color: weekSchedule.isEndingSoon ? 'var(--status-danger)' : 'var(--brand-navy)',
+                }}
+              >
+                {weekSchedule.isEndingSoon ? <FaExclamationTriangle size={18} /> : <FaBell size={18} />}
+              </div>
+              <div>
+                <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
+                  <span className="fw-bold" style={{ color: 'var(--brand-navy)' }}>
+                    {weekSchedule.currentWeek.label} Weekly Due ({weekSchedule.currentWeek.rangeLabel})
+                  </span>
+                  <Badge bg={weekSchedule.isEndingSoon ? 'danger' : 'warning'} text={weekSchedule.isEndingSoon ? 'white' : 'dark'}>
+                    {weekSchedule.daysRemaining === 0
+                      ? 'Ends TODAY'
+                      : `${weekSchedule.daysRemaining} day${weekSchedule.daysRemaining > 1 ? 's' : ''} left`}
+                  </Badge>
+                  {autoEmailStatus && (
+                    <Badge
+                      bg={
+                        autoEmailStatus.status === 'dispatched_server' ||
+                          autoEmailStatus.status === 'dispatched_emailjs' ||
+                          autoEmailStatus.status === 'up_to_date'
+                          ? 'success'
+                          : 'light'
+                      }
+                      text={autoEmailStatus.status === 'dispatched_server' || autoEmailStatus.status === 'dispatched_emailjs' || autoEmailStatus.status === 'up_to_date' ? 'white' : 'dark'}
+                      className="border"
+                      style={{ fontSize: '0.7rem' }}
+                    >
+                      {autoEmailStatus.sentCount > 0 ? (
+                        <><FaRobot className="me-1" /> Auto-Sent {autoEmailStatus.sentCount}</>
+                      ) : autoEmailStatus.status === 'up_to_date' ? (
+                        <><FaRobot className="me-1" /> Auto-Emails Up To Date</>
+                      ) : (
+                        <><FaRobot className="me-1" /> Auto-Scheduler Ready</>
+                      )}
                     </Badge>
-                    {autoEmailStatus && (
-                      <Badge
-                        bg={
-                          autoEmailStatus.status === 'dispatched_server' ||
-                            autoEmailStatus.status === 'dispatched_emailjs' ||
-                            autoEmailStatus.status === 'up_to_date'
-                            ? 'success'
-                            : 'info'
-                        }
-                        text={autoEmailStatus.status === 'awaiting_provider_setup' ? 'dark' : 'white'}
-                        style={{ fontSize: '0.7rem' }}
-                      >
-                        {autoEmailStatus.sentCount > 0 ? (
-                          <><FaRobot className="me-1" /> Auto-Sent {autoEmailStatus.sentCount}</>
-                        ) : autoEmailStatus.status === 'up_to_date' ? (
-                          <><FaRobot className="me-1" /> Auto-Emails Up To Date</>
-                        ) : (
-                          <><FaRobot className="me-1" /> Auto-Scheduler Ready</>
-                        )}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="small" style={{ color: '#94a3b8' }}>
-                    <strong>{pendingCurrentWeekMembers.length}</strong> active member(s) haven't cleared {weekSchedule.currentWeek.label} (₹25) yet
-                    {weekSchedule.isEndingSoon
-                      ? ' — within 2-day auto-reminder window!'
-                      : ` • 2-day auto-reminder opens ${weekSchedule.warningStartsLabel}.`}
-                  </div>
+                  )}
                 </div>
               </div>
-              <Button
-                as={Link}
-                to="/admin/payments"
-                variant={weekSchedule.isEndingSoon ? 'danger' : 'outline-warning'}
-                size="sm"
-                className="px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 flex-shrink-0"
-                style={{ minHeight: 38 }}
-              >
-                <FaRobot /> Auto-Email &amp; Payments →
-              </Button>
+              <div className="small" style={{ color: '#94a3b8' }}>
+                <strong>{pendingCurrentWeekMembers.length}</strong> active member(s) haven't cleared {weekSchedule.currentWeek.label} (₹25) yet
+                {weekSchedule.isEndingSoon
+                  ? ' — within 2-day auto-reminder window!'
+                  : ` • 2-day auto-reminder opens ${weekSchedule.warningStartsLabel}.`}
+              </div>
             </div>
+            <Button
+              as={Link}
+              to="/admin/payments"
+              variant={weekSchedule.isEndingSoon ? 'danger' : 'outline-warning'}
+              size="sm"
+              className="rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 flex-shrink-0"
+            >
+              <FaRobot /> Auto-Email &amp; Payments →
+            </Button>
+          </div>
 
           {/* ── Stat Cards Grid (6 Required Cards) ── */}
           <Row className="g-2 g-sm-3 mb-4">
@@ -305,7 +306,7 @@ export default function Dashboard() {
                 icon={<FaUsers />}
                 label="Total Members"
                 value={totalMembersCount}
-                color="#f59e0b"
+                color="#172B46"
                 subtitle="Enrolled roster"
               />
             </Col>
@@ -315,7 +316,7 @@ export default function Dashboard() {
                 icon={<FaUserCheck />}
                 label="Active Members"
                 value={totalActiveMembers}
-                color="#38bdf8"
+                color="#34463C"
                 subtitle="Active contributors"
               />
             </Col>
@@ -325,7 +326,7 @@ export default function Dashboard() {
                 icon={<FaMoneyBillWave />}
                 label="Total Contributions"
                 value={`₹${totalCollectedAllTime.toLocaleString()}`}
-                color="#10b981"
+                color="#2D6A4F"
                 subtitle={`₹${collectedThisMonth.toLocaleString()} this month`}
               />
             </Col>
@@ -335,7 +336,7 @@ export default function Dashboard() {
                 icon={<FaCreditCard />}
                 label="Total Online Payments"
                 value={`₹${totalOnlinePayments.toLocaleString()}`}
-                color="#6366f1"
+                color="#1D4ED8"
                 subtitle={`${capturedTxs.length} verified Razorpay txns`}
               />
             </Col>
@@ -345,7 +346,7 @@ export default function Dashboard() {
                 icon={<FaWallet />}
                 label="Manual Cash Collections"
                 value={`₹${totalManualCollections.toLocaleString()}`}
-                color="#dfb74c"
+                color="#9C7A33"
                 subtitle="Offline / Admin marked"
               />
             </Col>
@@ -355,7 +356,7 @@ export default function Dashboard() {
                 icon={<FaClock />}
                 label="Pending Contributions"
                 value={`₹${pendingThisMonth.toLocaleString()}`}
-                color="#f97316"
+                color="#762B37"
                 subtitle={`${pendingCurrentWeekMembers.length} pending current week`}
               />
             </Col>
@@ -364,15 +365,18 @@ export default function Dashboard() {
           {/* ── Charts & Recent Activity Row ── */}
           <Row className="g-3 g-md-4">
             <Col lg={8}>
-              <div className="dark-card p-3 p-sm-4 h-100">
+              <div className="surface-card p-3 p-sm-4 h-100">
                 <div className="d-flex justify-content-between align-items-center mb-3 mb-sm-4 flex-wrap gap-2">
                   <div>
-                    <h5 className="fw-bold text-white mb-1" style={{ fontSize: 'clamp(1rem, 2.5vw, 1.15rem)' }}>
-                      <FaChartLine className="text-warning me-2" />Monthly Collections
+                    <h5 className="fw-bold mb-1" style={{ fontSize: 'clamp(1rem, 2.5vw, 1.15rem)', color: 'var(--brand-navy)' }}>
+                      <FaChartLine className="me-2" style={{ color: 'var(--brand-maroon)' }} />Monthly Collections
                     </h5>
-                    <small style={{ color: '#94a3b8' }}>Real-time alumni collection trends</small>
+                    <small style={{ color: 'var(--text-muted)' }}>Real-time alumni collection trends</small>
                   </div>
-                  <span className="badge px-3 py-1 rounded-pill" style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }}>
+                  <span
+                    className="badge px-3 py-1 rounded-pill"
+                    style={{ background: 'rgba(195, 161, 92, 0.18)', color: 'var(--brand-navy)', fontWeight: 700 }}
+                  >
                     ₹100 / Member
                   </span>
                 </div>
@@ -381,8 +385,8 @@ export default function Dashboard() {
                   {chartData ? (
                     <Bar data={chartData} options={chartOptions} />
                   ) : (
-                    <div className="d-flex align-items-center justify-content-center h-100" style={{ color: '#94a3b8' }}>
-                      Loading chart metrics...
+                    <div className="d-flex align-items-center justify-content-center h-100" style={{ color: 'var(--text-muted)' }}>
+                      Loading chart metrics…
                     </div>
                   )}
                 </div>
@@ -390,12 +394,12 @@ export default function Dashboard() {
             </Col>
 
             <Col lg={4}>
-              <div className="dark-card p-3 p-sm-4 h-100">
+              <div className="surface-card p-3 p-sm-4 h-100">
                 <div className="d-flex justify-content-between align-items-center mb-3">
-                  <h5 className="fw-bold text-white mb-0 d-inline-flex align-items-center gap-2" style={{ fontSize: 'clamp(1rem, 2.5vw, 1.15rem)' }}>
-                    <FaClock className="text-warning" /> Recent Payments
+                  <h5 className="fw-bold mb-0 d-inline-flex align-items-center gap-2" style={{ fontSize: 'clamp(1rem, 2.5vw, 1.15rem)', color: 'var(--brand-navy)' }}>
+                    <FaClock style={{ color: 'var(--brand-maroon)' }} /> Recent Payments
                   </h5>
-                  <Link to="/admin/transactions" className="small text-warning text-decoration-none fw-semibold d-inline-flex align-items-center gap-1">
+                  <Link to="/admin/transactions" className="small text-decoration-none fw-semibold d-inline-flex align-items-center gap-1" style={{ color: 'var(--brand-maroon)' }}>
                     <FaReceipt size={12} /> Txn History →
                   </Link>
                 </div>
@@ -408,24 +412,21 @@ export default function Dashboard() {
                 ) : (
                   <div className="d-flex flex-column gap-2 overflow-auto" style={{ maxHeight: 260 }}>
                     {recentPayments.map((p) => {
-                      const paidDate = p.paidDate?.toDate
-                        ? p.paidDate.toDate().toLocaleDateString('en-IN')
-                        : '—';
+                      const paidDate = formatDate(p.paidDate);
                       return (
                         <div
                           key={p.id}
-                          className="p-2 px-3 rounded-3 d-flex align-items-center justify-content-between"
-                          style={{ background: '#0b101c', border: '1px solid #1f293d' }}
+                          className="ui-surface-subcard p-2 px-3 rounded-3 d-flex align-items-center justify-content-between"
                         >
                           <div className="overflow-hidden me-2">
-                            <div className="fw-semibold text-white text-truncate small">
+                            <div className="fw-semibold text-truncate small" style={{ color: 'var(--brand-navy)' }}>
                               {p.memberName || p.memberId}
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                               {MONTH_NAMES[(p.month || 1) - 1]} {p.year} • {paidDate}
                             </div>
                           </div>
-                          <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 small fw-bold flex-shrink-0">
+                          <span className="badge-paid px-2 py-1 small fw-bold flex-shrink-0 tabular-nums">
                             +₹{p.amount || 100}
                           </span>
                         </div>
@@ -436,7 +437,6 @@ export default function Dashboard() {
               </div>
             </Col>
           </Row>
-
         </>
       )}
     </AdminShell>

@@ -65,8 +65,7 @@ export default function Reports() {
       headerSubtitle="Annual monthly collection breakdown and CSV audit logs"
       headerActions={
         <Button
-          variant="outline-warning"
-          className="d-inline-flex align-items-center gap-2 px-3 py-2 btn-sm fw-semibold"
+          className="btn-academic-outline d-inline-flex align-items-center gap-2 px-3 py-2 btn-sm fw-semibold"
           style={{ minHeight: 38 }}
           onClick={exportCSV}
         >
@@ -75,39 +74,38 @@ export default function Reports() {
       }
     >
       {/* ── Filters ── */}
-      <div className="dark-card p-3 p-sm-4 mb-4">
+      <div className="surface-card p-3 p-sm-4 mb-4">
         <Row className="g-3 align-items-end">
           <Col xs={12} md={4}>
-            <Form.Label className="fw-semibold small text-white">Select Financial Year</Form.Label>
+            <Form.Label className="fw-semibold small">Select Financial Year</Form.Label>
             <Form.Select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              style={{ background: '#0b101c', borderColor: '#1f293d', color: '#f3f4f6' }}
             >
               {years.map((y) => <option key={y} value={y}>{y}</option>)}
             </Form.Select>
           </Col>
           <Col xs={12} md={8} className="text-start text-md-end">
-            <div className="d-inline-block p-3 px-4 rounded-3 w-100 w-sm-auto" style={{ background: 'var(--bg-input)', border: '1px solid var(--border-navy)' }}>
-              <div className="small" style={{ color: '#94a3b8' }}>Total {selectedYear} Collection</div>
-              <div className="fs-3 fw-bold tabular-nums text-gold-gradient">₹{totalYearCollections.toLocaleString()}</div>
+            <div className="ui-surface-subcard d-inline-block p-3 px-4 rounded-3 w-100 w-sm-auto">
+              <div className="small" style={{ color: 'var(--text-muted)' }}>Total {selectedYear} Collection</div>
+              <div className="fs-3 fw-bold tabular-nums" style={{ color: 'var(--brand-navy)' }}>₹{totalYearCollections.toLocaleString()}</div>
             </div>
           </Col>
         </Row>
       </div>
 
       {/* ── Report Table ── */}
-      <div className="dark-card overflow-hidden">
-        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <span className="fw-bold text-white small">Annual Summary — {selectedYear}</span>
-          <small style={{ color: '#94a3b8' }}>12-Month aggregation ledger</small>
+      <div className="surface-card">
+        <div className="ui-table-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span className="fw-bold text-white" style={{ fontSize: '0.96rem' }}>Annual Summary — {selectedYear}</span>
+          <small>12-Month aggregation ledger</small>
         </div>
         {loading ? (
           <div className="text-center py-5">
-            <Spinner animation="border" variant="warning" />
+            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
           </div>
         ) : (
-          <div className="table-responsive">
+          <div className="table-responsive ui-table-scroll">
             <Table hover className="table-dark-custom mb-0">
               <thead>
                 <tr>
@@ -120,23 +118,26 @@ export default function Reports() {
               <tbody>
                 {monthlyReport.map((r, i) => (
                   <tr key={i}>
-                    <td className="fw-semibold text-white" style={{ whiteSpace: 'nowrap' }}>{r.month} {selectedYear}</td>
+                    <td className="fw-semibold" style={{ whiteSpace: 'nowrap', color: 'var(--brand-navy)' }}>{r.month} {selectedYear}</td>
                     <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
-                      <span className="badge px-3 py-1 rounded-pill" style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }}>
+                      <span
+                        className="badge px-3 py-1 rounded-pill tabular-nums"
+                        style={{ background: 'rgba(195, 161, 92, 0.2)', color: 'var(--brand-navy)', fontWeight: 700 }}
+                      >
                         {r.paidCount}
                       </span>
                     </td>
-                    <td className="text-center small" style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>₹100 / member</td>
-                    <td className="text-end pe-3 pe-sm-4 fw-bold text-success" style={{ whiteSpace: 'nowrap' }}>₹{r.amount.toLocaleString()}</td>
+                    <td className="text-center small tabular-nums" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>₹100 / member</td>
+                    <td className="text-end pe-3 pe-sm-4 fw-bold tabular-nums" style={{ whiteSpace: 'nowrap', color: 'var(--brand-forest)' }}>₹{r.amount.toLocaleString()}</td>
                   </tr>
                 ))}
-                <tr style={{ background: '#0a0f1d', borderTop: '2px solid #1f293d' }}>
-                  <td className="fw-bolder text-white" style={{ whiteSpace: 'nowrap' }}>Full Year Cumulative</td>
-                  <td className="text-center fw-bold text-warning" style={{ whiteSpace: 'nowrap' }}>
+                <tr style={{ background: 'var(--bg-ivory-soft)', borderTop: '2px solid var(--border-input)' }}>
+                  <td className="fw-bolder" style={{ whiteSpace: 'nowrap', color: 'var(--brand-navy)' }}>Full Year Cumulative</td>
+                  <td className="text-center fw-bold tabular-nums" style={{ whiteSpace: 'nowrap', color: 'var(--brand-maroon)' }}>
                     {monthlyReport.reduce((acc, r) => acc + r.paidCount, 0)} contributions
                   </td>
                   <td></td>
-                  <td className="text-end pe-3 pe-sm-4 fw-bolder text-gold-gradient fs-5" style={{ whiteSpace: 'nowrap' }}>
+                  <td className="text-end pe-3 pe-sm-4 fw-bolder fs-5 tabular-nums" style={{ whiteSpace: 'nowrap', color: 'var(--brand-navy)' }}>
                     ₹{totalYearCollections.toLocaleString()}
                   </td>
                 </tr>

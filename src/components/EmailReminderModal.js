@@ -217,23 +217,16 @@ export default function EmailReminderModal({
   const cronDeployCmd = 'supabase functions deploy auto-weekly-emails';
 
   return (
-    <Modal
-      show={show}
-      onHide={sending ? undefined : onHide}
-      centered
-      size="lg"
-      contentClassName="dark-card text-white border"
-      style={{ borderColor: '#1f293d' }}
-    >
-      <Modal.Header
-        closeButton={!sending}
-        closeVariant="white"
-        style={{ borderColor: '#1f293d', background: '#0b101c' }}
-      >
+    <Modal show={show} onHide={sending ? undefined : onHide} centered size="lg">
+      <Modal.Header closeButton={!sending} closeVariant="white">
         <Modal.Title className="fw-bold fs-5 text-white d-flex align-items-center gap-2 flex-wrap">
-          <FaRobot style={{ color: '#dfb74c' }} />
+          <FaRobot style={{ color: 'var(--brand-gold)' }} />
           <span>Automatic Weekly Email Scheduler</span>
-          <Badge bg={autoSettings.autoEnabled ? (config.isConfigured ? 'success' : 'warning') : 'secondary'} text={autoSettings.autoEnabled && !config.isConfigured ? 'dark' : 'white'} style={{ fontSize: '0.72rem' }}>
+          <Badge
+            bg={autoSettings.autoEnabled ? (config.isConfigured ? 'success' : 'warning') : 'secondary'}
+            text={autoSettings.autoEnabled && !config.isConfigured ? 'dark' : 'white'}
+            style={{ fontSize: '0.72rem' }}
+          >
             {!autoSettings.autoEnabled
               ? 'Paused'
               : config.isConfigured
@@ -243,20 +236,20 @@ export default function EmailReminderModal({
         </Modal.Title>
       </Modal.Header>
 
-      <Modal.Body style={{ background: '#0d121c' }} className="p-3 p-sm-4">
+      <Modal.Body className="p-3 p-sm-4">
         {/* ── Master Automation Toggle & Rules ── */}
         <div
           className="p-3 rounded-3 mb-3 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2"
           style={{
-            background: autoSettings.autoEnabled ? 'rgba(16, 185, 129, 0.08)' : '#080b12',
-            border: autoSettings.autoEnabled ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid #1e293b',
+            background: autoSettings.autoEnabled ? '#E8F1EC' : 'var(--bg-ivory-soft)',
+            border: autoSettings.autoEnabled ? '1px solid rgba(52, 70, 60, 0.35)' : '1px solid var(--border-card)',
           }}
         >
           <div className="small">
-            <div className="fw-bold text-white mb-1">
+            <div className="fw-bold mb-1" style={{ color: 'var(--brand-navy)' }}>
               Zero Manual Work — Automatic Schedule Rules
             </div>
-            <div className="text-muted">
+            <div style={{ color: 'var(--text-muted)' }}>
               • <strong>Week Open Email:</strong> Auto-sent when W1 (1st), W2 (8th), W3 (15th), W4 (22nd) open.<br />
               • <strong>2-Day Pending Reminder:</strong> Auto-sent <strong>2 days before week ends</strong> strictly to unpaid members.<br />
               • <strong>Smart Deduplication:</strong> Full ₹100 payers &amp; already-notified members are automatically skipped.
@@ -269,12 +262,12 @@ export default function EmailReminderModal({
               label={autoSettings.autoEnabled ? 'Auto-Send ON' : 'Auto-Send OFF'}
               checked={autoSettings.autoEnabled}
               onChange={(e) => handleToggleAuto(e.target.checked)}
-              className="fw-bold text-white small"
+              className="fw-bold small"
+              style={{ color: 'var(--brand-navy)' }}
             />
             <Button
               size="sm"
-              variant="outline-info"
-              className="px-2 py-1 d-inline-flex align-items-center gap-1"
+              className="btn-academic-outline px-2 py-1 d-inline-flex align-items-center gap-1"
               style={{ fontSize: '0.75rem' }}
               onClick={() => setShowSetup((prev) => !prev)}
             >
@@ -313,9 +306,12 @@ export default function EmailReminderModal({
 
         {/* ── Setup Section (EmailJS + Optional 24/7 Server Cron) ── */}
         {showSetup && (
-          <div className="p-3 rounded-3 mb-3" style={{ background: '#080b12', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
+          <div
+            className="ui-surface-subcard p-3 rounded-3 mb-3"
+            style={{ borderColor: 'rgba(23, 43, 70, 0.25)' }}
+          >
             <div className="d-flex justify-content-between align-items-center mb-2">
-              <div className="fw-bold text-info small">Option 1: One-Time EmailJS Setup (Auto-Sends on Admin Portal Open)</div>
+              <div className="fw-bold small" style={{ color: 'var(--brand-navy)' }}>Option 1: One-Time EmailJS Setup (Auto-Sends on Admin Portal Open)</div>
               {config.isConfigured && (
                 <Button variant="link" size="sm" className="text-danger p-0 small" onClick={handleClearConfig}>
                   Reset Keys
@@ -328,7 +324,7 @@ export default function EmailReminderModal({
             <Form onSubmit={handleSaveConfig} className="mb-3">
               <Row className="g-2 mb-2">
                 <Col xs={12} sm={4}>
-                  <Form.Label className="small text-muted mb-1">Public Key</Form.Label>
+                  <Form.Label className="small mb-1" style={{ color: 'var(--text-muted)' }}>Public Key</Form.Label>
                   <Form.Control
                     size="sm"
                     placeholder="e.g. XyZ123AbC..."
@@ -337,7 +333,7 @@ export default function EmailReminderModal({
                   />
                 </Col>
                 <Col xs={12} sm={4}>
-                  <Form.Label className="small text-muted mb-1">Service ID</Form.Label>
+                  <Form.Label className="small mb-1" style={{ color: 'var(--text-muted)' }}>Service ID</Form.Label>
                   <Form.Control
                     size="sm"
                     placeholder="e.g. service_gmail123"
@@ -346,7 +342,7 @@ export default function EmailReminderModal({
                   />
                 </Col>
                 <Col xs={12} sm={4}>
-                  <Form.Label className="small text-muted mb-1">Template ID</Form.Label>
+                  <Form.Label className="small mb-1" style={{ color: 'var(--text-muted)' }}>Template ID</Form.Label>
                   <Form.Control
                     size="sm"
                     placeholder="e.g. template_due456"
@@ -356,32 +352,38 @@ export default function EmailReminderModal({
                 </Col>
               </Row>
               <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-                <small className="text-muted" style={{ fontSize: '0.72rem' }}>
+                <small style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                   Template fields: To=<code>{'{{to_email}}'}</code>, Subject=<code>{'{{subject}}'}</code>, Body=<code>{'{{message}}'}</code>
                 </small>
-                <Button type="submit" variant="info" size="sm" className="fw-bold flex-shrink-0">
+                <Button type="submit" className="btn-academic-gold flex-shrink-0" size="sm">
                   Save &amp; Activate Auto-Email
                 </Button>
               </div>
             </Form>
 
-            <div className="pt-2 border-top border-secondary border-opacity-25 small">
-              <div className="fw-bold text-warning mb-1 d-flex align-items-center gap-1">
+            <div className="pt-2 border-top small">
+              <div className="fw-bold mb-1 d-flex align-items-center gap-1" style={{ color: 'var(--brand-maroon)' }}>
                 <FaServer /> Option 2: 24/7 Background Cron (Sends at 9:00 AM IST Even When Browser is Closed)
               </div>
-              <p className="text-muted mb-2" style={{ fontSize: '0.75rem' }}>
+              <p className="mb-2" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                 Run <code>supabase/sql/add_auto_email_scheduler.sql</code> in Supabase SQL Editor and deploy <code>auto-weekly-emails</code> Edge Function (supports Resend API or EmailJS secrets):
               </p>
-              <div className="d-flex align-items-center justify-content-between gap-2 p-2 rounded mb-1" style={{ background: '#05070b' }}>
-                <code className="text-info text-break" style={{ fontSize: '0.72rem' }}>{cronSecretsCmd}</code>
-                <Button variant="outline-light" size="sm" onClick={() => copyText('sec', cronSecretsCmd)}>
-                  {copiedCmd === 'sec' ? <FaCheck className="text-success" /> : <FaCopy />}
+              <div
+                className="d-flex align-items-center justify-content-between gap-2 p-2 rounded mb-1"
+                style={{ background: '#F3F1EC', border: '1px solid var(--border-subtle)' }}
+              >
+                <code className="text-break" style={{ fontSize: '0.72rem', color: 'var(--brand-navy)' }}>{cronSecretsCmd}</code>
+                <Button variant="outline-secondary" size="sm" onClick={() => copyText('sec', cronSecretsCmd)}>
+                  {copiedCmd === 'sec' ? <FaCheck style={{ color: 'var(--brand-forest)' }} /> : <FaCopy />}
                 </Button>
               </div>
-              <div className="d-flex align-items-center justify-content-between gap-2 p-2 rounded" style={{ background: '#05070b' }}>
-                <code className="text-info text-break" style={{ fontSize: '0.72rem' }}>{cronDeployCmd}</code>
-                <Button variant="outline-light" size="sm" onClick={() => copyText('dep', cronDeployCmd)}>
-                  {copiedCmd === 'dep' ? <FaCheck className="text-success" /> : <FaCopy />}
+              <div
+                className="d-flex align-items-center justify-content-between gap-2 p-2 rounded"
+                style={{ background: '#F3F1EC', border: '1px solid var(--border-subtle)' }}
+              >
+                <code className="text-break" style={{ fontSize: '0.72rem', color: 'var(--brand-navy)' }}>{cronDeployCmd}</code>
+                <Button variant="outline-secondary" size="sm" onClick={() => copyText('dep', cronDeployCmd)}>
+                  {copiedCmd === 'dep' ? <FaCheck style={{ color: 'var(--brand-forest)' }} /> : <FaCopy />}
                 </Button>
               </div>
             </div>
@@ -391,33 +393,33 @@ export default function EmailReminderModal({
         {/* ── Audience Filter Summary ── */}
         <Row className="g-2 mb-3">
           <Col xs={6} sm={3}>
-            <div className="p-2 px-3 rounded-3 text-center" style={{ background: '#080b12', border: '1px solid #1e293b' }}>
-              <div className="fw-bolder fs-4 text-warning">{unsentRecipients.length}</div>
-              <div className="text-muted" style={{ fontSize: '0.73rem' }}>
+            <div className="ui-surface-subcard p-2 px-3 rounded-3 text-center">
+              <div className="fw-bolder fs-4 tabular-nums" style={{ color: 'var(--brand-maroon)' }}>{unsentRecipients.length}</div>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
                 <FaUsers className="me-1" /> Pending to Send
               </div>
             </div>
           </Col>
           <Col xs={6} sm={3}>
-            <div className="p-2 px-3 rounded-3 text-center" style={{ background: '#080b12', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-              <div className="fw-bolder fs-4 text-info">{alreadyNotifiedSkipped.length}</div>
-              <div className="text-muted" style={{ fontSize: '0.73rem' }}>
+            <div className="ui-surface-subcard p-2 px-3 rounded-3 text-center">
+              <div className="fw-bolder fs-4 tabular-nums" style={{ color: 'var(--brand-navy)' }}>{alreadyNotifiedSkipped.length}</div>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
                 Already Sent (Deduped)
               </div>
             </div>
           </Col>
           <Col xs={6} sm={3}>
-            <div className="p-2 px-3 rounded-3 text-center" style={{ background: '#080b12', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-              <div className="fw-bolder fs-4 text-success">{audience.fullPaidSkipped.length}</div>
-              <div className="text-muted" style={{ fontSize: '0.73rem' }}>
+            <div className="ui-surface-subcard p-2 px-3 rounded-3 text-center">
+              <div className="fw-bolder fs-4 tabular-nums" style={{ color: 'var(--brand-forest)' }}>{audience.fullPaidSkipped.length}</div>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
                 <FaCheckCircle className="me-1" /> Skipped (Paid ₹100)
               </div>
             </div>
           </Col>
           <Col xs={6} sm={3}>
-            <div className="p-2 px-3 rounded-3 text-center" style={{ background: '#080b12', border: '1px solid #1e293b' }}>
-              <div className="fw-bolder fs-4 text-secondary">{audience.missingEmail.length}</div>
-              <div className="text-muted" style={{ fontSize: '0.73rem' }}>
+            <div className="ui-surface-subcard p-2 px-3 rounded-3 text-center">
+              <div className="fw-bolder fs-4 tabular-nums" style={{ color: 'var(--text-subtle)' }}>{audience.missingEmail.length}</div>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
                 <FaBan className="me-1" /> Missing Email
               </div>
             </div>
@@ -445,10 +447,10 @@ export default function EmailReminderModal({
         )}
 
         {sending && (
-          <div className="p-3 rounded-3 mb-3" style={{ background: '#080b12', border: '1px solid #1e293b' }}>
+          <div className="ui-surface-subcard p-3 rounded-3 mb-3">
             <div className="d-flex justify-content-between small mb-1">
-              <span className="text-warning fw-semibold">Processing {progress.currentEmail || '...'}</span>
-              <span className="text-white">{progress.completed} / {progress.total}</span>
+              <span className="fw-semibold" style={{ color: 'var(--brand-maroon)' }}>Processing {progress.currentEmail || '…'}</span>
+              <span style={{ color: 'var(--brand-navy)' }}>{progress.completed} / {progress.total}</span>
             </div>
             <ProgressBar
               animated
@@ -461,18 +463,21 @@ export default function EmailReminderModal({
 
         {/* ── Queue & Message Preview ── */}
         {audience.recipients.length === 0 ? (
-          <div className="text-center p-4 rounded-3" style={{ background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-            <FaCheckCircle size={30} className="text-success mb-2" />
-            <div className="fw-bold text-white">No Pending Emails Right Now!</div>
-            <div className="small text-muted">
+          <div
+            className="text-center p-4 rounded-3"
+            style={{ background: '#E8F1EC', border: '1px solid rgba(52, 70, 60, 0.35)' }}
+          >
+            <FaCheckCircle size={30} className="mb-2" style={{ color: 'var(--brand-forest)' }} />
+            <div className="fw-bold" style={{ color: 'var(--brand-navy)' }}>No Pending Emails Right Now!</div>
+            <div className="small" style={{ color: 'var(--text-muted)' }}>
               All active members with email addresses have cleared {campaignType === 'due_reminder_2day' ? schedule.currentWeek.label : 'the ₹100 monthly due'}.
             </div>
           </div>
         ) : (
           <Row className="g-3">
             <Col md={5}>
-              <div className="p-3 rounded-3 h-100" style={{ background: '#080b12', border: '1px solid #1e293b' }}>
-                <div className="fw-bold small text-white mb-2">
+              <div className="ui-surface-subcard p-3 rounded-3 h-100">
+                <div className="fw-bold small mb-2" style={{ color: 'var(--brand-navy)' }}>
                   Auto-Queue ({unsentRecipients.length} pending, {alreadyNotifiedSkipped.length} sent)
                 </div>
                 <div className="d-flex flex-column gap-2 overflow-auto" style={{ maxHeight: 210 }}>
@@ -482,15 +487,15 @@ export default function EmailReminderModal({
                       <div
                         key={member.id}
                         className="p-2 rounded-2"
-                        style={{ background: '#0e1422', border: '1px solid #1f293d', fontSize: '0.78rem' }}
+                        style={{ background: '#FFFFFF', border: '1px solid var(--border-subtle)', fontSize: '0.78rem' }}
                       >
                         <div className="d-flex justify-content-between align-items-center">
-                          <span className="fw-semibold text-white text-truncate">{member.name}</span>
-                          <Badge bg={alreadySent ? 'info' : 'warning'} text="dark" style={{ fontSize: '0.68rem' }}>
+                          <span className="fw-semibold text-truncate" style={{ color: 'var(--brand-navy)' }}>{member.name}</span>
+                          <Badge bg={alreadySent ? 'success' : 'warning'} text={alreadySent ? 'white' : 'dark'} style={{ fontSize: '0.68rem' }}>
                             {alreadySent ? '✓ Sent' : `Due ₹${status.remainingMonthAmount}`}
                           </Badge>
                         </div>
-                        <div className="text-muted text-truncate">{member.email}</div>
+                        <div className="text-truncate" style={{ color: 'var(--text-muted)' }}>{member.email}</div>
                       </div>
                     );
                   })}
@@ -499,19 +504,19 @@ export default function EmailReminderModal({
             </Col>
 
             <Col md={7}>
-              <div className="p-3 rounded-3 h-100" style={{ background: '#080b12', border: '1px solid #1e293b' }}>
-                <div className="fw-bold small text-white mb-2">Automated Email Template Preview</div>
+              <div className="ui-surface-subcard p-3 rounded-3 h-100">
+                <div className="fw-bold small mb-2" style={{ color: 'var(--brand-navy)' }}>Automated Email Template Preview</div>
                 {previewSample && (
                   <>
-                    <div className="small text-muted mb-1">
-                      <strong>Subject:</strong> <span className="text-warning">{previewSample.subject}</span>
+                    <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
+                      <strong>Subject:</strong> <span style={{ color: 'var(--brand-maroon)', fontWeight: 600 }}>{previewSample.subject}</span>
                     </div>
                     <pre
                       className="mb-0 p-2 rounded-2 small"
                       style={{
-                        background: '#05070b',
-                        color: '#cbd5e1',
-                        border: '1px solid #1a2336',
+                        background: '#FFFFFF',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-subtle)',
                         whiteSpace: 'pre-wrap',
                         fontFamily: 'inherit',
                         fontSize: '0.75rem',
@@ -530,8 +535,8 @@ export default function EmailReminderModal({
 
         {/* ── Recent Automatic Dispatches ── */}
         {outboxLogs.length > 0 && (
-          <div className="mt-3 pt-2 border-top border-secondary border-opacity-25">
-            <div className="small fw-semibold text-muted mb-2 d-flex align-items-center gap-1">
+          <div className="mt-3 pt-2 border-top">
+            <div className="small fw-semibold mb-2 d-flex align-items-center gap-1" style={{ color: 'var(--text-muted)' }}>
               <FaHistory /> Recent Automatic Dispatches
             </div>
             <div className="d-flex flex-wrap gap-2">
@@ -540,9 +545,9 @@ export default function EmailReminderModal({
                   key={log.id}
                   className="badge"
                   style={{
-                    background: '#080b12',
-                    border: '1px solid #1e293b',
-                    color: '#94a3b8',
+                    background: 'var(--bg-ivory-soft)',
+                    border: '1px solid var(--border-input)',
+                    color: 'var(--brand-navy)',
                     fontSize: '0.72rem',
                     padding: '6px 9px',
                   }}
@@ -555,18 +560,18 @@ export default function EmailReminderModal({
         )}
       </Modal.Body>
 
-      <Modal.Footer style={{ borderColor: '#1f293d', background: '#0b101c' }}>
+      <Modal.Footer>
         <Button variant="outline-secondary" size="sm" disabled={sending} onClick={onHide}>
           Close
         </Button>
 
         <Button
-          className="hero-btn-primary btn-sm px-4 d-inline-flex align-items-center gap-2"
+          className="btn-academic-gold btn-sm px-4 d-inline-flex align-items-center gap-2"
           disabled={sending}
           onClick={() => handleRunAutoCheck(!config.isConfigured)}
         >
           {sending ? (
-            <><Spinner animation="border" size="sm" /> Running Auto-Check...</>
+            <><Spinner animation="border" size="sm" /> Running Auto-Check…</>
           ) : config.isConfigured ? (
             <><FaRobot /> Run Auto-Check Now</>
           ) : (

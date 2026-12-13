@@ -151,40 +151,40 @@ export default function MemberLoginPage() {
         <Container style={{ maxWidth: 480 }}>
           <div className="text-center mb-3 mb-sm-4">
             <div
-              className="rounded-circle overflow-hidden shadow-lg mx-auto mb-3"
+              className="rounded-circle overflow-hidden shadow-sm mx-auto mb-3"
               style={{
                 width: 76, height: 76,
-                border: '2px solid rgba(197, 155, 39, 0.75)',
-                background: '#07090e'
+                border: '2px solid var(--brand-gold)',
+                background: 'var(--brand-navy)'
               }}
             >
-              <img src="/logo.png" alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img src="/logo.png" alt="Jayeandra Association Crest" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
-            <h2 className="academic-title text-white mb-1" style={{ fontSize: 'clamp(1.4rem, 4vw, 1.8rem)' }}>Member Login</h2>
-            <p style={{ color: '#dfb74c', fontSize: '0.82rem', fontWeight: 500 }}>
+            <h2 className="display-heading mb-1" style={{ fontSize: 'clamp(1.4rem, 4vw, 1.8rem)', color: 'var(--brand-navy)' }}>Member Login</h2>
+            <p className="mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.84rem', fontWeight: 600 }}>
               Jayeandra Association • Sri Jayeandra Saraswathy Vidyaalayaa
             </p>
           </div>
 
-          <Card className="dark-card border-0 shadow-lg p-2 p-sm-3" style={{ border: '1px solid rgba(197, 155, 39, 0.4)' }}>
+          <Card className="surface-card border shadow-sm p-2 p-sm-3">
             <Card.Body className="p-3 p-sm-4 text-center">
               <div
                 className="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3"
-                style={{ width: 56, height: 56, background: 'rgba(245, 158, 11, 0.15)', border: '1.5px solid #f59e0b', color: '#f59e0b' }}
+                style={{ width: 56, height: 56, background: 'var(--brand-gold-soft)', border: '1.5px solid var(--brand-gold)', color: 'var(--brand-navy)' }}
               >
-                <FaShieldAlt size={26} />
+                <FaShieldAlt size={24} aria-hidden="true" />
               </div>
 
-              <h5 className="text-white fw-bold mb-2">Currently Signed In as Administrator</h5>
+              <h5 className="fw-bold mb-2" style={{ color: 'var(--brand-navy)' }}>Currently Signed In as Administrator</h5>
               <p className="text-muted small mb-3">
                 You are active in an administrator session:
                 <br />
-                <strong className="text-warning">{currentUser?.email || 'Administrator'}</strong>
+                <strong style={{ color: 'var(--brand-maroon)' }}>{currentUser?.email || 'Administrator'}</strong>
               </p>
 
-              <Alert variant="info" className="text-start small py-2 px-3 mb-3 d-flex align-items-start gap-2" style={{ background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(56, 189, 248, 0.35)', color: '#38bdf8' }}>
-                <FaInfoCircle className="flex-shrink-0 mt-1" />
-                <span>To log in as a personal alumni member, you need to sign out of the Administrator account first.</span>
+              <Alert variant="info" className="text-start small py-2 px-3 mb-3 d-flex align-items-start gap-2">
+                <FaInfoCircle className="flex-shrink-0 mt-1" aria-hidden="true" />
+                <span>To log in as a personal alumni member, please sign out of the Administrator account first.</span>
               </Alert>
 
               <div className="d-flex flex-column gap-2 mt-4">
@@ -223,41 +223,41 @@ export default function MemberLoginPage() {
         {/* Brand Header */}
         <div className="text-center mb-3 mb-sm-4">
           <div
-            className="rounded-circle overflow-hidden shadow-lg mx-auto mb-3"
+            className="rounded-circle overflow-hidden shadow-sm mx-auto mb-3"
             style={{
               width: 76, height: 76,
-              border: '2px solid rgba(197, 155, 39, 0.75)',
-              background: '#07090e'
+              border: '2px solid var(--brand-gold)',
+              background: 'var(--brand-navy)'
             }}
           >
-            <img src="/logo.png" alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src="/logo.png" alt="Jayeandra Association Crest" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
-          <h2 className="academic-title text-white mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.8rem)' }}>Member Login</h2>
-          <p style={{ color: '#dfb74c', fontSize: '0.82rem', fontWeight: 500 }}>
+          <h2 className="display-heading mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.85rem)', color: 'var(--brand-navy)' }}>Member Login</h2>
+          <p className="mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.84rem', fontWeight: 600 }}>
             Jayeandra Association • Sri Jayeandra Saraswathy Vidyaalayaa
           </p>
         </div>
 
-        <Card className="dark-card border-0 shadow-lg p-1 p-sm-3">
+        <Card className="surface-card border shadow-sm p-1 p-sm-3">
           <Card.Body className="p-3 p-sm-4">
             {configError && (
               <Alert variant="danger" className="rounded-3 p-3 small d-flex align-items-start gap-2 mb-3">
-                <FaExclamationTriangle className="flex-shrink-0 mt-1" />
+                <FaExclamationTriangle className="flex-shrink-0 mt-1" aria-hidden="true" />
                 <span>{configError}</span>
               </Alert>
             )}
 
             {promptMessage && (
-              <div className="rounded-3 py-2 px-3 small d-flex align-items-center gap-2 mb-3" style={{ background: 'rgba(223, 183, 76, 0.15)', color: '#dfb74c', border: '1px solid rgba(223, 183, 76, 0.3)' }}>
-                <FaInfoCircle className="flex-shrink-0" size={16} />
+              <Alert variant="warning" className="rounded-3 py-2 px-3 small d-flex align-items-center gap-2 mb-3">
+                <FaInfoCircle className="flex-shrink-0" size={16} aria-hidden="true" />
                 <span>{promptMessage}</span>
-              </div>
+              </Alert>
             )}
 
             {resetMessage && (
-              <Alert variant="success" className="rounded-3 p-3 small d-flex flex-column gap-2 mb-3 shadow" style={{ background: 'rgba(16, 185, 129, 0.15)', border: '1px solid #10b981', color: '#d1fae5' }}>
-                <div className="d-flex align-items-center gap-2 fw-bold text-white">
-                  <FaKey size={16} style={{ color: '#10b981' }} />
+              <Alert variant="success" className="rounded-3 p-3 small d-flex flex-column gap-2 mb-3">
+                <div className="d-flex align-items-center gap-2 fw-bold">
+                  <FaKey size={15} aria-hidden="true" />
                   <span>Password Reset Dispatched</span>
                 </div>
                 <div>{resetMessage}</div>
@@ -265,15 +265,18 @@ export default function MemberLoginPage() {
             )}
 
             <Form onSubmit={handleSubmit}>
-              <Form.Group className="mb-3">
-                <Form.Label className="fw-semibold small text-white">Registered Email Address</Form.Label>
+              <Form.Group className="mb-3" controlId="member-login-email">
+                <Form.Label className="fw-semibold small">Registered Email Address</Form.Label>
                 <div className="input-group">
                   <span className="input-group-text">
-                    <FaEnvelope style={{ color: '#dfb74c' }} />
+                    <FaEnvelope style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
                   </span>
                   <Form.Control
                     type="email"
-                    placeholder="name@example.com"
+                    name="email"
+                    autoComplete="email"
+                    spellCheck={false}
+                    placeholder="name@example.com…"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     required
@@ -281,26 +284,28 @@ export default function MemberLoginPage() {
                 </div>
               </Form.Group>
 
-              <Form.Group className="mb-2">
+              <Form.Group className="mb-2" controlId="member-login-password">
                 <div className="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
-                  <Form.Label className="fw-semibold small text-white mb-0">Password</Form.Label>
+                  <Form.Label className="fw-semibold small mb-0">Password</Form.Label>
                   <button
                     type="button"
                     onClick={handleForgotPassword}
                     disabled={resetLoading}
-                    className="btn btn-link p-0 text-decoration-none"
-                    style={{ color: '#dfb74c', fontSize: '0.8rem' }}
+                    className="btn btn-link p-0 text-decoration-none fw-semibold"
+                    style={{ color: 'var(--brand-maroon)', fontSize: '0.82rem' }}
                   >
-                    {resetLoading ? 'Sending link...' : 'Forgot Password?'}
+                    {resetLoading ? 'Sending link…' : 'Forgot Password?'}
                   </button>
                 </div>
                 <div className="input-group">
                   <span className="input-group-text">
-                    <FaLock style={{ color: '#dfb74c' }} />
+                    <FaLock style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
                   </span>
                   <Form.Control
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter password"
+                    name="password"
+                    autoComplete="current-password"
+                    placeholder="Enter your password…"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     required
@@ -309,7 +314,7 @@ export default function MemberLoginPage() {
                     type="button"
                     className="btn btn-outline-secondary"
                     onClick={() => setShowPassword(!showPassword)}
-                    style={{ borderColor: 'var(--border-navy)', color: '#94a3b8', background: 'var(--bg-input)', minWidth: 44 }}
+                    style={{ borderColor: 'var(--border-stone-strong)', color: 'var(--brand-navy)', background: 'var(--brand-ivory)', minWidth: 44 }}
                     title={showPassword ? 'Hide password' : 'Show password'}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
@@ -319,37 +324,29 @@ export default function MemberLoginPage() {
               </Form.Group>
 
               {error && (
-                <div
-                  className="rounded-3 p-3 my-3 d-flex flex-column gap-2"
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(7, 9, 14, 0.95))',
-                    border: '1.5px solid #ef4444'
-                  }}
-                >
-                  <div className="d-flex align-items-start gap-2">
-                    <FaExclamationTriangle size={18} style={{ color: '#ef4444', flexShrink: 0, marginTop: 2 }} />
-                    <div className="small text-white">{error}</div>
-                  </div>
-                </div>
+                <Alert variant="danger" className="rounded-3 p-3 my-3 small d-flex align-items-start gap-2" role="alert">
+                  <FaExclamationTriangle size={16} className="flex-shrink-0 mt-1" aria-hidden="true" />
+                  <span>{error}</span>
+                </Alert>
               )}
 
               <Button
                 type="submit"
-                className="btn-academic-gold w-100 py-3 mt-3 d-flex align-items-center justify-content-center gap-2"
+                className="btn-heritage-maroon w-100 py-3 mt-3 d-flex align-items-center justify-content-center gap-2"
                 disabled={loading}
               >
                 {loading
-                  ? <><Spinner size="sm" className="me-2" />Verifying credentials...</>
-                  : <><FaSignInAlt /> Access Member Portal</>
+                  ? <><Spinner size="sm" className="me-2" />Signing in…</>
+                  : <><FaSignInAlt aria-hidden="true" /> Access Member Portal</>
                 }
               </Button>
             </Form>
 
-            <hr className="my-3 my-sm-4" style={{ borderColor: 'rgba(255,255,255,0.08)' }} />
+            <hr className="my-3 my-sm-4" style={{ borderColor: 'var(--border-subtle)' }} />
 
             <div className="text-center">
-              <p className="small mb-2" style={{ color: '#94a3b8' }}>Don't have an association account?</p>
-              <Link to="/member/register" className="btn-academic-outline py-2 px-4 d-inline-block text-decoration-none" style={{ fontSize: '0.85rem' }}>
+              <p className="small mb-2 text-muted">Don&apos;t have an association account?</p>
+              <Link to="/member/register" className="btn-academic-outline py-2 px-4 d-inline-block text-decoration-none" style={{ fontSize: '0.86rem' }}>
                 Register as Member
               </Link>
             </div>

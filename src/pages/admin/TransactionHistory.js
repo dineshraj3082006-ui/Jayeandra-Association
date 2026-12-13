@@ -6,6 +6,7 @@ import {
   subscribeToAllPayments
 } from '../../services/paymentService';
 import { FaSearch, FaDownload, FaReceipt } from 'react-icons/fa';
+import { formatDateTime, formatINR } from '../../utils/formatters';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -96,11 +97,10 @@ export default function TransactionHistory() {
       headerSubtitle="Razorpay payment verification logs, receipts & audit trail"
       headerActions={
         <Button
-          variant="outline-warning"
+          className="btn-academic-outline"
           size="sm"
           disabled={filtered.length === 0}
-          className="rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2"
-          style={{ minHeight: 40 }}
+          style={{ minHeight: 40, borderRadius: 999 }}
           onClick={exportCsv}
         >
           <FaDownload /> Export Transactions CSV
@@ -111,46 +111,46 @@ export default function TransactionHistory() {
       <Row className="g-3 mb-4">
         <Col xs={6} md={3}>
           <div className="kpi-card">
-            <div className="text-muted small">Verified Online Txns</div>
-            <div className="fw-bold fs-3 text-success">{capturedList.length}</div>
+            <div className="small" style={{ color: 'var(--text-muted)' }}>Verified Online Txns</div>
+            <div className="fw-bold fs-3 tabular-nums" style={{ color: 'var(--brand-forest)' }}>{capturedList.length}</div>
           </div>
         </Col>
         <Col xs={6} md={3}>
           <div className="kpi-card">
-            <div className="text-muted small">Online Volume</div>
-            <div className="fw-bold fs-3" style={{ color: '#dfb74c' }}>₹{capturedVolume.toLocaleString()}</div>
+            <div className="small" style={{ color: 'var(--text-muted)' }}>Online Volume</div>
+            <div className="fw-bold fs-3 tabular-nums" style={{ color: 'var(--brand-maroon)' }}>₹{capturedVolume.toLocaleString()}</div>
           </div>
         </Col>
         <Col xs={6} md={3}>
           <div className="kpi-card">
-            <div className="text-muted small">Failed / Cancelled</div>
-            <div className="fw-bold fs-3 text-danger">{failedCount}</div>
+            <div className="small" style={{ color: 'var(--text-muted)' }}>Failed / Cancelled</div>
+            <div className="fw-bold fs-3 tabular-nums" style={{ color: 'var(--status-danger)' }}>{failedCount}</div>
           </div>
         </Col>
         <Col xs={6} md={3}>
           <div className="kpi-card">
-            <div className="text-muted small">Manual Cash Records</div>
-            <div className="fw-bold fs-3 text-info">{manualEntriesCount}</div>
+            <div className="small" style={{ color: 'var(--text-muted)' }}>Manual Cash Records</div>
+            <div className="fw-bold fs-3 tabular-nums" style={{ color: 'var(--brand-navy)' }}>{manualEntriesCount}</div>
           </div>
         </Col>
       </Row>
 
       {/* Filters */}
-      <div className="dark-card p-3 p-sm-4 mb-4">
+      <div className="surface-card p-3 p-sm-4 mb-4">
         <Row className="g-3 align-items-end">
           <Col xs={12} md={6}>
-            <Form.Label className="small text-white">Search Transactions</Form.Label>
+            <Form.Label className="small fw-semibold">Search Transactions</Form.Label>
             <InputGroup>
-              <InputGroup.Text><FaSearch className="text-warning" /></InputGroup.Text>
+              <InputGroup.Text><FaSearch style={{ color: 'var(--brand-maroon)' }} /></InputGroup.Text>
               <Form.Control
-                placeholder="Payment ID, Order ID, Member ID or Name..."
+                placeholder="Payment ID, Order ID, Member ID or Name…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </InputGroup>
           </Col>
           <Col xs={6} md={3}>
-            <Form.Label className="small text-white">Status</Form.Label>
+            <Form.Label className="small fw-semibold">Status</Form.Label>
             <Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">All Status ({transactions.length})</option>
               <option value="captured">Verified / Paid</option>
@@ -159,7 +159,7 @@ export default function TransactionHistory() {
             </Form.Select>
           </Col>
           <Col xs={6} md={3}>
-            <Form.Label className="small text-white">Sort</Form.Label>
+            <Form.Label className="small fw-semibold">Sort</Form.Label>
             <Form.Select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
               <option value="newest">Newest First</option>
               <option value="oldest">Oldest First</option>
@@ -170,16 +170,17 @@ export default function TransactionHistory() {
       </div>
 
       {/* Table */}
-      <div className="dark-card overflow-hidden">
-        <div className="ui-table-header p-3 d-flex justify-content-between align-items-center">
+      <div className="surface-card">
+        <div className="ui-table-header d-flex justify-content-between align-items-center flex-wrap gap-2">
           <span className="fw-bold text-white small d-inline-flex align-items-center gap-2">
-            <FaReceipt className="text-warning" /> Online Gateway Transaction Ledger ({filtered.length})
+            <FaReceipt style={{ color: 'var(--brand-gold)' }} /> Online Gateway Transaction Ledger ({filtered.length})
           </span>
+          <small>Verified Razorpay payments &amp; attempts</small>
         </div>
 
         {loading ? (
           <div className="text-center py-5">
-            <Spinner animation="border" variant="warning" />
+            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
           </div>
         ) : filtered.length === 0 ? (
           <div className="ui-empty-state small">
@@ -194,13 +195,12 @@ export default function TransactionHistory() {
                 return (
                   <div
                     key={`mob-tx-${tx.id || tx.razorpay_payment_id || idx}`}
-                    className="p-3 rounded-3"
-                    style={{ background: '#080c15', border: '1px solid var(--border-navy)' }}
+                    className="ui-surface-subcard p-3 rounded-3"
                   >
                     <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
                       <div className="overflow-hidden">
-                        <div className="fw-bold text-white small text-truncate">{tx.member_name || tx.member_id}</div>
-                        <code style={{ color: '#dfb74c', fontSize: '0.72rem' }}>{tx.member_id}</code>
+                        <div className="fw-bold small text-truncate" style={{ color: 'var(--brand-navy)' }}>{tx.member_name || tx.member_id}</div>
+                        <code className="ui-mono-id" style={{ color: 'var(--brand-maroon)', fontSize: '0.72rem' }}>{tx.member_id}</code>
                       </div>
                       {st === 'captured' ? (
                         <span className="badge-paid" style={{ fontSize: '0.72rem' }}>Paid</span>
@@ -211,37 +211,37 @@ export default function TransactionHistory() {
                       )}
                     </div>
                     <div className="d-flex justify-content-between align-items-center my-2">
-                      <span className="fw-bold fs-5" style={{ color: '#dfb74c' }}>₹{tx.amount}</span>
-                      <span className="small text-white">{MONTHS[(tx.month || 1) - 1]} {tx.year}</span>
+                      <span className="fw-bold fs-5 tabular-nums" style={{ color: 'var(--brand-maroon)' }}>{formatINR(tx.amount)}</span>
+                      <span className="small fw-medium" style={{ color: 'var(--brand-navy)' }}>{MONTHS[(tx.month || 1) - 1]} {tx.year}</span>
                     </div>
-                    <div className="small text-muted text-break">
-                      Payment: <code style={{ color: st === 'captured' ? '#34d399' : '#fca5a5' }}>{tx.razorpay_payment_id || '—'}</code>
+                    <div className="small text-break" style={{ color: 'var(--text-muted)' }}>
+                      Payment ID: <code className="ui-mono-id" style={{ color: st === 'captured' ? 'var(--brand-forest)' : 'var(--status-danger)' }}>{tx.razorpay_payment_id || '—'}</code>
                     </div>
                     {tx.razorpay_order_id && (
-                      <div className="small text-muted text-break">Order: <code>{tx.razorpay_order_id}</code></div>
+                      <div className="small text-break mt-1" style={{ color: 'var(--text-muted)' }}>Order ID: <code className="ui-mono-id">{tx.razorpay_order_id}</code></div>
                     )}
-                    <div className="small text-muted mt-1">
-                      {(tx.captured_at || tx.created_at) ? new Date(tx.captured_at || tx.created_at).toLocaleString('en-IN') : '—'}
+                    <div className="small mt-2" style={{ color: 'var(--text-subtle)' }}>
+                      {formatDateTime(tx.captured_at || tx.created_at)}
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Desktop Table */}
-            <div className="table-responsive d-none d-md-block">
-              <Table hover className="table-dark-custom mb-0 align-middle">
+            {/* Desktop Horizontal-Scroll Table */}
+            <div className="table-responsive ui-table-scroll d-none d-md-block">
+              <Table hover className="table-dark-custom table-ledger-wide mb-0 align-middle">
                 <thead>
                   <tr>
-                    <th className="ps-3">Payment ID</th>
-                    <th>Order ID</th>
-                    <th>Member</th>
-                    <th>Contribution Period</th>
-                    <th>Weeks Covered</th>
-                    <th>Amount</th>
-                    <th>Mode</th>
-                    <th>Status</th>
-                    <th className="pe-3">Date &amp; Time</th>
+                    <th className="ps-3" style={{ minWidth: 165 }}>Payment ID</th>
+                    <th style={{ minWidth: 165 }}>Order ID</th>
+                    <th style={{ minWidth: 145 }}>Member</th>
+                    <th style={{ minWidth: 130 }}>Period</th>
+                    <th style={{ minWidth: 120 }}>Weeks Covered</th>
+                    <th style={{ minWidth: 95 }}>Amount</th>
+                    <th style={{ minWidth: 80 }}>Mode</th>
+                    <th className="text-center" style={{ minWidth: 95 }}>Status</th>
+                    <th className="pe-3" style={{ minWidth: 165 }}>Date &amp; Time</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -250,36 +250,46 @@ export default function TransactionHistory() {
                     return (
                       <tr key={tx.id || tx.razorpay_payment_id || idx}>
                         <td className="ps-3" style={{ whiteSpace: 'nowrap' }}>
-                          <code style={{ color: st === 'captured' ? '#34d399' : '#fca5a5', fontSize: '0.78rem' }}>
+                          <code
+                            className="ui-mono-id"
+                            title={tx.razorpay_payment_id || ''}
+                            style={{ color: st === 'captured' ? 'var(--brand-forest)' : 'var(--status-danger)' }}
+                          >
                             {tx.razorpay_payment_id || '—'}
                           </code>
                         </td>
                         <td style={{ whiteSpace: 'nowrap' }}>
-                          <code className="text-muted" style={{ fontSize: '0.76rem' }}>
+                          <code
+                            className="ui-mono-id"
+                            title={tx.razorpay_order_id || ''}
+                            style={{ color: 'var(--text-muted)' }}
+                          >
                             {tx.razorpay_order_id || '—'}
                           </code>
                         </td>
                         <td>
-                          <div className="fw-semibold text-white small">{tx.member_name || tx.member_id}</div>
-                          <code style={{ color: '#dfb74c', fontSize: '0.72rem' }}>{tx.member_id}</code>
+                          <div className="fw-semibold small" style={{ color: 'var(--brand-navy)' }}>{tx.member_name || tx.member_id}</div>
+                          <code className="ui-mono-id" style={{ color: 'var(--brand-maroon)', fontSize: '0.72rem' }}>{tx.member_id}</code>
                         </td>
-                        <td className="small text-white" style={{ whiteSpace: 'nowrap' }}>
+                        <td className="small fw-medium" style={{ whiteSpace: 'nowrap', color: 'var(--brand-navy)' }}>
                           {MONTHS[(tx.month || 1) - 1]} {tx.year}
                         </td>
-                        <td className="small text-muted">
+                        <td className="small" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                           {Array.isArray(tx.week_keys) && tx.week_keys.length === 4
                             ? 'Full Month (W1–W4)'
                             : Array.isArray(tx.week_keys) && tx.week_keys.length > 0
                               ? tx.week_keys.map((k) => k.toUpperCase()).join(', ')
                               : '—'}
                         </td>
-                        <td className="fw-bold" style={{ color: '#dfb74c' }}>₹{tx.amount}</td>
-                        <td>
-                          <Badge bg={tx.mode === 'live' ? 'success' : 'info'} text={tx.mode === 'live' ? 'white' : 'dark'} style={{ fontSize: '0.7rem' }}>
+                        <td className="fw-bold tabular-nums" style={{ color: 'var(--brand-maroon)', whiteSpace: 'nowrap' }}>
+                          {formatINR(tx.amount)}
+                        </td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <Badge bg={tx.mode === 'live' ? 'success' : 'light'} text={tx.mode === 'live' ? 'white' : 'dark'} className={tx.mode === 'live' ? '' : 'border'} style={{ fontSize: '0.7rem' }}>
                             {tx.mode === 'live' ? 'LIVE' : 'TEST'}
                           </Badge>
                         </td>
-                        <td>
+                        <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
                           {st === 'captured' ? (
                             <span className="badge-paid" style={{ fontSize: '0.72rem' }}>Paid</span>
                           ) : st === 'cancelled' ? (
@@ -288,10 +298,8 @@ export default function TransactionHistory() {
                             <span className="badge-unpaid" style={{ fontSize: '0.72rem' }}>Failed</span>
                           )}
                         </td>
-                        <td className="pe-3 small text-muted" style={{ whiteSpace: 'nowrap' }}>
-                          {(tx.captured_at || tx.created_at)
-                            ? new Date(tx.captured_at || tx.created_at).toLocaleString('en-IN')
-                            : '—'}
+                        <td className="pe-3 small tabular-nums" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>
+                          {formatDateTime(tx.captured_at || tx.created_at)}
                         </td>
                       </tr>
                     );

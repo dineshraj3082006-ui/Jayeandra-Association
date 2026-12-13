@@ -4,6 +4,7 @@ import {
   Alert, Spinner, InputGroup, Modal
 } from 'react-bootstrap';
 import AdminShell from './AdminShell';
+import LoadingSpinner from '../../components/LoadingSpinner';
 import GatewaySetupModal from '../../components/GatewaySetupModal';
 import EmailReminderModal from '../../components/EmailReminderModal';
 import { subscribeToActiveMembers } from '../../services/memberService';
@@ -398,9 +399,7 @@ export default function PaymentManagement() {
           <small>Click any week (₹25) to toggle or mark full month (₹100)</small>
         </div>
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
-          </div>
+          <LoadingSpinner variant="inline" message="Loading monthly collections…" />
         ) : rows.length === 0 ? (
           <div className="ui-empty-state small">
             No active members match your filter criteria.

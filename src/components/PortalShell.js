@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { LayoutGroup, motion } from 'motion/react';
 import { FaBars, FaSignOutAlt, FaGlobe, FaShieldAlt, FaUserGraduate, FaDownload } from 'react-icons/fa';
 import { usePwa } from '../contexts/PwaContext';
+import { prefetchRoute } from '../utils/routePrefetch';
 
 /**
  * Shared responsive application shell providing a sticky desktop sidebar,
@@ -65,6 +66,8 @@ export default function PortalShell({
         <Link
           key={item.key}
           to={item.to}
+          onMouseEnter={() => prefetchRoute(item.to)}
+          onFocus={() => prefetchRoute(item.to)}
           onClick={() => isMobile && setShowMobileNav(false)}
           className={`sidebar-nav-link ${isActive ? 'active' : ''}`}
           aria-current={isActive ? 'page' : undefined}
@@ -311,6 +314,7 @@ export default function PortalShell({
                   <Link
                     key={`bot-${item.key}`}
                     to={item.to}
+                    onFocus={() => prefetchRoute(item.to)}
                     className={`portal-bottom-nav-item ${isActive ? 'active' : ''}`}
                   >
                     {inner}

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useAuth } from '../contexts/AuthContext';
 import { usePwa } from '../contexts/PwaContext';
+import { prefetchRoute } from '../utils/routePrefetch';
 import {
   FaUserGraduate, FaSignOutAlt, FaTachometerAlt,
   FaUsers, FaCalendarCheck, FaShieldAlt,
@@ -231,6 +232,7 @@ export default function PublicNavbar({
                 alt="Jayeandra Alumni Logo"
                 width={44}
                 height={44}
+                decoding="async"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             </div>
@@ -306,25 +308,31 @@ export default function PublicNavbar({
                     ? { as: Link, to: item.to }
                     : { href: item.href };
                   return (
-                    <Nav.Link
-                      key={item.key}
-                      {...linkProps}
-                      onClick={item.onClick}
-                      onMouseEnter={() => setHoveredKey(item.key)}
-                      onFocus={() => setHoveredKey(item.key)}
-                      className={`public-nav-item ${item.isActive ? 'active' : ''}`}
-                      aria-current={item.isActive ? (item.currentType || 'page') : undefined}
-                    >
-                      {showPill && <NavHighlightPill layoutId="public-nav-pill" />}
-                      <span className="position-relative z-1 d-inline-flex align-items-center gap-2">
-                        {isAuthenticated && item.key !== 'home' && item.key !== 'about' && item.key !== 'contact' && (
-                          <span style={{ color: 'var(--brand-gold)' }} aria-hidden="true">
-                            {item.icon}
-                          </span>
-                        )}
-                        <span>{item.label}</span>
-                      </span>
-                    </Nav.Link>
+                      <Nav.Link
+                        key={item.key}
+                        {...linkProps}
+                        onClick={item.onClick}
+                        onMouseEnter={() => {
+                          setHoveredKey(item.key);
+                          if (item.to) prefetchRoute(item.to);
+                        }}
+                        onFocus={() => {
+                          setHoveredKey(item.key);
+                          if (item.to) prefetchRoute(item.to);
+                        }}
+                        className={`public-nav-item ${item.isActive ? 'active' : ''}`}
+                        aria-current={item.isActive ? (item.currentType || 'page') : undefined}
+                      >
+                        {showPill && <NavHighlightPill layoutId="public-nav-pill" />}
+                        <span className="position-relative z-1 d-inline-flex align-items-center gap-2">
+                          {isAuthenticated && item.key !== 'home' && item.key !== 'about' && item.key !== 'contact' && (
+                            <span style={{ color: 'var(--brand-gold)' }} aria-hidden="true">
+                              {item.icon}
+                            </span>
+                          )}
+                          <span>{item.label}</span>
+                        </span>
+                      </Nav.Link>
                   );
                 })}
               </Nav>
@@ -338,7 +346,7 @@ export default function PublicNavbar({
                     closeMenus();
                     promptInstall();
                   }}
-                  className="btn-academic-outline nav-auth-btn text-nowrap d-inline-flex align-items-center gap-1"
+                  className="btn-nav-install nav-auth-btn text-nowrap d-inline-flex align-items-center gap-1"
                   aria-label="Install Jayeandra App"
                 >
                   <FaDownload size={12} aria-hidden="true" />
@@ -436,7 +444,7 @@ export default function PublicNavbar({
                     as={Link}
                     to="/member/register"
                     onClick={closeMenus}
-                    className="btn-academic-outline nav-auth-btn text-nowrap"
+                    className="btn-nav-ghost nav-auth-btn text-nowrap"
                   >
                     Join Association
                   </Button>
@@ -446,7 +454,7 @@ export default function PublicNavbar({
                     as={Link}
                     to="/member/login"
                     onClick={closeMenus}
-                    className="btn-academic-gold nav-auth-btn text-nowrap"
+                    className="btn-nav-primary nav-auth-btn text-nowrap"
                   >
                     <FaUserGraduate size={13} aria-hidden="true" />
                     <span>Member Login</span>

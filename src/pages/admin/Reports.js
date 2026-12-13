@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Row, Col, Table, Button, Form, Spinner } from 'react-bootstrap';
+import { Row, Col, Table, Button, Form } from 'react-bootstrap';
 import AdminShell from './AdminShell';
+import LoadingSpinner from '../../components/LoadingSpinner';
 import { subscribeToAllPayments } from '../../services/paymentService';
 import { FaDownload } from 'react-icons/fa';
 
@@ -101,9 +102,7 @@ export default function Reports() {
           <small>12-Month aggregation ledger</small>
         </div>
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
-          </div>
+          <LoadingSpinner variant="inline" message="Loading financial reports…" />
         ) : (
           <div className="table-responsive ui-table-scroll">
             <Table hover className="table-dark-custom mb-0">

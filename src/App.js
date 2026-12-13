@@ -7,6 +7,7 @@ import LoadingSpinner from './components/LoadingSpinner';
 import PageMeta from './components/PageMeta';
 import PwaManager from './components/PwaManager';
 import { markHomepageIntroConsumed } from './services/introOrchestrator';
+import { routeLoaders, prefetchRoutesOnIdle } from './utils/routePrefetch';
 
 // Public & Auth pages (Home eager for fast initial LCP)
 import HomePage from './pages/public/HomePage';
@@ -18,16 +19,16 @@ import LoginPage from './pages/admin/LoginPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import MemberProtectedRoute from './components/MemberProtectedRoute';
 
-// Lazy-loaded Member & Admin dashboards for smaller initial mobile bundle
-const MembersPage = lazy(() => import('./pages/public/MembersPage'));
-const PaymentStatusPage = lazy(() => import('./pages/public/PaymentStatusPage'));
-const MemberDashboard = lazy(() => import('./pages/member/MemberDashboard'));
-const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
-const MemberManagement = lazy(() => import('./pages/admin/MemberManagement'));
-const PaymentManagement = lazy(() => import('./pages/admin/PaymentManagement'));
-const TransactionHistory = lazy(() => import('./pages/admin/TransactionHistory'));
-const Reports = lazy(() => import('./pages/admin/Reports'));
-const WebsiteSettings = lazy(() => import('./pages/admin/WebsiteSettings'));
+// Lazy-loaded Member & Admin dashboards backed by shared routeLoaders for prefetching
+const MembersPage = lazy(routeLoaders['/members']);
+const PaymentStatusPage = lazy(routeLoaders['/payment-status']);
+const MemberDashboard = lazy(routeLoaders['/member/dashboard']);
+const Dashboard = lazy(routeLoaders['/admin/dashboard']);
+const MemberManagement = lazy(routeLoaders['/admin/members']);
+const PaymentManagement = lazy(routeLoaders['/admin/payments']);
+const TransactionHistory = lazy(routeLoaders['/admin/transactions']);
+const Reports = lazy(routeLoaders['/admin/reports']);
+const WebsiteSettings = lazy(routeLoaders['/admin/website']);
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -68,6 +69,8 @@ function RouteMetaHead() {
       markHomepageIntroConsumed();
     }
   }, [pathname]);
+
+  useEffect(() => prefetchRoutesOnIdle(), []);
 
   if (pathname === '/') {
     return (

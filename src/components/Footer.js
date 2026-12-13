@@ -25,7 +25,7 @@ export default function Footer() {
                   background: 'var(--brand-navy-deep)'
                 }}
               >
-                <img src="/logo.png" alt="Jayeandra Alumni Logo" width={48} height={48} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src="/logo.png" alt="Jayeandra Alumni Logo" width={48} height={48} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </div>
               <div>
                 <div className="display-heading mb-0 fw-bold text-white" style={{ fontSize: '1.15rem' }}>

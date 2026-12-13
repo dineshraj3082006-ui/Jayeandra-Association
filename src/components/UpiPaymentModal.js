@@ -4,8 +4,9 @@ import {
 } from 'react-bootstrap';
 import {
   FaCreditCard, FaCheckCircle, FaTimesCircle, FaShieldAlt,
-  FaLock, FaBan, FaCalendarAlt
+  FaBan, FaCalendarAlt
 } from 'react-icons/fa';
+import SlideCommit from './SlideCommit';
 import {
   WEEKS_LIST,
   WEEKLY_AMOUNT,
@@ -57,9 +58,23 @@ export default function UpiPaymentModal({
   const [receipt, setReceipt] = useState(null);
 
   const submitLockRef = useRef(false);
+  const doneTimerRef = useRef(null);
+  const [compactSlider, setCompactSlider] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 420
+  );
   const gatewayConfig = getGatewayConfig();
   const { isOnline } = usePwa();
   const busy = paymentState === 'processing' || paymentState === 'pending';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onResize = () => setCompactSlider(window.innerWidth <= 420);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
+    };
+  }, []);
 
   const loadTargetPayment = useCallback(async () => {
     if (!member?.memberId) return;
@@ -79,6 +94,10 @@ export default function UpiPaymentModal({
 
   useEffect(() => {
     if (show) {
+      if (doneTimerRef.current) {
+        clearTimeout(doneTimerRef.current);
+        doneTimerRef.current = null;
+      }
       setStep('select');
       setPaymentState('idle');
       setError('');
@@ -101,14 +120,18 @@ export default function UpiPaymentModal({
   const quickAmounts = [25, 50, 75, 100].filter((amt) => amt <= outstandingBalance);
 
   async function handleProceedToPay() {
-    if (submitLockRef.current || busy || !member?.memberId) return;
+    if (submitLockRef.current || busy || !member?.memberId) {
+      throw new Error('Payment already in progress.');
+    }
     if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-      setError('You are currently offline. Online contributions require an active internet connection.');
-      return;
+      const offlineErr = new Error('You are currently offline. Online contributions require an active internet connection.');
+      setError(offlineErr.message);
+      throw offlineErr;
     }
     if (!isValidAmount) {
-      setError(`Please enter a valid amount between ₹1 and ₹${outstandingBalance}.`);
-      return;
+      const amtErr = new Error(`Please enter a valid amount between ₹1 and ₹${outstandingBalance}.`);
+      setError(amtErr.message);
+      throw amtErr;
     }
 
     submitLockRef.current = true;
@@ -134,12 +157,16 @@ export default function UpiPaymentModal({
 
       setPaymentState('successful');
       setReceipt(result);
-      setStep('success');
       if (onPaymentSuccess) onPaymentSuccess(result);
+      doneTimerRef.current = setTimeout(() => {
+        setStep('success');
+      }, 650);
+      return result;
     } catch (err) {
       const nextState = err?.paymentState === 'cancelled' ? 'cancelled' : 'failed';
       setPaymentState(nextState);
       setError(err?.message || 'Unable to complete Razorpay payment.');
+      throw err;
     } finally {
       submitLockRef.current = false;
     }
@@ -424,24 +451,43 @@ export default function UpiPaymentModal({
         )}
       </Modal.Body>
 
-      <Modal.Footer className="d-flex flex-column-reverse flex-sm-row gap-2">
+      <Modal.Footer className="d-flex flex-column-reverse flex-sm-row align-items-center justify-content-sm-between gap-2">
         {step === 'select' && (
           <>
             <Button variant="outline-secondary" size="sm" className="w-100 w-sm-auto" disabled={busy} onClick={onHide}>
               Cancel
             </Button>
             {!isMonthCleared && (
-              <Button
-                className="btn-academic-gold btn-sm px-4 d-inline-flex align-items-center justify-content-center gap-2 w-100 w-sm-auto"
-                disabled={busy || loadingRecord || !isValidAmount || !isOnline}
-                onClick={handleProceedToPay}
-              >
-                {busy ? (
-                  <><Spinner animation="border" size="sm" /> {paymentState === 'pending' ? 'Awaiting Payment…' : 'Processing…'}</>
-                ) : (
-                  <><FaLock size={12} /> {paymentState === 'failed' || paymentState === 'cancelled' ? `Retry Pay Now (₹${isValidAmount ? parsedAmount : 0})` : `Pay Now (₹${isValidAmount ? parsedAmount : 0})`}</>
-                )}
-              </Button>
+              <div className="d-flex justify-content-center w-100 w-sm-auto">
+                <SlideCommit
+                  key={`${targetMonth}-${targetYear}-${compactSlider ? 'sm' : 'lg'}`}
+                  label={
+                    !isOnline
+                      ? 'Offline — connect to pay'
+                      : isValidAmount
+                        ? paymentState === 'failed' || paymentState === 'cancelled'
+                          ? `Slide to retry ₹${parsedAmount}`
+                          : `Slide to pay ₹${parsedAmount}`
+                        : 'Enter amount to pay'
+                  }
+                  doneLabel="Paid"
+                  errorLabel={paymentState === 'cancelled' ? 'Cancelled' : 'Payment failed'}
+                  onConfirm={handleProceedToPay}
+                  onError={() => {}}
+                  trackColor="#172B46"
+                  handleColor="#F5F3ED"
+                  successColor="#34463C"
+                  dangerColor="#B42318"
+                  width={compactSlider ? 248 : 280}
+                  height={52}
+                  radius={26}
+                  speed={50}
+                  returnBounce={0.38}
+                  landingDip={0.026}
+                  holdMs={1200}
+                  disabled={busy || loadingRecord || !isValidAmount || !isOnline}
+                />
+              </div>
             )}
           </>
         )}

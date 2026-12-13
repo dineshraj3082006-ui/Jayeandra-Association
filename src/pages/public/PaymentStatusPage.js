@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   Row, Col, Form, InputGroup,
-  Spinner, Badge, Button, Alert
+  Badge, Button, Alert
 } from 'react-bootstrap';
 import MemberShell from '../member/MemberShell';
 import AdminShell from '../admin/AdminShell';
 import EmptyState from '../../components/EmptyState';
+import LoadingSpinner from '../../components/LoadingSpinner';
 import UpiPaymentModal from '../../components/UpiPaymentModal';
 import { useAuth } from '../../contexts/AuthContext';
 import { subscribeToMembers, subscribeToDirectoryMembers } from '../../services/memberService';
@@ -379,9 +380,7 @@ export default function PaymentStatusPage() {
 
         {/* ── Table ── */}
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
-          </div>
+          <LoadingSpinner variant="inline" message="Loading contribution ledger…" />
         ) : (
           <div className="surface-card">
             <div className="ui-table-header">

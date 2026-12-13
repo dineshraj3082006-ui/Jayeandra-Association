@@ -245,6 +245,7 @@ export default function HomePage() {
                     alt="Jayeandra Association Crest"
                     width="24"
                     height="24"
+                    decoding="async"
                     className="rounded-circle flex-shrink-0"
                     style={{ objectFit: 'cover' }}
                   />
@@ -367,6 +368,7 @@ export default function HomePage() {
                       width="447"
                       height="447"
                       fetchpriority="high"
+                      decoding="async"
                       className="w-100 h-100 d-block"
                       style={{ objectFit: 'cover' }}
                     />

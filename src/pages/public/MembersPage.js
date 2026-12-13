@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Row, Col, Form, InputGroup, Spinner
+  Row, Col, Form, InputGroup
 } from 'react-bootstrap';
 import MemberShell from '../member/MemberShell';
 import AdminShell from '../admin/AdminShell';
 import EmptyState from '../../components/EmptyState';
+import LoadingSpinner from '../../components/LoadingSpinner';
 import { useAuth } from '../../contexts/AuthContext';
 import { subscribeToDirectoryMembers } from '../../services/memberService';
 import { FaGraduationCap, FaLayerGroup, FaCalendarAlt, FaBriefcase, FaSearch, FaUsers } from 'react-icons/fa';
@@ -145,10 +146,7 @@ export default function MembersPage() {
 
         {/* Member Directory Grid */}
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
-            <p className="mt-3 text-muted">Loading alumni directory…</p>
-          </div>
+          <LoadingSpinner variant="inline" message="Loading alumni directory…" />
         ) : filtered.length === 0 ? (
           <div className="surface-card">
             <EmptyState

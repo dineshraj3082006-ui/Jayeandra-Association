@@ -2078,20 +2078,21 @@ body[data-home-intro-curtain="true"] .pwa-floating-bar {
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgba(16, 32, 53, 0.42);
-  border: 1px solid rgba(195, 161, 92, 0.22);
+  gap: 2px;
+  padding: 2px 6px 2px 0;
+  border-right: 1px solid rgba(195, 161, 92, 0.24);
+  margin-right: 4px;
 }
 
 .public-navbar .public-nav-item {
   position: relative;
   border: none !important;
   border-radius: 8px;
-  padding: 8px 14px !important;
-  color: #E7E3D8 !important;
+  padding: 8px 13px !important;
+  color: #E2DFD6 !important;
   font-weight: 600;
   font-size: 0.87rem;
+  letter-spacing: 0.005em;
   white-space: nowrap;
   transition: color 0.18s ease;
 }
@@ -2103,17 +2104,73 @@ body[data-home-intro-curtain="true"] .pwa-floating-bar {
 }
 
 .public-navbar .public-nav-item.active {
-  color: var(--brand-gold) !important;
+  color: #F4DF9E !important;
 }
 
 .public-nav-active-pill {
   position: absolute;
-  inset: 0;
-  border-radius: 8px;
-  background: rgba(195, 161, 92, 0.16);
-  border: 1px solid rgba(195, 161, 92, 0.52);
-  box-shadow: 0 2px 8px rgba(10, 20, 35, 0.2);
+  inset: 2px 4px;
+  border-radius: 7px;
+  background: rgba(195, 161, 92, 0.1);
+  border-bottom: 2px solid var(--brand-gold);
   z-index: 0;
+}
+
+.btn-nav-install {
+  background: rgba(195, 161, 92, 0.14) !important;
+  color: #F4DF9E !important;
+  border: 1px solid rgba(195, 161, 92, 0.35) !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  font-size: 0.8rem !important;
+  padding: 7px 14px !important;
+  min-height: 38px !important;
+  transition: background-color 0.18s ease, color 0.18s ease !important;
+}
+
+.btn-nav-install:hover {
+  background: rgba(195, 161, 92, 0.24) !important;
+  color: #FFFFFF !important;
+}
+
+.btn-nav-ghost {
+  background: transparent !important;
+  color: #F5F3ED !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  font-size: 0.85rem !important;
+  padding: 7px 14px !important;
+  min-height: 38px !important;
+  transition: background-color 0.18s ease, border-color 0.18s ease !important;
+}
+
+.btn-nav-ghost:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(195, 161, 92, 0.4) !important;
+  color: #FFFFFF !important;
+}
+
+.btn-nav-primary {
+  background: var(--brand-maroon) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(195, 161, 92, 0.45) !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  font-size: 0.85rem !important;
+  padding: 7px 16px !important;
+  min-height: 38px !important;
+  box-shadow: 0 4px 12px rgba(16, 32, 53, 0.25);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+.btn-nav-primary:hover {
+  background: var(--brand-maroon-hover) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 16px rgba(118, 43, 55, 0.35);
 }
 
 /* Animated Hamburger-to-X Button */
@@ -2140,8 +2197,7 @@ body[data-home-intro-curtain="true"] .pwa-floating-bar {
   position: fixed;
   inset: 0;
   top: 66px;
-  background: rgba(10, 20, 35, 0.52);
-  backdrop-filter: blur(2px);
+  background: rgba(10, 20, 35, 0.56);
   z-index: 1025;
 }
 
@@ -2249,4 +2305,133 @@ body[data-home-intro-curtain="true"] .pwa-floating-bar {
 .public-navbar.navbar-intro-morphing .user-nav-dropdown,
 .public-navbar.navbar-intro-morphing .nav-auth-btn {
   animation: introNavItemBlurFade 0.44s var(--intro-ease) 0.32s both;
+}
+
+/* ==========================================================================
+   HERITAGE CREST LOADER & PAGE SPEED / SCROLL SMOOTHNESS
+   ========================================================================== */
+.loading-inline-panel {
+  min-height: 240px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 16px;
+}
+
+.route-top-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 2000;
+  overflow: hidden;
+  background: rgba(195, 161, 92, 0.2);
+}
+
+.route-top-progress::after {
+  content: '';
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--brand-gold), var(--brand-maroon));
+  animation: heritageBarGlide 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.heritage-loader-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.heritage-loader-emblem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.heritage-loader-ring-wrap {
+  position: absolute;
+  inset: 0;
+  animation: heritageRingSpin 1.1s linear infinite;
+  will-change: transform;
+}
+
+.heritage-loader-ring {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.heritage-loader-crest {
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--brand-navy-deep);
+  border: 1.5px solid rgba(195, 161, 92, 0.7);
+  box-shadow: 0 4px 12px rgba(23, 43, 70, 0.14);
+}
+
+.heritage-loader-bar {
+  width: 132px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border-stone);
+  overflow: hidden;
+}
+
+.heritage-loader-bar-fill {
+  display: block;
+  width: 48%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brand-navy), var(--brand-gold), var(--brand-maroon));
+  animation: heritageBarGlide 1.25s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.heritage-loader-label {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--brand-navy);
+  letter-spacing: 0.005em;
+}
+
+@keyframes heritageRingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes heritageBarGlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+/* Skip offscreen paint work for faster scroll & responsiveness across pages */
+.section-band,
+.site-footer {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 460px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heritage-loader-ring-wrap {
+    animation: none;
+  }
+  .heritage-loader-bar-fill,
+  .route-top-progress::after {
+    animation: none;
+    width: 100%;
+  }
 }

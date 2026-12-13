@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Row, Col, Table, Form, InputGroup, Button, Spinner, Badge } from 'react-bootstrap';
+import { Row, Col, Table, Form, InputGroup, Button, Badge } from 'react-bootstrap';
 import AdminShell from './AdminShell';
+import LoadingSpinner from '../../components/LoadingSpinner';
 import {
   subscribeToAllTransactions,
   subscribeToAllPayments
@@ -179,9 +180,7 @@ export default function TransactionHistory() {
         </div>
 
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
-          </div>
+          <LoadingSpinner variant="inline" message="Loading transaction audit log…" />
         ) : filtered.length === 0 ? (
           <div className="ui-empty-state small">
             No matching online transactions found.

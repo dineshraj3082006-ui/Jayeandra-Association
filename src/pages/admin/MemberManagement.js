@@ -4,6 +4,7 @@ import {
   Modal, Alert, InputGroup, Badge, Spinner
 } from 'react-bootstrap';
 import AdminShell from './AdminShell';
+import LoadingSpinner from '../../components/LoadingSpinner';
 import {
   subscribeToMembers, getAllMembers, addMember, updateMember,
   deactivateMember, reactivateMember, deleteMember
@@ -458,9 +459,7 @@ export default function MemberManagement() {
         </div>
 
         {loading ? (
-          <div className="text-center py-5">
-            <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
-          </div>
+          <LoadingSpinner variant="inline" message="Loading member roster…" />
         ) : filtered.length === 0 ? (
           <div className="ui-empty-state small">
             No members match your search or filter criteria.

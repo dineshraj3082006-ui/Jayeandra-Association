@@ -10,6 +10,7 @@ import { validateMemberProfileForm, SCHOOL_GROUPS } from '../../services/profile
 import ProfessionalStatusFields from '../../components/ProfessionalStatusFields';
 import MemberProfileDetailsGrid from '../../components/MemberProfileDetailsGrid';
 import CopyableId from '../../components/CopyableId';
+import LoadingSpinner from '../../components/LoadingSpinner';
 import {
   WEEKS_LIST,
   WEEKLY_AMOUNT,
@@ -420,11 +421,7 @@ export default function MemberDashboard() {
   const notificationCount = !isAdmin && !dueStatus.isFullMonthPaid ? 1 : 0;
 
   if (loading || authLoading) {
-    return (
-      <div className="loading-overlay">
-        <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
-      </div>
-    );
+    return <LoadingSpinner variant="fullscreen" message="Loading member portal…" />;
   }
 
   if (error) {

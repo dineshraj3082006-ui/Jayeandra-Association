@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Row, Col, Button, Badge, Spinner } from 'react-bootstrap';
+import { Row, Col, Button, Badge } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import {
   Chart as ChartJS,
@@ -8,6 +8,7 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import AdminShell from './AdminShell';
+import LoadingSpinner from '../../components/LoadingSpinner';
 import { subscribeToMembers } from '../../services/memberService';
 import {
   subscribeToAllPayments,
@@ -217,10 +218,7 @@ export default function Dashboard() {
       }
     >
       {loading ? (
-        <div className="ui-empty-state">
-          <Spinner animation="border" style={{ color: 'var(--brand-maroon)' }} />
-          <p className="mt-2 mb-0 small" style={{ color: 'var(--text-muted)' }}>Loading association metrics…</p>
-        </div>
+        <LoadingSpinner variant="inline" message="Loading association metrics…" />
       ) : (
         <>
           {/* ── Weekly Due Countdown & Email Reminder Callout ── */}

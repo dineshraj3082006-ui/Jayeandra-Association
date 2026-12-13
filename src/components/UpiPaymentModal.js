@@ -18,6 +18,7 @@ import {
   prepareUpiOrder,
   launchRazorpayUpiCheckout
 } from '../services/upiGatewayService';
+import { usePwa } from '../contexts/PwaContext';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -57,6 +58,7 @@ export default function UpiPaymentModal({
 
   const submitLockRef = useRef(false);
   const gatewayConfig = getGatewayConfig();
+  const { isOnline } = usePwa();
   const busy = paymentState === 'processing' || paymentState === 'pending';
 
   const loadTargetPayment = useCallback(async () => {
@@ -100,6 +102,10 @@ export default function UpiPaymentModal({
 
   async function handleProceedToPay() {
     if (submitLockRef.current || busy || !member?.memberId) return;
+    if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      setError('You are currently offline. Online contributions require an active internet connection.');
+      return;
+    }
     if (!isValidAmount) {
       setError(`Please enter a valid amount between ₹1 and ₹${outstandingBalance}.`);
       return;
@@ -149,6 +155,7 @@ export default function UpiPaymentModal({
       enforceFocus={false}
       centered
       size="md"
+      data-razorpay-active={show ? 'true' : undefined}
     >
       <Modal.Header closeButton={!busy} closeVariant="white">
         <Modal.Title className="fw-bold fs-6 text-white d-flex align-items-center gap-2 flex-wrap">
@@ -426,7 +433,7 @@ export default function UpiPaymentModal({
             {!isMonthCleared && (
               <Button
                 className="btn-academic-gold btn-sm px-4 d-inline-flex align-items-center justify-content-center gap-2 w-100 w-sm-auto"
-                disabled={busy || loadingRecord || !isValidAmount}
+                disabled={busy || loadingRecord || !isValidAmount || !isOnline}
                 onClick={handleProceedToPay}
               >
                 {busy ? (

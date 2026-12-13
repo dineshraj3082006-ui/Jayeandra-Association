@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Button, Offcanvas, Badge } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { FaBars, FaSignOutAlt, FaGlobe, FaShieldAlt, FaUserGraduate } from 'react-icons/fa';
+import { FaBars, FaSignOutAlt, FaGlobe, FaShieldAlt, FaUserGraduate, FaDownload } from 'react-icons/fa';
+import { usePwa } from '../contexts/PwaContext';
 
 /**
  * Shared responsive application shell providing a sticky desktop sidebar,
@@ -24,6 +25,7 @@ export default function PortalShell({
   children,
 }) {
   const [showMobileNav, setShowMobileNav] = useState(false);
+  const { showInstallAction, promptInstall } = usePwa();
   const quickMobileItems = navItems.slice(0, 4);
 
   function renderNavItem(item, isMobile) {
@@ -170,6 +172,22 @@ export default function PortalShell({
 
         {/* Bottom Footer Actions */}
         <div className="portal-sidebar-footer">
+          {showInstallAction && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isMobile) setShowMobileNav(false);
+                promptInstall();
+              }}
+              className="sidebar-nav-link"
+              style={{ color: 'var(--brand-gold)' }}
+            >
+              <span className="sidebar-nav-icon" aria-hidden="true">
+                <FaDownload />
+              </span>
+              <span className="flex-grow-1 text-truncate">Install App</span>
+            </button>
+          )}
           <Link
             to="/"
             onClick={() => isMobile && setShowMobileNav(false)}

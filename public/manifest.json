@@ -1,15 +1,32 @@
 {
-  "short_name": "Jayeandra Alumni",
-  "name": "Jayeandra Association Management Portal",
+  "id": "/",
+  "short_name": "Jayeandra",
+  "name": "Jayeandra Association",
+  "description": "Official Alumni Association portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Connect with alumni batches and manage monthly ₹100 / weekly ₹25 contributions.",
   "icons": [
     {
-      "src": "logo.png",
-      "sizes": "512x512 192x192 64x64 32x32 24x24 16x16",
-      "type": "image/png"
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
-  "start_url": ".",
+  "scope": "/",
+  "start_url": "/?source=pwa",
   "display": "standalone",
-  "theme_color": "#c59b27",
-  "background_color": "#07090e"
+  "orientation": "portrait-primary",
+  "theme_color": "#172B46",
+  "background_color": "#172B46"
 }

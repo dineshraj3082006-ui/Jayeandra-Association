@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Navbar, Nav, Container, Button, NavDropdown, Modal } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { usePwa } from '../contexts/PwaContext';
 import {
   FaUserGraduate, FaSignOutAlt, FaTachometerAlt,
   FaUsers, FaCalendarCheck, FaShieldAlt,
   FaExchangeAlt, FaExclamationTriangle, FaMoneyBillWave,
-  FaChartBar, FaCog, FaGlobe
+  FaChartBar, FaCog, FaGlobe, FaDownload
 } from 'react-icons/fa';
 
 function getInitials(name, isAdmin) {
@@ -24,6 +25,7 @@ export default function PublicNavbar() {
   const [activeAnchor, setActiveAnchor] = useState('');
 
   const { currentUser, isAdmin, isAuthenticated, logout } = useAuth();
+  const { showInstallAction, promptInstall } = usePwa();
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
 
@@ -293,6 +295,21 @@ export default function PublicNavbar() {
                     Contact
                   </Nav.Link>
                 </>
+              )}
+
+              {showInstallAction && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    closeMenus();
+                    promptInstall();
+                  }}
+                  className="btn-academic-outline nav-auth-btn text-nowrap d-inline-flex align-items-center gap-1 ms-lg-2 my-1 my-lg-0"
+                  aria-label="Install Jayeandra App"
+                >
+                  <FaDownload size={12} aria-hidden="true" />
+                  <span>Install App</span>
+                </Button>
               )}
 
               {/* Authenticated State */}

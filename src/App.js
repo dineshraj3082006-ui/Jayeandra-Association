@@ -1,8 +1,10 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
+import { PwaProvider } from './contexts/PwaContext';
 import LoadingSpinner from './components/LoadingSpinner';
 import PageMeta from './components/PageMeta';
+import PwaManager from './components/PwaManager';
 
 // Public & Auth pages (Home eager for fast initial LCP)
 import HomePage from './pages/public/HomePage';
@@ -100,10 +102,12 @@ function RouteMetaHead() {
 function App() {
   return (
     <AuthProvider>
-      <Router>
-        <ScrollToTop />
-        <RouteMetaHead />
-        <Suspense fallback={<LoadingSpinner />}>
+      <PwaProvider>
+        <Router>
+          <ScrollToTop />
+          <RouteMetaHead />
+          <PwaManager />
+          <Suspense fallback={<LoadingSpinner />}>
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<HomePage />} />
@@ -208,8 +212,9 @@ function App() {
             {/* Catch-all */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </Suspense>
-      </Router>
+          </Suspense>
+        </Router>
+      </PwaProvider>
     </AuthProvider>
   );
 }

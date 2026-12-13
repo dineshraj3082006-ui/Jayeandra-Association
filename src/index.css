@@ -1636,3 +1636,594 @@ small.text-muted {
   justify-content: center;
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   5-STAGE HOMEPAGE CHOREOGRAPHED INTRO & HERO REVEAL
+   ========================================================================== */
+:root {
+  --intro-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --intro-blur-hero: 10px;
+  --intro-blur-photo: 8px;
+}
+
+@media (max-width: 767.98px) {
+  :root {
+    --intro-blur-hero: 5px;
+    --intro-blur-photo: 5px;
+  }
+}
+
+.hero-cta-btn {
+  width: 100%;
+}
+
+@media (min-width: 576px) {
+  .hero-cta-btn {
+    width: auto;
+  }
+}
+
+/* Suppress floating PWA install bar while full-screen splash curtain is active */
+body[data-home-intro-curtain="true"] .pwa-floating-bar {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+}
+
+.intro-curtain-root {
+  position: fixed;
+  inset: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  z-index: 1060;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.intro-curtain-root.intro-stage-morph {
+  pointer-events: none;
+}
+
+.intro-curtain-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--brand-navy);
+  border-bottom: 2px solid var(--brand-gold);
+  clip-path: inset(0 0 0 0);
+  opacity: 1;
+  will-change: clip-path, opacity;
+}
+
+.intro-stage-morph .intro-curtain-backdrop {
+  clip-path: inset(0 0 calc(100% - var(--intro-nav-height, 72px)) 0);
+  opacity: 0;
+  transition:
+    clip-path 0.56s var(--intro-ease),
+    opacity 0.24s ease 0.34s;
+}
+
+.intro-stage-center {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow: hidden;
+}
+
+.intro-radial-glow {
+  position: absolute;
+  width: min(82vw, 540px);
+  height: min(82vw, 540px);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(229, 207, 151, 0.24) 0%,
+    rgba(255, 255, 255, 0.09) 38%,
+    rgba(23, 43, 70, 0) 72%
+  );
+  opacity: 0;
+  transform: scale(0.84);
+  will-change: transform, opacity;
+}
+
+.intro-stage-splash .intro-radial-glow {
+  animation: introGlowIn 0.9s var(--intro-ease) forwards;
+}
+
+.intro-stage-fill .intro-radial-glow {
+  opacity: 0.95;
+  transform: scale(1.22);
+  transition: transform 0.65s var(--intro-ease), opacity 0.45s ease;
+}
+
+.intro-stage-morph .intro-radial-glow {
+  opacity: 0;
+  transform: scale(1.34);
+  transition: opacity 0.34s ease, transform 0.52s var(--intro-ease);
+}
+
+.intro-brand-cluster {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(10px, 2.2vw, 18px);
+  max-width: min(88vw, 620px);
+  transform-origin: left center;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: transform, opacity;
+}
+
+.intro-stage-morph .intro-brand-cluster {
+  transition: transform 0.6s var(--intro-ease), opacity 0.2s ease 0.44s;
+}
+
+.intro-crest-wrap {
+  position: relative;
+  width: clamp(44px, 11vw, 64px);
+  height: clamp(44px, 11vw, 64px);
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.intro-crest-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  background: var(--brand-navy-deep);
+  border: 1.5px solid rgba(195, 161, 92, 0.8);
+  opacity: 0;
+  transform: scale(0.9);
+  will-change: transform, opacity;
+}
+
+.intro-stage-splash .intro-crest-img {
+  animation: introCrestFadeIn 0.55s var(--intro-ease) forwards;
+}
+
+.intro-stage-fill .intro-crest-img,
+.intro-stage-morph .intro-crest-img {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.intro-crest-ring {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+
+.intro-crest-ring-circle {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.intro-stage-splash .intro-crest-ring-circle {
+  animation: introRingDraw 0.95s ease-in-out forwards;
+}
+
+.intro-stage-fill .intro-crest-ring-circle,
+.intro-stage-morph .intro-crest-ring-circle {
+  stroke-dashoffset: 0;
+  opacity: 0.75;
+  transition: opacity 0.4s ease;
+}
+
+.intro-wordmark-wrap {
+  width: clamp(200px, 64vw, 470px);
+  max-width: 80vw;
+  display: flex;
+  align-items: center;
+}
+
+.intro-wordmark-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  display: block;
+}
+
+.intro-wordmark-svg-text {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 27px;
+  letter-spacing: 0.9px;
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: #ffffff;
+  fill-opacity: 0;
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+}
+
+.intro-stage-splash .intro-wordmark-svg-text {
+  animation: introTextStrokeDraw 1s ease-in-out forwards;
+}
+
+.intro-stage-fill .intro-wordmark-svg-text,
+.intro-stage-morph .intro-wordmark-svg-text {
+  stroke-dashoffset: 0;
+  fill-opacity: 1;
+  stroke-opacity: 0.25;
+  transition: fill-opacity 0.42s var(--intro-ease), stroke-opacity 0.42s ease;
+}
+
+.intro-skip-focusable {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 1065;
+  background: var(--brand-navy-deep);
+  color: #ffffff;
+  border: 1.5px solid var(--brand-gold);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-skip-focusable:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Navbar Dock & Blur-Fade During Morph */
+.public-navbar.navbar-intro-pre-dock .navbar-intro-brand-crest,
+.public-navbar.navbar-intro-pre-dock .navbar-intro-brand-title,
+.public-navbar.navbar-intro-pre-dock .navbar-intro-brand-subtitle,
+.public-navbar.navbar-intro-pre-dock .navbar-toggler,
+.public-navbar.navbar-intro-pre-dock .navbar-collapse .nav-link,
+.public-navbar.navbar-intro-pre-dock .nav-guest-actions,
+.public-navbar.navbar-intro-pre-dock .user-nav-dropdown,
+.public-navbar.navbar-intro-pre-dock .nav-auth-btn {
+  opacity: 0;
+}
+
+.public-navbar.navbar-intro-morphing .navbar-intro-brand-crest,
+.public-navbar.navbar-intro-morphing .navbar-intro-brand-title {
+  opacity: 0;
+}
+
+.public-navbar.navbar-intro-docked .navbar-intro-brand-crest,
+.public-navbar.navbar-intro-docked .navbar-intro-brand-title {
+  opacity: 1;
+  transition: opacity 0.14s ease;
+}
+
+.public-navbar.navbar-intro-morphing .navbar-intro-brand-subtitle {
+  animation: introNavSubtitleIn 0.42s var(--intro-ease) 0.34s both;
+}
+
+.public-navbar.navbar-intro-morphing .navbar-toggler,
+.public-navbar.navbar-intro-morphing .navbar-collapse .nav-link,
+.public-navbar.navbar-intro-morphing .nav-guest-actions,
+.public-navbar.navbar-intro-morphing .user-nav-dropdown,
+.public-navbar.navbar-intro-morphing .nav-auth-btn {
+  animation: introNavItemBlurFade 0.44s var(--intro-ease) 0.32s both;
+}
+
+/* Stage 4 Hero Staggered Blur-to-Sharp Reveal */
+.intro-hero-pre {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  filter: blur(var(--intro-blur-hero));
+  will-change: transform, opacity, filter;
+}
+
+.hero-photo-frame.intro-hero-pre {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0) scale(0.96);
+  filter: blur(var(--intro-blur-photo));
+}
+
+.intro-blur-reveal,
+.intro-word-reveal {
+  animation: introHeroBlurSharp 0.62s var(--intro-ease) var(--intro-delay, 0ms) both;
+  will-change: transform, opacity, filter;
+}
+
+.intro-photo-reveal {
+  animation: introHeroPhotoReveal 0.72s var(--intro-ease) var(--intro-delay, 280ms) both;
+  will-change: transform, opacity, filter;
+}
+
+@keyframes introGlowIn {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+
+@keyframes introCrestFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes introRingDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes introTextStrokeDraw {
+  from {
+    stroke-dashoffset: 220;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes introNavSubtitleIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes introNavItemBlurFade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes introHeroBlurSharp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    filter: blur(var(--intro-blur-hero));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes introHeroPhotoReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.96);
+    filter: blur(var(--intro-blur-photo));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-curtain-root {
+    display: none !important;
+  }
+  .intro-hero-pre,
+  .intro-blur-reveal,
+  .intro-word-reveal,
+  .intro-photo-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   ANIMATE UI / MOTION UNIFIED DESKTOP & MOBILE NAVBAR
+   ========================================================================== */
+.public-nav-track {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(16, 32, 53, 0.42);
+  border: 1px solid rgba(195, 161, 92, 0.22);
+}
+
+.public-navbar .public-nav-item {
+  position: relative;
+  border: none !important;
+  border-radius: 8px;
+  padding: 8px 14px !important;
+  color: #E7E3D8 !important;
+  font-weight: 600;
+  font-size: 0.87rem;
+  white-space: nowrap;
+  transition: color 0.18s ease;
+}
+
+.public-navbar .public-nav-item:hover,
+.public-navbar .public-nav-item.active {
+  color: #FFFFFF !important;
+  background: transparent !important;
+}
+
+.public-navbar .public-nav-item.active {
+  color: var(--brand-gold) !important;
+}
+
+.public-nav-active-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: rgba(195, 161, 92, 0.16);
+  border: 1px solid rgba(195, 161, 92, 0.52);
+  box-shadow: 0 2px 8px rgba(10, 20, 35, 0.2);
+  z-index: 0;
+}
+
+/* Animated Hamburger-to-X Button */
+.nav-burger-box {
+  width: 20px;
+  height: 15px;
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+}
+
+.nav-burger-line {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background-color: #E5CF97;
+  transform-origin: center;
+}
+
+/* Mobile Spring Slide-Down Drawer */
+.mobile-nav-backdrop {
+  position: fixed;
+  inset: 0;
+  top: 66px;
+  background: rgba(10, 20, 35, 0.52);
+  backdrop-filter: blur(2px);
+  z-index: 1025;
+}
+
+.mobile-nav-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 1035;
+  padding: 10px 0 18px;
+}
+
+.mobile-nav-drawer-panel {
+  background: var(--brand-navy-deep);
+  border: 1.5px solid rgba(195, 161, 92, 0.45);
+  border-radius: var(--radius-md);
+  box-shadow: 0 20px 44px rgba(10, 20, 35, 0.42);
+  padding: 14px;
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+}
+
+.mobile-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  color: #E7E3D8;
+  font-weight: 600;
+  font-size: 0.94rem;
+  text-decoration: none;
+  border-left: 3px solid transparent;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.mobile-nav-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+}
+
+.mobile-nav-link.active {
+  background: rgba(195, 161, 92, 0.16);
+  color: var(--brand-gold);
+  border-left-color: var(--brand-gold);
+}
+
+.mobile-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-gold);
+  flex-shrink: 0;
+}
+
+/* Harmonize Portal Sidebar & Bottom Nav Motion Pills */
+.sidebar-nav-link {
+  position: relative;
+}
+
+.sidebar-nav-link.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.sidebar-active-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(195, 161, 92, 0.22);
+  border: 1px solid rgba(195, 161, 92, 0.55);
+  box-shadow: inset 3px 0 0 var(--brand-gold);
+  z-index: 0;
+}
+
+.portal-bottom-nav-item {
+  position: relative;
+}
+
+.portal-bottom-active-bar {
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--brand-gold);
+}
+
+/* Keep intro pre-dock selector compatible with custom nav-track & custom burger */
+.public-navbar.navbar-intro-pre-dock .public-nav-track,
+.public-navbar.navbar-intro-pre-dock .navbar-toggler,
+.public-navbar.navbar-intro-pre-dock .nav-guest-actions,
+.public-navbar.navbar-intro-pre-dock .user-nav-dropdown,
+.public-navbar.navbar-intro-pre-dock .nav-auth-btn {
+  opacity: 0;
+}
+
+.public-navbar.navbar-intro-morphing .public-nav-track,
+.public-navbar.navbar-intro-morphing .navbar-toggler,
+.public-navbar.navbar-intro-morphing .nav-guest-actions,
+.public-navbar.navbar-intro-morphing .user-nav-dropdown,
+.public-navbar.navbar-intro-morphing .nav-auth-btn {
+  animation: introNavItemBlurFade 0.44s var(--intro-ease) 0.32s both;
+}

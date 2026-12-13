@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Offcanvas, Badge } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
+import { LayoutGroup, motion } from 'motion/react';
 import { FaBars, FaSignOutAlt, FaGlobe, FaShieldAlt, FaUserGraduate, FaDownload } from 'react-icons/fa';
 import { usePwa } from '../contexts/PwaContext';
 
@@ -30,17 +31,27 @@ export default function PortalShell({
 
   function renderNavItem(item, isMobile) {
     const isActive = activeKey === item.key;
+    const pillId = isMobile ? 'portal-mobile-sidebar-pill' : 'portal-desktop-sidebar-pill';
     const content = (
       <>
-        <span className="sidebar-nav-icon" aria-hidden="true">
+        {isActive && (
+          <motion.span
+            layoutId={pillId}
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            className="sidebar-active-pill"
+            aria-hidden="true"
+          />
+        )}
+        <span className="sidebar-nav-icon position-relative z-1" aria-hidden="true">
           {item.icon}
         </span>
-        <span className="flex-grow-1 text-truncate">{item.label}</span>
+        <span className="flex-grow-1 text-truncate position-relative z-1">{item.label}</span>
         {item.badge !== undefined && item.badge !== null && (
           <Badge
             bg={item.badgeBg || 'warning'}
             text={item.badgeText || 'dark'}
             pill
+            className="position-relative z-1"
             style={{ fontSize: '0.68rem', flexShrink: 0 }}
           >
             {item.badge}
@@ -153,22 +164,24 @@ export default function PortalShell({
         </div>
 
         {/* Navigation Links */}
-        <nav className="portal-sidebar-nav" aria-label={isAdminShell ? 'Admin navigation' : 'Member portal navigation'}>
-          {hasGroups
-            ? groupedSections.map((group) => (
-                <div key={group.title} className="portal-sidebar-group">
-                  <div className="portal-sidebar-group-label">{group.title}</div>
-                  <div className="d-flex flex-column gap-1">
-                    {group.items.map((item) => renderNavItem(item, isMobile))}
+        <LayoutGroup id={isMobile ? 'portal-mobile-sidebar-group' : 'portal-desktop-sidebar-group'}>
+          <nav className="portal-sidebar-nav" aria-label={isAdminShell ? 'Admin navigation' : 'Member portal navigation'}>
+            {hasGroups
+              ? groupedSections.map((group) => (
+                  <div key={group.title} className="portal-sidebar-group">
+                    <div className="portal-sidebar-group-label">{group.title}</div>
+                    <div className="d-flex flex-column gap-1">
+                      {group.items.map((item) => renderNavItem(item, isMobile))}
+                    </div>
                   </div>
-                </div>
-              ))
-            : (
-                <div className="d-flex flex-column gap-1">
-                  {navItems.map((item) => renderNavItem(item, isMobile))}
-                </div>
-              )}
-        </nav>
+                ))
+              : (
+                  <div className="d-flex flex-column gap-1">
+                    {navItems.map((item) => renderNavItem(item, isMobile))}
+                  </div>
+                )}
+          </nav>
+        </LayoutGroup>
 
         {/* Bottom Footer Actions */}
         <div className="portal-sidebar-footer">
@@ -273,49 +286,59 @@ export default function PortalShell({
 
       {/* Mobile Bottom Navigation Bar */}
       {quickMobileItems.length > 0 && (
-        <nav className="portal-bottom-nav d-lg-none" aria-label="Quick portal navigation">
-          {quickMobileItems.map((item) => {
-            const isActive = activeKey === item.key;
-            const inner = (
-              <>
-                <span aria-hidden="true" style={{ fontSize: '1rem', lineHeight: 1 }}>{item.icon}</span>
-                <span className="text-truncate" style={{ maxWidth: '100%' }}>
-                  {item.mobileLabel || item.label.split(' ')[0]}
-                </span>
-              </>
-            );
-            if (item.to) {
+        <LayoutGroup id="portal-bottom-nav-group">
+          <nav className="portal-bottom-nav d-lg-none" aria-label="Quick portal navigation">
+            {quickMobileItems.map((item) => {
+              const isActive = activeKey === item.key;
+              const inner = (
+                <>
+                  {isActive && (
+                    <motion.span
+                      layoutId="portal-bottom-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="portal-bottom-active-bar"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span aria-hidden="true" style={{ fontSize: '1rem', lineHeight: 1 }}>{item.icon}</span>
+                  <span className="text-truncate" style={{ maxWidth: '100%' }}>
+                    {item.mobileLabel || item.label.split(' ')[0]}
+                  </span>
+                </>
+              );
+              if (item.to) {
+                return (
+                  <Link
+                    key={`bot-${item.key}`}
+                    to={item.to}
+                    className={`portal-bottom-nav-item ${isActive ? 'active' : ''}`}
+                  >
+                    {inner}
+                  </Link>
+                );
+              }
               return (
-                <Link
+                <button
                   key={`bot-${item.key}`}
-                  to={item.to}
+                  type="button"
+                  onClick={() => onSelectNav && onSelectNav(item.key)}
                   className={`portal-bottom-nav-item ${isActive ? 'active' : ''}`}
                 >
                   {inner}
-                </Link>
+                </button>
               );
-            }
-            return (
-              <button
-                key={`bot-${item.key}`}
-                type="button"
-                onClick={() => onSelectNav && onSelectNav(item.key)}
-                className={`portal-bottom-nav-item ${isActive ? 'active' : ''}`}
-              >
-                {inner}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setShowMobileNav(true)}
-            className="portal-bottom-nav-item"
-            aria-label="Open full navigation menu"
-          >
-            <FaBars aria-hidden="true" style={{ fontSize: '1rem', lineHeight: 1 }} />
-            <span>Menu</span>
-          </button>
-        </nav>
+            })}
+            <button
+              type="button"
+              onClick={() => setShowMobileNav(true)}
+              className="portal-bottom-nav-item"
+              aria-label="Open full navigation menu"
+            >
+              <FaBars aria-hidden="true" style={{ fontSize: '1rem', lineHeight: 1 }} />
+              <span>Menu</span>
+            </button>
+          </nav>
+        </LayoutGroup>
       )}
 
       {/* Mobile Navigation Offcanvas Drawer */}

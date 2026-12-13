@@ -1,14 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Navbar, Nav, Container, Button, NavDropdown, Modal } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useAuth } from '../contexts/AuthContext';
 import { usePwa } from '../contexts/PwaContext';
 import {
   FaUserGraduate, FaSignOutAlt, FaTachometerAlt,
   FaUsers, FaCalendarCheck, FaShieldAlt,
   FaExchangeAlt, FaExclamationTriangle, FaMoneyBillWave,
-  FaChartBar, FaCog, FaGlobe, FaDownload
+  FaChartBar, FaCog, FaGlobe, FaDownload, FaHome,
+  FaInfoCircle, FaEnvelope
 } from 'react-icons/fa';
+
+const NAV_SPRING = { type: 'spring', stiffness: 440, damping: 34, mass: 0.85 };
 
 function getInitials(name, isAdmin) {
   if (!name) return isAdmin ? 'AD' : 'AL';
@@ -17,9 +21,25 @@ function getInitials(name, isAdmin) {
   return parts.slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 }
 
-export default function PublicNavbar() {
+function NavHighlightPill({ layoutId }) {
+  return (
+    <motion.span
+      layoutId={layoutId}
+      transition={NAV_SPRING}
+      className="public-nav-active-pill"
+      aria-hidden="true"
+    />
+  );
+}
+
+export default function PublicNavbar({
+  introStage = 'done',
+  crestTargetRef = null,
+  navbarRef = null,
+} = {}) {
   const [expanded, setExpanded] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [hoveredKey, setHoveredKey] = useState(null);
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const [targetSwitchRole, setTargetSwitchRole] = useState(null); // 'admin' | 'member'
   const [activeAnchor, setActiveAnchor] = useState('');
@@ -39,7 +59,25 @@ export default function PublicNavbar() {
     }
     setExpanded(false);
     setAccountOpen(false);
+    setHoveredKey(null);
   }, [pathname, hash]);
+
+  const closeMenus = useCallback(() => {
+    setExpanded(false);
+    setAccountOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        closeMenus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expanded, closeMenus]);
 
   const fullName =
     currentUser?.displayName ||
@@ -57,10 +95,21 @@ export default function PublicNavbar() {
   const isDirectoryActive = pathname === '/members';
   const isContributionsActive = pathname === '/payment-status';
 
-  function closeMenus() {
-    setExpanded(false);
-    setAccountOpen(false);
-  }
+  const activeNavKey = isAuthenticated && isAdmin
+    ? (isHomeActive ? 'home'
+      : pathname === '/admin/dashboard' ? 'admin-dashboard'
+      : pathname === '/admin/members' ? 'admin-members'
+      : pathname === '/admin/payments' ? 'admin-payments'
+      : pathname === '/admin/reports' ? 'admin-reports'
+      : null)
+    : (isHomeActive ? 'home'
+      : isAboutActive ? 'about'
+      : isDirectoryActive ? 'directory'
+      : isContributionsActive ? 'contributions'
+      : isContactActive ? 'contact'
+      : null);
+
+  const highlightTargetKey = hoveredKey || activeNavKey;
 
   async function handleLogout() {
     closeMenus();
@@ -119,14 +168,42 @@ export default function PublicNavbar() {
     }
   }
 
+  const introNavbarClass =
+    introStage === 'splash' || introStage === 'fill'
+      ? 'navbar-intro-pre-dock'
+      : introStage === 'morph'
+      ? 'navbar-intro-morphing'
+      : introStage === 'hero'
+      ? 'navbar-intro-docked'
+      : '';
+
+  const navItems = isAuthenticated && isAdmin
+    ? [
+        { key: 'home', label: 'Home', to: '/', icon: <FaHome size={14} />, onClick: handleHomeNav, isActive: isHomeActive },
+        { key: 'admin-dashboard', label: 'Dashboard', to: '/admin/dashboard', icon: <FaShieldAlt size={13} />, onClick: closeMenus, isActive: pathname === '/admin/dashboard' },
+        { key: 'admin-members', label: 'Member Management', to: '/admin/members', icon: <FaUsers size={13} />, onClick: closeMenus, isActive: pathname === '/admin/members' },
+        { key: 'admin-payments', label: 'Payments', to: '/admin/payments', icon: <FaMoneyBillWave size={13} />, onClick: closeMenus, isActive: pathname === '/admin/payments' },
+        { key: 'admin-reports', label: 'Reports', to: '/admin/reports', icon: <FaChartBar size={13} />, onClick: closeMenus, isActive: pathname === '/admin/reports' },
+      ]
+    : [
+        { key: 'home', label: 'Home', to: '/', icon: <FaHome size={14} />, onClick: handleHomeNav, isActive: isHomeActive },
+        { key: 'about', label: 'About', href: '/#about', icon: <FaInfoCircle size={13} />, onClick: (e) => handleSectionNav(e, 'about'), isActive: isAboutActive, currentType: 'location' },
+        ...(isAuthenticated
+          ? [
+              { key: 'directory', label: 'Alumni Directory', to: '/members', icon: <FaUsers size={13} />, onClick: closeMenus, isActive: isDirectoryActive },
+              { key: 'contributions', label: 'Contributions', to: '/payment-status', icon: <FaCalendarCheck size={13} />, onClick: closeMenus, isActive: isContributionsActive },
+            ]
+          : []),
+        { key: 'contact', label: 'Contact', href: '/#contact', icon: <FaEnvelope size={13} />, onClick: (e) => handleSectionNav(e, 'contact'), isActive: isContactActive, currentType: 'location' },
+      ];
+
   return (
     <>
       <Navbar
+        ref={navbarRef}
         expand="lg"
-        className="public-navbar"
+        className={`public-navbar ${introNavbarClass}`.trim()}
         variant="dark"
-        expanded={expanded}
-        onToggle={setExpanded}
         sticky="top"
       >
         <Container fluid="xl" className="d-flex align-items-center justify-content-between">
@@ -139,7 +216,9 @@ export default function PublicNavbar() {
             style={{ minHeight: 46 }}
           >
             <div
-              className="rounded-circle overflow-hidden flex-shrink-0 shadow-sm"
+              ref={crestTargetRef}
+              data-intro-brand-target="true"
+              className="rounded-circle overflow-hidden flex-shrink-0 shadow-sm navbar-intro-brand-crest"
               style={{
                 width: 44,
                 height: 44,
@@ -157,7 +236,7 @@ export default function PublicNavbar() {
             </div>
             <div className="d-flex flex-column justify-content-center overflow-hidden">
               <div
-                className="text-truncate"
+                className="text-truncate navbar-intro-brand-title"
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 700,
@@ -170,7 +249,7 @@ export default function PublicNavbar() {
                 JAYEANDRA ASSOCIATION
               </div>
               <div
-                className="text-truncate tamil-text"
+                className="text-truncate tamil-text navbar-intro-brand-subtitle"
                 style={{
                   fontSize: 'clamp(0.66rem, 2.2vw, 0.74rem)',
                   fontWeight: 500,
@@ -186,321 +265,173 @@ export default function PublicNavbar() {
             </div>
           </Navbar.Brand>
 
-          <Navbar.Toggle
+          {/* Animated Morphing Hamburger-to-X Mobile Toggle */}
+          <button
+            type="button"
             aria-controls="public-nav"
-            onClick={() => setExpanded((prev) => !prev)}
-            label={expanded ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={expanded}
             aria-label={expanded ? 'Close navigation menu' : 'Open navigation menu'}
-            className="ms-2"
-          />
+            onClick={() => setExpanded((prev) => !prev)}
+            className="navbar-toggler d-lg-none ms-2"
+          >
+            <span className="nav-burger-box" aria-hidden="true">
+              <motion.span
+                className="nav-burger-line"
+                animate={expanded ? { rotate: 45, y: 6 } : { rotate: 0, y: 0 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              />
+              <motion.span
+                className="nav-burger-line"
+                animate={expanded ? { opacity: 0, scaleX: 0 } : { opacity: 1, scaleX: 1 }}
+                transition={{ duration: 0.16 }}
+              />
+              <motion.span
+                className="nav-burger-line"
+                animate={expanded ? { rotate: -45, y: -6 } : { rotate: 0, y: 0 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              />
+            </span>
+          </button>
 
-          <Navbar.Collapse id="public-nav">
-            <Nav className="ms-auto align-items-lg-center gap-1 pt-3 pt-lg-0">
-              <Nav.Link
-                as={Link}
-                to="/"
-                onClick={handleHomeNav}
-                className={isHomeActive ? 'active' : ''}
-                aria-current={isHomeActive ? 'page' : undefined}
+          {/* Desktop Unified Navigation Bar (Animate UI Sliding Pill Highlight) */}
+          <div className="d-none d-lg-flex align-items-center gap-2 ms-auto">
+            <LayoutGroup id="public-desktop-nav">
+              <Nav
+                className="public-nav-track align-items-center gap-1"
+                onMouseLeave={() => setHoveredKey(null)}
               >
-                Home
-              </Nav.Link>
+                {navItems.map((item) => {
+                  const showPill = highlightTargetKey === item.key;
+                  const linkProps = item.to
+                    ? { as: Link, to: item.to }
+                    : { href: item.href };
+                  return (
+                    <Nav.Link
+                      key={item.key}
+                      {...linkProps}
+                      onClick={item.onClick}
+                      onMouseEnter={() => setHoveredKey(item.key)}
+                      onFocus={() => setHoveredKey(item.key)}
+                      className={`public-nav-item ${item.isActive ? 'active' : ''}`}
+                      aria-current={item.isActive ? (item.currentType || 'page') : undefined}
+                    >
+                      {showPill && <NavHighlightPill layoutId="public-nav-pill" />}
+                      <span className="position-relative z-1 d-inline-flex align-items-center gap-2">
+                        {isAuthenticated && item.key !== 'home' && item.key !== 'about' && item.key !== 'contact' && (
+                          <span style={{ color: 'var(--brand-gold)' }} aria-hidden="true">
+                            {item.icon}
+                          </span>
+                        )}
+                        <span>{item.label}</span>
+                      </span>
+                    </Nav.Link>
+                  );
+                })}
+              </Nav>
+            </LayoutGroup>
 
-              {isAuthenticated && isAdmin ? (
-                <>
-                  <Nav.Link
-                    as={Link}
-                    to="/admin/dashboard"
-                    onClick={closeMenus}
-                    className={pathname === '/admin/dashboard' ? 'active' : ''}
-                    aria-current={pathname === '/admin/dashboard' ? 'page' : undefined}
-                  >
-                    <FaShieldAlt size={13} aria-hidden="true" style={{ color: 'var(--brand-gold)' }} />
-                    <span>Dashboard</span>
-                  </Nav.Link>
-                  <Nav.Link
-                    as={Link}
-                    to="/admin/members"
-                    onClick={closeMenus}
-                    className={pathname === '/admin/members' ? 'active' : ''}
-                    aria-current={pathname === '/admin/members' ? 'page' : undefined}
-                  >
-                    <FaUsers size={13} aria-hidden="true" style={{ color: 'var(--brand-gold)' }} />
-                    <span>Member Management</span>
-                  </Nav.Link>
-                  <Nav.Link
-                    as={Link}
-                    to="/admin/payments"
-                    onClick={closeMenus}
-                    className={pathname === '/admin/payments' ? 'active' : ''}
-                    aria-current={pathname === '/admin/payments' ? 'page' : undefined}
-                  >
-                    <FaMoneyBillWave size={13} aria-hidden="true" style={{ color: 'var(--brand-gold)' }} />
-                    <span>Payments</span>
-                  </Nav.Link>
-                  <Nav.Link
-                    as={Link}
-                    to="/admin/reports"
-                    onClick={closeMenus}
-                    className={pathname === '/admin/reports' ? 'active' : ''}
-                    aria-current={pathname === '/admin/reports' ? 'page' : undefined}
-                  >
-                    <FaChartBar size={13} aria-hidden="true" style={{ color: 'var(--brand-gold)' }} />
-                    <span>Reports</span>
-                  </Nav.Link>
-                </>
-              ) : (
-                <>
-                  <Nav.Link
-                    href="/#about"
-                    onClick={(e) => handleSectionNav(e, 'about')}
-                    className={isAboutActive ? 'active' : ''}
-                    aria-current={isAboutActive ? 'location' : undefined}
-                  >
-                    About
-                  </Nav.Link>
-
-                  {isAuthenticated && (
-                    <>
-                      <Nav.Link
-                        as={Link}
-                        to="/members"
-                        onClick={closeMenus}
-                        className={isDirectoryActive ? 'active' : ''}
-                        aria-current={isDirectoryActive ? 'page' : undefined}
-                      >
-                        <FaUsers size={13} aria-hidden="true" style={{ color: 'var(--brand-gold)' }} />
-                        <span>Alumni Directory</span>
-                      </Nav.Link>
-
-                      <Nav.Link
-                        as={Link}
-                        to="/payment-status"
-                        onClick={closeMenus}
-                        className={isContributionsActive ? 'active' : ''}
-                        aria-current={isContributionsActive ? 'page' : undefined}
-                      >
-                        <FaCalendarCheck size={13} aria-hidden="true" style={{ color: 'var(--brand-gold)' }} />
-                        <span>Contributions</span>
-                      </Nav.Link>
-                    </>
-                  )}
-
-                  <Nav.Link
-                    href="/#contact"
-                    onClick={(e) => handleSectionNav(e, 'contact')}
-                    className={isContactActive ? 'active' : ''}
-                    aria-current={isContactActive ? 'location' : undefined}
-                  >
-                    Contact
-                  </Nav.Link>
-                </>
-              )}
-
-              {showInstallAction && (
+            {showInstallAction && (
+              <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
                 <Button
                   type="button"
                   onClick={() => {
                     closeMenus();
                     promptInstall();
                   }}
-                  className="btn-academic-outline nav-auth-btn text-nowrap d-inline-flex align-items-center gap-1 ms-lg-2 my-1 my-lg-0"
+                  className="btn-academic-outline nav-auth-btn text-nowrap d-inline-flex align-items-center gap-1"
                   aria-label="Install Jayeandra App"
                 >
                   <FaDownload size={12} aria-hidden="true" />
                   <span>Install App</span>
                 </Button>
-              )}
+              </motion.div>
+            )}
 
-              {/* Authenticated State */}
-              {isAuthenticated ? (
-                <>
-                  {/* Desktop Account Dropdown: strictly Account Actions, zero duplicate top-bar routes */}
-                  <NavDropdown
-                    show={accountOpen}
-                    onToggle={(isOpen) => setAccountOpen(isOpen)}
-                    align="end"
-                    className="user-nav-dropdown d-none d-lg-block ms-lg-2"
-                    id="member-nav-dropdown"
-                    title={
-                      <span className="d-inline-flex align-items-center gap-2 overflow-hidden">
-                        {photoURL ? (
-                          <img
-                            src={photoURL}
-                            alt={firstName}
-                            width={26}
-                            height={26}
-                            className="rounded-circle flex-shrink-0"
-                            style={{
-                              width: 26,
-                              height: 26,
-                              objectFit: 'cover',
-                              border: '1.5px solid var(--brand-gold)',
-                            }}
-                          />
-                        ) : (
-                          <span className="nav-avatar-initials" aria-hidden="true">
-                            {initials}
-                          </span>
-                        )}
-                        <span className="text-truncate" style={{ maxWidth: 110 }}>
-                          {firstName}
-                        </span>
-                      </span>
-                    }
-                  >
-                    <div className="nav-account-summary">
-                      <div className="fw-bold small text-truncate" style={{ color: 'var(--brand-navy)' }}>
-                        {fullName}
-                      </div>
-                      <div className="d-flex align-items-center gap-2 mt-1" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                        <span style={{ color: 'var(--brand-maroon)', fontWeight: 600 }}>
-                          {isAdmin ? 'Association Admin' : 'Alumni Member'}
-                        </span>
-                        {memberId && (
-                          <code className="ui-mono-id" style={{ color: 'var(--brand-navy)', fontSize: '0.72rem' }}>
-                            {memberId}
-                          </code>
-                        )}
-                      </div>
-                    </div>
-
-                    <NavDropdown.Divider />
-
-                    {isAdmin ? (
-                      <>
-                        <NavDropdown.Item as={Link} to="/admin/website" onClick={closeMenus}>
-                          <FaGlobe size={14} style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
-                          <span>Website Management</span>
-                        </NavDropdown.Item>
-                        <NavDropdown.Item as={Link} to="/admin/settings" onClick={closeMenus}>
-                          <FaCog size={14} style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
-                          <span>Settings</span>
-                        </NavDropdown.Item>
-                        <NavDropdown.Divider />
-                        <NavDropdown.Item onClick={() => handlePromptSwitch('member')}>
-                          <FaExchangeAlt size={14} style={{ color: 'var(--brand-maroon)' }} aria-hidden="true" />
-                          <span>Switch to Member Account</span>
-                        </NavDropdown.Item>
-                      </>
+            {isAuthenticated ? (
+              <NavDropdown
+                show={accountOpen}
+                onToggle={(isOpen) => setAccountOpen(isOpen)}
+                align="end"
+                className="user-nav-dropdown ms-1"
+                id="member-nav-dropdown"
+                title={
+                  <span className="d-inline-flex align-items-center gap-2 overflow-hidden">
+                    {photoURL ? (
+                      <img
+                        src={photoURL}
+                        alt={firstName}
+                        width={26}
+                        height={26}
+                        className="rounded-circle flex-shrink-0"
+                        style={{
+                          width: 26,
+                          height: 26,
+                          objectFit: 'cover',
+                          border: '1.5px solid var(--brand-gold)',
+                        }}
+                      />
                     ) : (
-                      <NavDropdown.Item as={Link} to="/member/dashboard" onClick={closeMenus}>
-                        <FaTachometerAlt size={14} style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
-                        <span>Member Dashboard</span>
-                      </NavDropdown.Item>
+                      <span className="nav-avatar-initials" aria-hidden="true">
+                        {initials}
+                      </span>
                     )}
-
-                    <NavDropdown.Divider />
-
-                    <NavDropdown.Item onClick={handleLogout} className="nav-signout-item">
-                      <FaSignOutAlt size={14} aria-hidden="true" />
-                      <span>Sign Out</span>
-                    </NavDropdown.Item>
-                  </NavDropdown>
-
-                  {/* Mobile Drawer Account Section (Cleanly separated from public/member nav links) */}
-                  <div
-                    className="d-lg-none mt-3 pt-3"
-                    style={{ borderTop: '1px solid rgba(195, 161, 92, 0.35)' }}
-                  >
-                    <div
-                      className="p-3 rounded-3"
-                      style={{
-                        background: 'rgba(255, 255, 255, 0.06)',
-                        border: '1px solid rgba(195, 161, 92, 0.4)',
-                      }}
-                    >
-                      <div className="d-flex align-items-center gap-3 pb-2 mb-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
-                        {photoURL ? (
-                          <img
-                            src={photoURL}
-                            alt={fullName}
-                            width={40}
-                            height={40}
-                            className="rounded-circle flex-shrink-0"
-                            style={{
-                              width: 40,
-                              height: 40,
-                              objectFit: 'cover',
-                              border: '2px solid var(--brand-gold)',
-                            }}
-                          />
-                        ) : (
-                          <span
-                            className="nav-avatar-initials"
-                            style={{ width: 40, height: 40, fontSize: '0.88rem' }}
-                            aria-hidden="true"
-                          >
-                            {initials}
-                          </span>
-                        )}
-                        <div className="overflow-hidden">
-                          <div className="fw-bold text-white text-truncate" style={{ fontSize: '0.94rem' }}>
-                            {fullName}
-                          </div>
-                          <div className="d-flex align-items-center gap-2 mt-1" style={{ fontSize: '0.74rem' }}>
-                            <span style={{ color: 'var(--brand-gold)', fontWeight: 600 }}>
-                              {isAdmin ? 'Association Admin' : 'Alumni Member'}
-                            </span>
-                            {memberId && (
-                              <span style={{ color: '#CBD5E1' }}>• {memberId}</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="d-flex flex-column gap-2">
-                        {isAdmin ? (
-                          <>
-                            <Button
-                              as={Link}
-                              to="/admin/settings"
-                              onClick={closeMenus}
-                              className="btn-academic-gold w-100 d-flex align-items-center justify-content-center gap-2"
-                            >
-                              <FaCog size={14} aria-hidden="true" />
-                              <span>Settings &amp; Website</span>
-                            </Button>
-                            <Button
-                              variant="outline-light"
-                              size="sm"
-                              onClick={() => handlePromptSwitch('member')}
-                              className="w-100 d-flex align-items-center justify-content-center gap-2"
-                              style={{ minHeight: 42 }}
-                            >
-                              <FaExchangeAlt size={13} aria-hidden="true" />
-                              <span>Switch to Member Account</span>
-                            </Button>
-                          </>
-                        ) : (
-                          <Button
-                            as={Link}
-                            to="/member/dashboard"
-                            onClick={closeMenus}
-                            className="btn-academic-gold w-100 d-flex align-items-center justify-content-center gap-2"
-                          >
-                            <FaTachometerAlt size={14} aria-hidden="true" />
-                            <span>Member Dashboard</span>
-                          </Button>
-                        )}
-
-                        <Button
-                          variant="outline-danger"
-                          size="sm"
-                          onClick={handleLogout}
-                          className="w-100 d-flex align-items-center justify-content-center gap-2 fw-semibold"
-                          style={{ minHeight: 42, color: '#FCA5A5', borderColor: 'rgba(248, 113, 113, 0.5)' }}
-                        >
-                          <FaSignOutAlt size={14} aria-hidden="true" />
-                          <span>Sign Out</span>
-                        </Button>
-                      </div>
-                    </div>
+                    <span className="text-truncate" style={{ maxWidth: 110 }}>
+                      {firstName}
+                    </span>
+                  </span>
+                }
+              >
+                <div className="nav-account-summary">
+                  <div className="fw-bold small text-truncate" style={{ color: 'var(--brand-navy)' }}>
+                    {fullName}
                   </div>
-                </>
-              ) : (
-                /* Guest Primary Auth Actions — strictly public auth routes */
-                <div className="nav-guest-actions d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 ms-lg-2 flex-shrink-0">
+                  <div className="d-flex align-items-center gap-2 mt-1" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    <span style={{ color: 'var(--brand-maroon)', fontWeight: 600 }}>
+                      {isAdmin ? 'Association Admin' : 'Alumni Member'}
+                    </span>
+                    {memberId && (
+                      <code className="ui-mono-id" style={{ color: 'var(--brand-navy)', fontSize: '0.72rem' }}>
+                        {memberId}
+                      </code>
+                    )}
+                  </div>
+                </div>
+
+                <NavDropdown.Divider />
+
+                {isAdmin ? (
+                  <>
+                    <NavDropdown.Item as={Link} to="/admin/website" onClick={closeMenus}>
+                      <FaGlobe size={14} style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
+                      <span>Website Management</span>
+                    </NavDropdown.Item>
+                    <NavDropdown.Item as={Link} to="/admin/settings" onClick={closeMenus}>
+                      <FaCog size={14} style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
+                      <span>Settings</span>
+                    </NavDropdown.Item>
+                    <NavDropdown.Divider />
+                    <NavDropdown.Item onClick={() => handlePromptSwitch('member')}>
+                      <FaExchangeAlt size={14} style={{ color: 'var(--brand-maroon)' }} aria-hidden="true" />
+                      <span>Switch to Member Account</span>
+                    </NavDropdown.Item>
+                  </>
+                ) : (
+                  <NavDropdown.Item as={Link} to="/member/dashboard" onClick={closeMenus}>
+                    <FaTachometerAlt size={14} style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
+                    <span>Member Dashboard</span>
+                  </NavDropdown.Item>
+                )}
+
+                <NavDropdown.Divider />
+
+                <NavDropdown.Item onClick={handleLogout} className="nav-signout-item">
+                  <FaSignOutAlt size={14} aria-hidden="true" />
+                  <span>Sign Out</span>
+                </NavDropdown.Item>
+              </NavDropdown>
+            ) : (
+              <div className="nav-guest-actions d-flex align-items-center gap-2 ms-1 flex-shrink-0">
+                <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
                   <Button
                     as={Link}
                     to="/member/register"
@@ -509,6 +440,8 @@ export default function PublicNavbar() {
                   >
                     Join Association
                   </Button>
+                </motion.div>
+                <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
                   <Button
                     as={Link}
                     to="/member/login"
@@ -518,11 +451,215 @@ export default function PublicNavbar() {
                     <FaUserGraduate size={13} aria-hidden="true" />
                     <span>Member Login</span>
                   </Button>
-                </div>
-              )}
-            </Nav>
-          </Navbar.Collapse>
+                </motion.div>
+              </div>
+            )}
+          </div>
         </Container>
+
+        {/* Mobile Spring Slide-Down Drawer (Clean, Ergonomic, Unified Brand) */}
+        <AnimatePresence>
+          {expanded && (
+            <>
+              <motion.div
+                key="mobile-nav-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="mobile-nav-backdrop d-lg-none"
+                onClick={closeMenus}
+                aria-hidden="true"
+              />
+              <motion.div
+                key="mobile-nav-drawer"
+                id="public-nav"
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                className="mobile-nav-drawer d-lg-none"
+              >
+                <div className="container-xl">
+                  <div className="mobile-nav-drawer-panel">
+                    <nav aria-label="Mobile navigation">
+                      <ul className="list-unstyled mb-0 d-flex flex-column gap-1">
+                        {navItems.map((item, idx) => (
+                          <motion.li
+                            key={`mob-${item.key}`}
+                            initial={{ opacity: 0, x: -8 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: 0.04 + idx * 0.03, duration: 0.2 }}
+                          >
+                            {item.to ? (
+                              <Link
+                                to={item.to}
+                                onClick={item.onClick}
+                                className={`mobile-nav-link ${item.isActive ? 'active' : ''}`}
+                                aria-current={item.isActive ? 'page' : undefined}
+                              >
+                                <span className="mobile-nav-icon" aria-hidden="true">{item.icon}</span>
+                                <span>{item.label}</span>
+                              </Link>
+                            ) : (
+                              <a
+                                href={item.href}
+                                onClick={item.onClick}
+                                className={`mobile-nav-link ${item.isActive ? 'active' : ''}`}
+                                aria-current={item.isActive ? (item.currentType || 'location') : undefined}
+                              >
+                                <span className="mobile-nav-icon" aria-hidden="true">{item.icon}</span>
+                                <span>{item.label}</span>
+                              </a>
+                            )}
+                          </motion.li>
+                        ))}
+                      </ul>
+                    </nav>
+
+                    {showInstallAction && (
+                      <div className="mt-2 pt-2" style={{ borderTop: '1px solid rgba(195, 161, 92, 0.25)' }}>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            closeMenus();
+                            promptInstall();
+                          }}
+                          className="btn-academic-outline w-100 d-flex align-items-center justify-content-center gap-2"
+                          aria-label="Install Jayeandra App"
+                        >
+                          <FaDownload size={13} aria-hidden="true" />
+                          <span>Install App</span>
+                        </Button>
+                      </div>
+                    )}
+
+                    {isAuthenticated ? (
+                      <div
+                        className="mt-3 pt-3"
+                        style={{ borderTop: '1px solid rgba(195, 161, 92, 0.35)' }}
+                      >
+                        <div
+                          className="p-3 rounded-3"
+                          style={{
+                            background: 'rgba(255, 255, 255, 0.06)',
+                            border: '1px solid rgba(195, 161, 92, 0.4)',
+                          }}
+                        >
+                          <div className="d-flex align-items-center gap-3 pb-2 mb-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
+                            {photoURL ? (
+                              <img
+                                src={photoURL}
+                                alt={fullName}
+                                width={40}
+                                height={40}
+                                className="rounded-circle flex-shrink-0"
+                                style={{
+                                  width: 40,
+                                  height: 40,
+                                  objectFit: 'cover',
+                                  border: '2px solid var(--brand-gold)',
+                                }}
+                              />
+                            ) : (
+                              <span
+                                className="nav-avatar-initials"
+                                style={{ width: 40, height: 40, fontSize: '0.88rem' }}
+                                aria-hidden="true"
+                              >
+                                {initials}
+                              </span>
+                            )}
+                            <div className="overflow-hidden">
+                              <div className="fw-bold text-white text-truncate" style={{ fontSize: '0.94rem' }}>
+                                {fullName}
+                              </div>
+                              <div className="d-flex align-items-center gap-2 mt-1" style={{ fontSize: '0.74rem' }}>
+                                <span style={{ color: 'var(--brand-gold)', fontWeight: 600 }}>
+                                  {isAdmin ? 'Association Admin' : 'Alumni Member'}
+                                </span>
+                                {memberId && (
+                                  <span style={{ color: '#CBD5E1' }}>• {memberId}</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="d-flex flex-column gap-2">
+                            {isAdmin ? (
+                              <>
+                                <Button
+                                  as={Link}
+                                  to="/admin/settings"
+                                  onClick={closeMenus}
+                                  className="btn-academic-gold w-100 d-flex align-items-center justify-content-center gap-2"
+                                >
+                                  <FaCog size={14} aria-hidden="true" />
+                                  <span>Settings &amp; Website</span>
+                                </Button>
+                                <Button
+                                  variant="outline-light"
+                                  size="sm"
+                                  onClick={() => handlePromptSwitch('member')}
+                                  className="w-100 d-flex align-items-center justify-content-center gap-2"
+                                  style={{ minHeight: 42 }}
+                                >
+                                  <FaExchangeAlt size={13} aria-hidden="true" />
+                                  <span>Switch to Member Account</span>
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                as={Link}
+                                to="/member/dashboard"
+                                onClick={closeMenus}
+                                className="btn-academic-gold w-100 d-flex align-items-center justify-content-center gap-2"
+                              >
+                                <FaTachometerAlt size={14} aria-hidden="true" />
+                                <span>Member Dashboard</span>
+                              </Button>
+                            )}
+
+                            <Button
+                              variant="outline-danger"
+                              size="sm"
+                              onClick={handleLogout}
+                              className="w-100 d-flex align-items-center justify-content-center gap-2 fw-semibold"
+                              style={{ minHeight: 42, color: '#FCA5A5', borderColor: 'rgba(248, 113, 113, 0.5)' }}
+                            >
+                              <FaSignOutAlt size={14} aria-hidden="true" />
+                              <span>Sign Out</span>
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="nav-guest-actions d-flex flex-column gap-2 mt-2 pt-3">
+                        <Button
+                          as={Link}
+                          to="/member/register"
+                          onClick={closeMenus}
+                          className="btn-academic-outline w-100"
+                        >
+                          Join Association
+                        </Button>
+                        <Button
+                          as={Link}
+                          to="/member/login"
+                          onClick={closeMenus}
+                          className="btn-academic-gold w-100"
+                        >
+                          <FaUserGraduate size={13} aria-hidden="true" />
+                          <span>Member Login</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
       </Navbar>
 
       {/* Confirmation Modal for Role Switching */}

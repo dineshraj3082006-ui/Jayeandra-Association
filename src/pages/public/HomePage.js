@@ -1,9 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Container, Row, Col, Button } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import PublicNavbar from '../../components/Navbar';
+import HomeIntroCurtain from '../../components/HomeIntroCurtain';
 import Footer from '../../components/Footer';
+import {
+  shouldPlayHomepageIntro,
+  markHomepageIntroConsumed,
+} from '../../services/introOrchestrator';
 import { subscribeToActiveMembers, subscribeToDirectoryMembers, getPublicHomeSummary } from '../../services/memberService';
 import { getMonthlyTotals, getPaymentStatusOverview } from '../../services/paymentService';
 import { getCurrentWeekSchedule } from '../../services/dueScheduleService';
@@ -25,8 +30,76 @@ export default function HomePage() {
   const [recentMonth, setRecentMonth] = useState('');
   const [totalCollected, setTotalCollected] = useState(null);
   const [statsStatus, setStatsStatus] = useState('loading');
+  const [introStage, setIntroStage] = useState(() =>
+    shouldPlayHomepageIntro() ? 'splash' : 'done'
+  );
+  const [navHeight, setNavHeight] = useState(72);
+  const crestTargetRef = useRef(null);
+  const navbarRef = useRef(null);
   const { currentUser, isAdmin } = useAuth();
   const navigate = useNavigate();
+
+  const handleSkipIntro = useCallback(() => {
+    markHomepageIntroConsumed();
+    setIntroStage('done');
+  }, []);
+
+  useEffect(() => {
+    if (introStage === 'done') return undefined;
+
+    const timers = [];
+    if (introStage === 'splash') {
+      timers.push(
+        window.setTimeout(() => setIntroStage('fill'), 1000),
+        window.setTimeout(() => {
+          if (navbarRef.current) {
+            setNavHeight(navbarRef.current.getBoundingClientRect().height || 72);
+          }
+          setIntroStage('morph');
+        }, 1700),
+        window.setTimeout(() => {
+          markHomepageIntroConsumed();
+          setIntroStage('hero');
+        }, 2300),
+        window.setTimeout(() => setIntroStage('done'), 3350)
+      );
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        handleSkipIntro();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      window.removeEventListener('keydown', onKeyDown);
+    };
+    // Intentionally schedule once from initial 'splash' mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const curtainActive =
+      introStage === 'splash' || introStage === 'fill' || introStage === 'morph';
+
+    if (curtainActive) {
+      document.body.dataset.homeIntroCurtain = 'true';
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+    } else {
+      delete document.body.dataset.homeIntroCurtain;
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    }
+
+    return () => {
+      delete document.body.dataset.homeIntroCurtain;
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    };
+  }, [introStage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,13 +194,41 @@ export default function HomePage() {
   }
 
   const schoolPhotoUrl = `${process.env.PUBLIC_URL || ''}/images/sjsv.jpeg`;
+  const introPreHero =
+    introStage === 'splash' || introStage === 'fill' || introStage === 'morph';
+  const introHeroRevealing = introStage === 'hero';
+  const heroStepClass = introPreHero
+    ? 'intro-hero-pre'
+    : introHeroRevealing
+    ? 'intro-blur-reveal'
+    : '';
+  const heroWordClass = introPreHero
+    ? 'intro-hero-pre d-inline-block'
+    : introHeroRevealing
+    ? 'intro-word-reveal d-inline-block'
+    : '';
+  const heroPhotoClass = introPreHero
+    ? 'hero-photo-frame mb-0 intro-hero-pre'
+    : introHeroRevealing
+    ? 'hero-photo-frame mb-0 intro-photo-reveal'
+    : 'hero-photo-frame mb-0';
 
   return (
     <div style={{ backgroundColor: 'var(--brand-ivory)', minHeight: '100vh', color: 'var(--text-primary)', overflowX: 'clip' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <PublicNavbar />
+      <HomeIntroCurtain
+        stage={introStage}
+        crestTargetRef={crestTargetRef}
+        navHeight={navHeight}
+        onSkip={handleSkipIntro}
+      />
+      <PublicNavbar
+        introStage={introStage}
+        crestTargetRef={crestTargetRef}
+        navbarRef={navbarRef}
+      />
 
       <main id="main-content">
         {/* ── Heritage Split Editorial Hero ───────────────────────────────── */}
@@ -135,7 +236,10 @@ export default function HomePage() {
           <Container>
             <Row className="align-items-center g-4 g-lg-5">
               <Col lg={7} className="text-center text-lg-start">
-                <div className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill mb-3" style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--border-stone)' }}>
+                <div
+                  className={`d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill mb-3 ${heroStepClass}`.trim()}
+                  style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--border-stone)', '--intro-delay': '0ms' }}
+                >
                   <img
                     src="/logo.png"
                     alt="Jayeandra Association Crest"
@@ -157,29 +261,55 @@ export default function HomePage() {
                     color: 'var(--brand-navy)',
                   }}
                 >
-                  Jayeandra Association
+                  {introStage !== 'done' ? (
+                    <>
+                      <span
+                        data-testid="hero-title-word-1"
+                        className={heroWordClass}
+                        style={{ '--intro-delay': '80ms' }}
+                      >
+                        Jayeandra
+                      </span>{' '}
+                      <span
+                        data-testid="hero-title-word-2"
+                        className={heroWordClass}
+                        style={{ '--intro-delay': '160ms' }}
+                      >
+                        Association
+                      </span>
+                    </>
+                  ) : (
+                    'Jayeandra Association'
+                  )}
                 </h1>
 
                 <p
-                  className="mb-3 mx-auto mx-lg-0"
+                  className={`mb-3 mx-auto mx-lg-0 ${heroStepClass}`.trim()}
                   style={{
                     maxWidth: '58ch',
                     fontSize: 'clamp(1rem, 2.2vw, 1.12rem)',
                     color: 'var(--text-secondary)',
                     lineHeight: 1.72,
+                    '--intro-delay': '240ms',
                   }}
                 >
                   The official alumni fraternity of Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matriculation Higher Secondary School, Villupuram — uniting former students in lifelong fellowship, mentorship, and transparent welfare stewardship.
                 </p>
 
-                <p className="fw-semibold mb-4" style={{ color: 'var(--brand-maroon)', fontSize: '0.92rem' }}>
+                <p
+                  className={`fw-semibold mb-4 ${heroStepClass}`.trim()}
+                  style={{ color: 'var(--brand-maroon)', fontSize: '0.92rem', '--intro-delay': '320ms' }}
+                >
                   Once a Jayeandrian, Always a Jayeandrian
                 </p>
 
-                <div className="d-flex flex-column flex-sm-row justify-content-center justify-content-lg-start gap-2 gap-sm-3 mb-3">
+                <div
+                  className={`d-flex flex-column flex-sm-row justify-content-center justify-content-lg-start gap-2 gap-sm-3 mb-3 ${heroStepClass}`.trim()}
+                  style={{ '--intro-delay': '400ms' }}
+                >
                   <Button
                     onClick={handleRegisterCta}
-                    className="btn-heritage-maroon"
+                    className="btn-heritage-maroon hero-cta-btn"
                   >
                     <FaGraduationCap size={16} aria-hidden="true" />
                     <span>{loggedInUser ? 'Open My Dashboard' : 'Register as a Member'}</span>
@@ -188,7 +318,7 @@ export default function HomePage() {
                     <Button
                       as={Link}
                       to="/member/login"
-                      className="btn-heritage-navy"
+                      className="btn-heritage-navy hero-cta-btn"
                     >
                       <FaUserGraduate size={14} aria-hidden="true" />
                       <span>Member Login</span>
@@ -196,7 +326,10 @@ export default function HomePage() {
                   )}
                 </div>
 
-                <div className="d-flex flex-wrap justify-content-center justify-content-lg-start gap-3 pt-1 small">
+                <div
+                  className={`d-flex flex-wrap justify-content-center justify-content-lg-start gap-3 pt-1 small ${heroStepClass}`.trim()}
+                  style={{ '--intro-delay': '480ms' }}
+                >
                   <button
                     type="button"
                     onClick={() => handleActionClick('/members', 'view the alumni directory')}
@@ -222,7 +355,11 @@ export default function HomePage() {
               </Col>
 
               <Col lg={5}>
-                <figure className="hero-photo-frame mb-0">
+                <figure
+                  data-testid="hero-photo-card"
+                  className={heroPhotoClass}
+                  style={{ '--intro-delay': '280ms' }}
+                >
                   <div className="hero-photo-frame-inner">
                     <img
                       src={schoolPhotoUrl}

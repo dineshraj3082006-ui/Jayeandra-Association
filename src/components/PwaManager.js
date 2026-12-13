@@ -77,9 +77,9 @@ export default function PwaManager() {
       {/* Safe Update Notification (suppressed while Razorpay checkout is open) */}
       {updateAvailable && !updateDismissed && !paymentBusy && (
         <div className="pwa-floating-bar pwa-update-bar" role="status" aria-live="polite">
-          <div className="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
+          <div className="pwa-floating-content d-flex align-items-center gap-2">
             <FaSyncAlt className="flex-shrink-0" style={{ color: 'var(--brand-gold)' }} aria-hidden="true" />
-            <div className="small text-white">
+            <div className="pwa-floating-text small text-white">
               <strong>App update ready.</strong> Refresh to load the latest version.
             </div>
           </div>
@@ -107,7 +107,7 @@ export default function PwaManager() {
       {/* Install App Banner (only shown when genuinely installable or on iOS Safari) */}
       {showInstallBanner && !updateAvailable && !paymentBusy && isOnline && (
         <aside className="pwa-floating-bar pwa-install-bar" aria-label="Install Jayeandra Association App">
-          <div className="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
+          <div className="pwa-floating-content d-flex align-items-center gap-2">
             <img
               src="/icons/icon-192.png"
               alt="Jayeandra Association App Icon"
@@ -116,7 +116,7 @@ export default function PwaManager() {
               className="rounded-2 flex-shrink-0"
               style={{ border: '1px solid rgba(195, 161, 92, 0.7)' }}
             />
-            <div className="overflow-hidden">
+            <div className="pwa-floating-text">
               <div className="fw-bold text-white text-truncate" style={{ fontSize: '0.86rem' }}>
                 Install Jayeandra App
               </div>

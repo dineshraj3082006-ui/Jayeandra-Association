@@ -1572,10 +1572,10 @@ small.text-muted {
   position: fixed;
   right: max(16px, env(safe-area-inset-right, 0px));
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  left: max(16px, env(safe-area-inset-left, 0px));
+  width: min(468px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
   z-index: 1055;
-  max-width: 440px;
-  margin-left: auto;
   background: var(--brand-navy);
   border: 1.5px solid var(--brand-gold);
   border-radius: var(--radius-md);
@@ -1585,6 +1585,29 @@ small.text-muted {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  overflow: hidden;
+}
+
+.pwa-floating-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pwa-floating-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 479.98px) {
+  .pwa-floating-bar {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    width: auto;
+    max-width: none;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
 }
 
 @media (max-width: 991px) {

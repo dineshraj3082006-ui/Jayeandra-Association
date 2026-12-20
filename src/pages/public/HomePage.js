@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Container, Row, Col, Button } from 'react-bootstrap';
+import { Container, Row, Col, Button, Modal } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import PublicNavbar from '../../components/Navbar';
 import HomeIntroCurtain from '../../components/HomeIntroCurtain';
+import CircularCarousel, { CAMPUS_CAROUSEL_ITEMS } from '../../components/CircularCarousel';
 import Footer from '../../components/Footer';
 import {
   shouldPlayHomepageIntro,
@@ -17,7 +18,7 @@ import {
   FaHandHoldingHeart, FaGraduationCap, FaArrowRight,
   FaPhoneAlt, FaEnvelope, FaGlobe, FaShieldAlt, FaChartLine,
   FaCheckCircle, FaQuoteLeft, FaCompass, FaBullseye, FaLock,
-  FaBell, FaCreditCard, FaUserGraduate
+  FaBell, FaCreditCard, FaUserGraduate, FaImages, FaChevronLeft, FaChevronRight
 } from 'react-icons/fa';
 
 const MONTH_NAMES = [
@@ -34,10 +35,32 @@ export default function HomePage() {
     shouldPlayHomepageIntro() ? 'splash' : 'done'
   );
   const [navHeight, setNavHeight] = useState(72);
+  const [isMobileCarousel, setIsMobileCarousel] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 767.98px)').matches
+      : false
+  );
+  const [carouselPreset, setCarouselPreset] = useState('cylinder');
+  const [lightboxIdx, setLightboxIdx] = useState(null);
   const crestTargetRef = useRef(null);
   const navbarRef = useRef(null);
   const { currentUser, isAdmin } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mq = window.matchMedia('(max-width: 767.98px)');
+    const update = (e) => setIsMobileCarousel(e.matches);
+    setIsMobileCarousel(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', update);
+      return () => mq.removeEventListener('change', update);
+    }
+    mq.addListener(update);
+    return () => mq.removeListener(update);
+  }, []);
 
   const handleSkipIntro = useCallback(() => {
     markHomepageIntroConsumed();
@@ -521,6 +544,122 @@ export default function HomePage() {
                 </Col>
               </Row>
             </div>
+          </Container>
+        </section>
+
+        {/* ── Campus Through the Years (3D Circular Carousel) ─────────────── */}
+        <section id="campus-gallery" className="campus-carousel-band py-4" aria-labelledby="campus-gallery-heading">
+          <Container>
+            <div className="d-flex flex-column flex-md-row align-items-start align-items-md-end justify-content-between gap-2 mb-2">
+              <div>
+                <div className="campus-carousel-eyebrow">
+                  <FaImages aria-hidden="true" />
+                  <span>Campus Heritage &amp; Grounds</span>
+                </div>
+                <h2 id="campus-gallery-heading" className="h3 h2-md mb-1 text-white" style={{ fontWeight: 700 }}>
+                  Campus Through the Years
+                </h2>
+                <p className="mb-0" style={{ color: 'rgba(245, 243, 237, 0.78)', fontSize: '0.92rem', maxWidth: 620 }}>
+                  Drag, scroll, or tap any frame to explore Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.
+                </p>
+              </div>
+              <div className="campus-carousel-mode-group" role="group" aria-label="Gallery view mode">
+                <button
+                  type="button"
+                  className={`campus-mode-btn ${carouselPreset === 'cylinder' ? 'is-active' : ''}`}
+                  onClick={() => setCarouselPreset('cylinder')}
+                  aria-pressed={carouselPreset === 'cylinder'}
+                >
+                  3D Ring
+                </button>
+                <button
+                  type="button"
+                  className={`campus-mode-btn ${carouselPreset === 'orbit' ? 'is-active' : ''}`}
+                  onClick={() => setCarouselPreset('orbit')}
+                  aria-pressed={carouselPreset === 'orbit'}
+                >
+                  Orbit
+                </button>
+              </div>
+            </div>
+
+            <div className="campus-carousel-stage">
+              <CircularCarousel
+                items={CAMPUS_CAROUSEL_ITEMS}
+                preset={carouselPreset}
+                intro="rise"
+                cardWidth={isMobileCarousel ? 185 : 285}
+                aspectRatio={1}
+                gap={isMobileCarousel ? 20 : 30}
+                speed={12}
+                fadeColor="#102035"
+                cornerRadius={14}
+                captions
+                onItemClick={(_, idx) => setLightboxIdx(idx)}
+              />
+            </div>
+
+            <Modal
+              show={lightboxIdx !== null}
+              onHide={() => setLightboxIdx(null)}
+              centered
+              size="lg"
+              contentClassName="campus-lightbox-modal"
+            >
+              {lightboxIdx !== null && CAMPUS_CAROUSEL_ITEMS[lightboxIdx] && (
+                <>
+                  <Modal.Header closeButton closeVariant="white" className="border-0 pb-2">
+                    <div>
+                      <Modal.Title className="fs-5 text-white mb-0">
+                        {CAMPUS_CAROUSEL_ITEMS[lightboxIdx].title}
+                      </Modal.Title>
+                      {CAMPUS_CAROUSEL_ITEMS[lightboxIdx].subtitle && (
+                        <small style={{ color: '#DFC98E' }}>
+                          {CAMPUS_CAROUSEL_ITEMS[lightboxIdx].subtitle}
+                        </small>
+                      )}
+                    </div>
+                  </Modal.Header>
+                  <Modal.Body className="pt-0 text-center">
+                    <img
+                      src={CAMPUS_CAROUSEL_ITEMS[lightboxIdx].src}
+                      alt={CAMPUS_CAROUSEL_ITEMS[lightboxIdx].alt}
+                      className="img-fluid rounded-3"
+                      style={{ maxHeight: '68vh', width: '100%', objectFit: 'contain', background: '#091321' }}
+                    />
+                    <div className="d-flex align-items-center justify-content-between mt-3 pt-2 border-top" style={{ borderColor: 'rgba(195,161,92,0.22)' }}>
+                      <Button
+                        variant="outline-light"
+                        size="sm"
+                        className="d-inline-flex align-items-center gap-1"
+                        onClick={() =>
+                          setLightboxIdx((prev) =>
+                            (prev - 1 + CAMPUS_CAROUSEL_ITEMS.length) % CAMPUS_CAROUSEL_ITEMS.length
+                          )
+                        }
+                      >
+                        <FaChevronLeft aria-hidden="true" />
+                        <span>Previous</span>
+                      </Button>
+                      <span className="small fw-semibold" style={{ color: '#DFC98E' }}>
+                        {lightboxIdx + 1} / {CAMPUS_CAROUSEL_ITEMS.length}
+                      </span>
+                      <Button
+                        variant="outline-light"
+                        size="sm"
+                        className="d-inline-flex align-items-center gap-1"
+                        onClick={() =>
+                          setLightboxIdx((prev) => (prev + 1) % CAMPUS_CAROUSEL_ITEMS.length)
+                        }
+                      >
+                        <span>Next</span>
+                        <FaChevronRight aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </Modal.Body>
+                </>
+              )}
+            </Modal>
           </Container>
         </section>
 

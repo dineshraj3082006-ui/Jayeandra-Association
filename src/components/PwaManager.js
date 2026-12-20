@@ -120,10 +120,10 @@ export default function PwaManager() {
               <div className="fw-bold text-white text-truncate" style={{ fontSize: '0.86rem' }}>
                 Install Jayeandra App
               </div>
-              <div className="text-truncate" style={{ fontSize: '0.74rem', color: '#CBD5E1' }}>
+              <div className="small" style={{ fontSize: '0.73rem', color: '#CBD5E1', lineHeight: 1.3 }}>
                 {isIosSafari
-                  ? 'Add to your iPhone Home Screen for quick standalone access.'
-                  : 'Install for fast app-style launch on desktop or mobile.'}
+                  ? 'Add to iPhone Home Screen for quick access.'
+                  : 'Quick launch from your home screen.'}
               </div>
             </div>
           </div>

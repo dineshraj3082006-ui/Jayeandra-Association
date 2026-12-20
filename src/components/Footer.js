@@ -25,7 +25,7 @@ export default function Footer() {
                   background: 'var(--brand-navy-deep)'
                 }}
               >
-                <img src="/logo.png" alt="Jayeandra Alumni Logo" width={48} height={48} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src="/logo.png" alt="Jayeandra Alumni Logo" width={48} height={48} decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </div>
               <div>
                 <div className="display-heading mb-0 fw-bold text-white" style={{ fontSize: '1.15rem' }}>
@@ -56,8 +56,8 @@ export default function Footer() {
             <h5>Quick Links</h5>
             <ul className="list-unstyled mb-0">
               <li className="mb-2"><Link to="/">Home</Link></li>
-              <li className="mb-2"><a href="/#about">About</a></li>
-              <li className="mb-2"><a href="/#contact">Contact</a></li>
+              <li className="mb-2"><Link to="/#about">About</Link></li>
+              <li className="mb-2"><Link to="/#contact">Contact</Link></li>
             </ul>
           </Col>
 

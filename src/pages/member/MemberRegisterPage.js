@@ -325,179 +325,196 @@ export default function MemberRegisterPage() {
   const isStudentSelected = form.currentStatus === 'Student';
 
   return (
-    <div className="auth-bg d-flex align-items-center justify-content-center min-vh-100 py-4 py-sm-5 px-2">
-      <Container style={{ maxWidth: 680 }}>
+    <div className="auth-bg min-vh-100 py-4 py-sm-5 px-2 px-sm-3">
+      <Container style={{ maxWidth: 1180 }}>
         {/* Header with Official Emblem */}
         <div className="text-center mb-3 mb-sm-4">
           <div
-            className="rounded-circle overflow-hidden shadow-sm mx-auto mb-3"
+            className="rounded-circle overflow-hidden shadow-sm mx-auto mb-2"
             style={{
-              width: 72,
-              height: 72,
+              width: 66,
+              height: 66,
               border: '2px solid var(--brand-gold)',
               background: '#FFFFFF',
             }}
           >
-            <img src="/logo.png" alt="Jayeandra Association Emblem" width={72} height={72} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src="/logo.png" alt="Jayeandra Association Emblem" width={66} height={66} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
-          <h1 className="academic-title mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.9rem)', color: 'var(--brand-navy)' }}>
+          <h1 className="academic-title mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.95rem)', color: 'var(--brand-navy)' }}>
             Member Registration
           </h1>
-          <p className="mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.86rem', fontWeight: 600 }}>
+          <p className="mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.88rem', fontWeight: 600 }}>
             Sri Jayeandra Saraswathy Vidyaalayaa • Alumni Association
           </p>
         </div>
 
-        <Card className="surface-card border-0 p-1 p-sm-3">
-          <Card.Body className="p-3 p-sm-4">
-            {isSupabaseConfigured === false && (
+        {isSupabaseConfigured === false && (
+          <div
+            className="rounded-3 p-3 mb-4 d-flex align-items-start gap-2 small mx-auto"
+            style={{
+              maxWidth: 960,
+              background: '#FEF2F2',
+              border: '1px solid rgba(180, 35, 24, 0.35)',
+              color: '#991B1B',
+            }}
+          >
+            <FaExclamationTriangle size={18} style={{ color: 'var(--status-danger)', flexShrink: 0, marginTop: 2 }} />
+            <span>{SUPABASE_CONFIG_ERROR}</span>
+          </div>
+        )}
+
+        {success && (
+          <div
+            className="p-4 mb-4 text-center rounded-4 shadow-sm mx-auto"
+            style={{
+              maxWidth: 720,
+              background: '#EEF5F0',
+              border: '1.5px solid rgba(52, 70, 60, 0.45)',
+            }}
+          >
+            <div
+              className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+              style={{
+                width: 56,
+                height: 56,
+                background: 'rgba(52, 70, 60, 0.14)',
+                color: 'var(--brand-forest)',
+                border: '1px solid rgba(52, 70, 60, 0.35)',
+              }}
+            >
+              <FaCheckCircle size={26} />
+            </div>
+            <h2 className="h4 fw-bold mb-2" style={{ color: 'var(--brand-navy)' }}>
+              Registration Successful!
+            </h2>
+            <p className="mb-2 fw-bold" style={{ fontSize: '1.05rem', color: 'var(--brand-forest)' }}>
+              Now you have joined the association!
+            </p>
+            {registeredMemberId && (
               <div
-                className="rounded-3 p-3 mb-4 d-flex align-items-start gap-2 small"
+                className="badge px-3 py-2 rounded-pill my-2"
                 style={{
-                  background: '#FEF2F2',
-                  border: '1px solid rgba(180, 35, 24, 0.35)',
-                  color: '#991B1B',
+                  background: '#FFFFFF',
+                  color: 'var(--brand-navy)',
+                  border: '1.5px solid rgba(195, 161, 92, 0.65)',
+                  fontSize: '0.92rem',
+                  letterSpacing: '0.04em',
                 }}
               >
-                <FaExclamationTriangle size={18} style={{ color: 'var(--status-danger)', flexShrink: 0, marginTop: 2 }} />
-                <span>{SUPABASE_CONFIG_ERROR}</span>
+                Member ID: {registeredMemberId}
               </div>
             )}
+            <div className="small mt-3 d-flex align-items-center justify-content-center gap-2" style={{ color: 'var(--text-muted)' }}>
+              <Spinner animation="border" size="sm" variant="success" />
+              <span>Redirecting to Home page…</span>
+            </div>
+          </div>
+        )}
 
-            {success && (
-              <div
-                className="p-4 mb-4 text-center rounded-4 shadow-sm"
-                style={{
-                  background: '#EEF5F0',
-                  border: '1.5px solid rgba(52, 70, 60, 0.45)',
-                }}
-              >
-                <div
-                  className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
-                  style={{
-                    width: 56,
-                    height: 56,
-                    background: 'rgba(52, 70, 60, 0.14)',
-                    color: 'var(--brand-forest)',
-                    border: '1px solid rgba(52, 70, 60, 0.35)',
-                  }}
-                >
-                  <FaCheckCircle size={26} />
-                </div>
-                <h2 className="h4 fw-bold mb-2" style={{ color: 'var(--brand-navy)' }}>
-                  Registration Successful!
-                </h2>
-                <p className="mb-2 fw-bold" style={{ fontSize: '1.05rem', color: 'var(--brand-forest)' }}>
-                  Now you have joined the association!
-                </p>
-                {registeredMemberId && (
-                  <div
-                    className="badge px-3 py-2 rounded-pill my-2"
-                    style={{
-                      background: '#FFFFFF',
-                      color: 'var(--brand-navy)',
-                      border: '1.5px solid rgba(195, 161, 92, 0.65)',
-                      fontSize: '0.92rem',
-                      letterSpacing: '0.04em',
-                    }}
-                  >
-                    Member ID: {registeredMemberId}
+        <Form onSubmit={handleSubmit} noValidate>
+          <Row className="g-4 align-items-stretch">
+            {/* ═══════════════════════════════════════════════════════════════
+                LEFT COLUMN — PART 1: Identity & Academic Background
+               ═══════════════════════════════════════════════════════════════ */}
+            <Col xs={12} lg={6}>
+              <Card className="surface-card border-0 h-100">
+                <Card.Body className="p-3 p-sm-4">
+                  <div className="d-flex align-items-center justify-content-between mb-3 pb-2" style={{ borderBottom: '2px solid rgba(195, 161, 92, 0.35)' }}>
+                    <span className="badge rounded-pill px-3 py-1" style={{ background: 'var(--brand-navy)', color: '#F5F3ED', fontSize: '0.74rem', letterSpacing: '0.04em' }}>
+                      PART 1 OF 2
+                    </span>
+                    <span className="small fw-semibold" style={{ color: 'var(--brand-maroon)' }}>
+                      Personal &amp; School Details
+                    </span>
                   </div>
-                )}
-                <div className="small mt-3 d-flex align-items-center justify-content-center gap-2" style={{ color: 'var(--text-muted)' }}>
-                  <Spinner animation="border" size="sm" variant="success" />
-                  <span>Redirecting to Home page…</span>
-                </div>
-              </div>
-            )}
 
-            <Form onSubmit={handleSubmit} noValidate>
-              {/* Profile Photo Area */}
-              <div
-                className="p-3 mb-4 rounded-3 text-center"
-                style={{
-                  background: '#FAF8F4',
-                  border: '1.5px dashed rgba(195, 161, 92, 0.6)',
-                }}
-              >
-                <div className="position-relative d-inline-block mb-2">
+                  {/* Compact Profile Photo Bar */}
                   <div
-                    className="rounded-circle overflow-hidden shadow-sm d-flex align-items-center justify-content-center"
+                    className="p-3 mb-3 rounded-3 d-flex flex-column flex-sm-row align-items-center gap-3 text-center text-sm-start"
                     style={{
-                      width: 90,
-                      height: 90,
-                      margin: '0 auto',
-                      background: '#FFFFFF',
-                      border: '2.5px solid var(--brand-gold)',
+                      background: '#FAF8F4',
+                      border: '1.5px dashed rgba(195, 161, 92, 0.6)',
                     }}
                   >
-                    {photoURL ? (
-                      <img
-                        src={photoURL}
-                        alt="Profile Preview"
-                        width={90}
-                        height={90}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    ) : (
-                      <FaUser size={36} style={{ color: 'var(--text-subtle)' }} />
-                    )}
+                    <div className="position-relative flex-shrink-0">
+                      <div
+                        className="rounded-circle overflow-hidden shadow-sm d-flex align-items-center justify-content-center"
+                        style={{
+                          width: 72,
+                          height: 72,
+                          background: '#FFFFFF',
+                          border: '2.5px solid var(--brand-gold)',
+                        }}
+                      >
+                        {photoURL ? (
+                          <img
+                            src={photoURL}
+                            alt="Profile Preview"
+                            width={72}
+                            height={72}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        ) : (
+                          <FaUser size={28} style={{ color: 'var(--text-subtle)' }} />
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current && fileInputRef.current.click()}
+                        className="position-absolute bottom-0 end-0 btn btn-sm rounded-circle d-flex align-items-center justify-content-center p-0"
+                        style={{
+                          width: 26,
+                          height: 26,
+                          background: 'var(--brand-maroon)',
+                          color: '#FFFFFF',
+                          border: '2px solid #FFFFFF',
+                        }}
+                        title="Upload or Change Photo"
+                        aria-label="Upload or change profile photo"
+                      >
+                        <FaCamera size={11} />
+                      </button>
+                    </div>
+
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      accept="image/png, image/jpeg, image/jpg, image/webp"
+                      onChange={handlePhotoSelect}
+                      style={{ display: 'none' }}
+                    />
+
+                    <div className="flex-grow-1">
+                      <div className="d-flex justify-content-center justify-content-sm-start gap-2 flex-wrap mb-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="btn-academic-outline py-1 px-3"
+                          onClick={() => fileInputRef.current && fileInputRef.current.click()}
+                          style={{ fontSize: '0.8rem' }}
+                        >
+                          <FaCamera className="me-1" /> {photoURL ? 'Change Photo' : 'Upload Profile Photo'}
+                        </Button>
+                        {photoURL && (
+                          <Button
+                            type="button"
+                            variant="outline-danger"
+                            size="sm"
+                            className="py-1 px-2"
+                            onClick={handleRemovePhoto}
+                            style={{ fontSize: '0.8rem' }}
+                            title="Remove Photo"
+                          >
+                            <FaTrash className="me-1" /> Remove
+                          </Button>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        Optional passport or casual photo (JPG, PNG). Resized automatically.
+                      </div>
+                      {photoError && <div className="text-danger small mt-1">{photoError}</div>}
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current && fileInputRef.current.click()}
-                    className="position-absolute bottom-0 end-0 btn btn-sm rounded-circle d-flex align-items-center justify-content-center p-0"
-                    style={{
-                      width: 30,
-                      height: 30,
-                      background: 'var(--brand-maroon)',
-                      color: '#FFFFFF',
-                      border: '2px solid #FFFFFF',
-                    }}
-                    title="Upload or Change Photo"
-                    aria-label="Upload or change profile photo"
-                  >
-                    <FaCamera size={13} />
-                  </button>
-                </div>
-
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  accept="image/png, image/jpeg, image/jpg, image/webp"
-                  onChange={handlePhotoSelect}
-                  style={{ display: 'none' }}
-                />
-
-                <div className="d-flex justify-content-center gap-2 flex-wrap">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="btn-academic-outline py-1 px-3"
-                    onClick={() => fileInputRef.current && fileInputRef.current.click()}
-                    style={{ fontSize: '0.8rem' }}
-                  >
-                    <FaCamera className="me-1" /> {photoURL ? 'Change Photo' : 'Upload Profile Photo'}
-                  </Button>
-                  {photoURL && (
-                    <Button
-                      type="button"
-                      variant="outline-danger"
-                      size="sm"
-                      className="py-1 px-2"
-                      onClick={handleRemovePhoto}
-                      style={{ fontSize: '0.8rem' }}
-                      title="Remove Photo"
-                    >
-                      <FaTrash className="me-1" /> Remove
-                    </Button>
-                  )}
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 6 }}>
-                  Optional passport or casual photo (JPG, PNG). Resized automatically.
-                </div>
-                {photoError && <div className="text-danger small mt-1">{photoError}</div>}
-              </div>
 
               {/* ── SECTION 1: Personal Information ────────────────────────────── */}
               <div className="ui-surface-subcard p-3 p-sm-4 rounded-3 mb-4">
@@ -574,7 +591,7 @@ export default function MemberRegisterPage() {
                         <Form.Control
                           name="phone"
                           type="tel"
-                          placeholder="10-digit mobile number"
+                          placeholder="10-digit number"
                           value={form.phone}
                           onChange={handleChange}
                           isInvalid={Boolean(fieldErrors.phone)}
@@ -618,7 +635,7 @@ export default function MemberRegisterPage() {
               </div>
 
               {/* ── SECTION 2: Academic Information ────────────────────────────── */}
-              <div className="ui-surface-subcard p-3 p-sm-4 rounded-3 mb-4">
+              <div className="ui-surface-subcard p-3 p-sm-4 rounded-3 mb-0">
                 <SectionHeader
                   number="2"
                   icon={<FaGraduationCap size={15} />}
@@ -840,7 +857,27 @@ export default function MemberRegisterPage() {
               </div>
 
               {/* ── SECTION 3: Current Professional Information ──────────────── */}
-              <div className="ui-surface-subcard p-3 p-sm-4 rounded-3 mb-4">
+              </Card.Body>
+              </Card>
+            </Col>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                RIGHT COLUMN — PART 2: Career Status, Account & Submit
+               ═══════════════════════════════════════════════════════════════ */}
+            <Col xs={12} lg={6}>
+              <Card className="surface-card border-0 h-100">
+                <Card.Body className="p-3 p-sm-4 d-flex flex-column">
+                  <div className="d-flex align-items-center justify-content-between mb-3 pb-2" style={{ borderBottom: '2px solid rgba(195, 161, 92, 0.35)' }}>
+                    <span className="badge rounded-pill px-3 py-1" style={{ background: 'var(--brand-maroon)', color: '#F5F3ED', fontSize: '0.74rem', letterSpacing: '0.04em' }}>
+                      PART 2 OF 2
+                    </span>
+                    <span className="small fw-semibold" style={{ color: 'var(--brand-navy)' }}>
+                      Career Profile &amp; Account Setup
+                    </span>
+                  </div>
+
+                  {/* ── SECTION 3: Current Professional Information ──────────────── */}
+                  <div className="ui-surface-subcard p-3 p-sm-4 rounded-3 mb-3">
                 <SectionHeader
                   number="3"
                   icon={<FaBriefcase size={14} />}
@@ -893,6 +930,7 @@ export default function MemberRegisterPage() {
                         <Form.Control
                           name="password"
                           type={showPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
                           placeholder="Min 6 characters"
                           value={form.password}
                           onChange={handleChange}
@@ -929,7 +967,8 @@ export default function MemberRegisterPage() {
                         <Form.Control
                           name="confirmPassword"
                           type={showConfirmPassword ? 'text' : 'password'}
-                          placeholder="Repeat password"
+                          autoComplete="new-password"
+                          placeholder="Re-enter password"
                           value={form.confirmPassword}
                           onChange={handleChange}
                           isInvalid={Boolean(fieldErrors.confirmPassword)}
@@ -955,96 +994,100 @@ export default function MemberRegisterPage() {
                 </Row>
               </div>
 
-              {/* Monthly Contribution Notice */}
-              <div
-                className="rounded-3 p-3 mb-4 small"
-                style={{
-                  background: 'rgba(195, 161, 92, 0.14)',
-                  border: '1px solid rgba(195, 161, 92, 0.45)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <strong style={{ color: 'var(--brand-navy)' }}>Monthly Contribution:</strong> ₹100 per member every month
-                (₹25/week option), audited and dedicated towards alumni welfare initiatives.
-              </div>
-
-              {/* Error Box */}
-              {error && !success && (
+              <div className="mt-auto pt-1">
+                {/* Monthly Contribution Notice */}
                 <div
-                  ref={errorRef}
-                  className="rounded-3 p-3 mb-3 shadow-sm"
-                  role="alert"
+                  className="rounded-3 p-3 mb-3 small"
                   style={{
-                    background: '#FEF2F2',
-                    border: '1px solid rgba(180, 35, 24, 0.4)',
+                    background: 'rgba(195, 161, 92, 0.14)',
+                    border: '1px solid rgba(195, 161, 92, 0.45)',
+                    color: 'var(--text-primary)',
                   }}
                 >
-                  <div className="d-flex align-items-start gap-2">
-                    <FaExclamationTriangle size={20} style={{ color: 'var(--status-danger)', flexShrink: 0, marginTop: 2 }} />
-                    <div className="w-100">
-                      <div className="fw-bold mb-1" style={{ fontSize: '0.94rem', color: '#991B1B' }}>
-                        Registration Notice
-                      </div>
-                      <div className="small mb-2" style={{ color: '#7F1D1D', lineHeight: 1.5 }}>
-                        {error}
-                      </div>
-                      <div className="d-flex gap-2 flex-wrap pt-1">
-                        <Link
-                          to="/member/login"
-                          className="btn btn-sm btn-academic-gold text-decoration-none px-3 py-1 d-inline-flex align-items-center gap-1"
-                        >
-                          Sign In Now
-                        </Link>
-                        <Button
-                          type="button"
-                          variant="outline-secondary"
-                          size="sm"
-                          className="py-1 px-3"
-                          style={{ fontSize: '0.8rem' }}
-                          onClick={handleSendResetEmail}
-                          disabled={resetSent}
-                        >
-                          {resetSent ? '✓ Reset Email Sent!' : 'Forgot Password? Send Reset Link'}
-                        </Button>
+                  <strong style={{ color: 'var(--brand-navy)' }}>Monthly Contribution:</strong> ₹100 per member every month
+                  (₹25/week option), audited and dedicated towards alumni welfare initiatives.
+                </div>
+
+                {/* Error Box */}
+                {error && !success && (
+                  <div
+                    ref={errorRef}
+                    className="rounded-3 p-3 mb-3 shadow-sm"
+                    role="alert"
+                    style={{
+                      background: '#FEF2F2',
+                      border: '1px solid rgba(180, 35, 24, 0.4)',
+                    }}
+                  >
+                    <div className="d-flex align-items-start gap-2">
+                      <FaExclamationTriangle size={20} style={{ color: 'var(--status-danger)', flexShrink: 0, marginTop: 2 }} />
+                      <div className="w-100">
+                        <div className="fw-bold mb-1" style={{ fontSize: '0.94rem', color: '#991B1B' }}>
+                          Registration Notice
+                        </div>
+                        <div className="small mb-2" style={{ color: '#7F1D1D', lineHeight: 1.5 }}>
+                          {error}
+                        </div>
+                        <div className="d-flex gap-2 flex-wrap pt-1">
+                          <Link
+                            to="/member/login"
+                            className="btn btn-sm btn-academic-gold text-decoration-none px-3 py-1 d-inline-flex align-items-center gap-1"
+                          >
+                            Sign In Now
+                          </Link>
+                          <Button
+                            type="button"
+                            variant="outline-secondary"
+                            size="sm"
+                            className="py-1 px-3"
+                            style={{ fontSize: '0.8rem' }}
+                            onClick={handleSendResetEmail}
+                            disabled={resetSent}
+                          >
+                            {resetSent ? '✓ Reset Email Sent!' : 'Forgot Password? Send Reset Link'}
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
-
-              <Button
-                type="submit"
-                className="btn-academic-gold w-100 py-3 d-flex align-items-center justify-content-center gap-2"
-                disabled={loading}
-              >
-                {loading ? (
-                  <>
-                    <Spinner size="sm" className="me-2" />
-                    Processing registration…
-                  </>
-                ) : (
-                  <>
-                    <FaUserPlus /> Complete Member Registration
-                  </>
                 )}
-              </Button>
-            </Form>
 
-            <hr className="my-3 my-sm-4" style={{ borderColor: 'var(--border-subtle)' }} />
-            <div className="text-center">
-              <p className="small mb-2" style={{ color: 'var(--text-muted)' }}>
-                Already have an enrolled account?
-              </p>
-              <Link
-                to="/member/login"
-                className="btn-academic-outline py-2 px-4 d-inline-block text-decoration-none"
-                style={{ fontSize: '0.85rem' }}
-              >
-                Sign In
-              </Link>
-            </div>
-          </Card.Body>
-        </Card>
+                <Button
+                  type="submit"
+                  className="btn-academic-gold w-100 py-3 d-flex align-items-center justify-content-center gap-2"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <Spinner size="sm" className="me-2" />
+                      Processing registration…
+                    </>
+                  ) : (
+                    <>
+                      <FaUserPlus /> Complete Member Registration
+                    </>
+                  )}
+                </Button>
+
+                <hr className="my-3" style={{ borderColor: 'var(--border-subtle)' }} />
+                <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                  <span className="small mb-0" style={{ color: 'var(--text-muted)' }}>
+                    Already have an enrolled account?
+                  </span>
+                  <Link
+                    to="/member/login"
+                    className="btn-academic-outline py-1 px-4 d-inline-block text-decoration-none"
+                    style={{ fontSize: '0.84rem' }}
+                  >
+                    Sign In
+                  </Link>
+                </div>
+              </div>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Form>
 
         <div className="text-center mt-3 mt-sm-4">
           <Link to="/" className="small text-decoration-none fw-medium" style={{ color: 'var(--brand-navy)' }}>

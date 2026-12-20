@@ -8,6 +8,7 @@ import PageMeta from './components/PageMeta';
 import PwaManager from './components/PwaManager';
 import { markHomepageIntroConsumed } from './services/introOrchestrator';
 import { routeLoaders, prefetchRoutesOnIdle } from './utils/routePrefetch';
+import { scrollToSection } from './utils/scrollHelpers';
 
 // Public & Auth pages (Home eager for fast initial LCP)
 import HomePage from './pages/public/HomePage';
@@ -34,9 +35,7 @@ function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     if (hash) {
-      const el = document.getElementById(hash.slice(1));
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (scrollToSection(hash.slice(1), 'smooth')) {
         return;
       }
     }
@@ -115,7 +114,7 @@ function App() {
     <MotionConfig reducedMotion="user">
     <AuthProvider>
       <PwaProvider>
-        <Router>
+        <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <ScrollToTop />
           <RouteMetaHead />
           <PwaManager />

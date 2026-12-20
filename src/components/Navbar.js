@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useAuth } from '../contexts/AuthContext';
 import { usePwa } from '../contexts/PwaContext';
+import { scrollToSection } from '../utils/scrollHelpers';
 import { prefetchRoute } from '../utils/routePrefetch';
 import {
   FaUserGraduate, FaSignOutAlt, FaTachometerAlt,
@@ -162,8 +163,7 @@ export default function PublicNavbar({
     setActiveAnchor(sectionId);
     if (pathname === '/') {
       window.history.replaceState(null, '', `/#${sectionId}`);
-      const el = document.getElementById(sectionId);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToSection(sectionId, 'smooth');
     } else {
       navigate(`/#${sectionId}`);
     }

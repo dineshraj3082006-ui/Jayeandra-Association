@@ -5,8 +5,6 @@ import {
 } from 'react-bootstrap';
 import AdminShell from './AdminShell';
 import LoadingSpinner from '../../components/LoadingSpinner';
-import GatewaySetupModal from '../../components/GatewaySetupModal';
-import EmailReminderModal from '../../components/EmailReminderModal';
 import { subscribeToActiveMembers } from '../../services/memberService';
 import {
   subscribeToMonthPayments,
@@ -17,11 +15,7 @@ import {
   MONTHLY_AMOUNT
 } from '../../services/paymentService';
 import { getCurrentWeekSchedule } from '../../services/dueScheduleService';
-import {
-  buildCampaignAudience,
-  runAutomaticEmailScheduler,
-} from '../../services/emailReminderService';
-import { FaCheck, FaTimes, FaSearch, FaBolt, FaRobot, FaExclamationTriangle, FaBell } from 'react-icons/fa';
+import { FaCheck, FaTimes, FaSearch } from 'react-icons/fa';
 import { formatINR } from '../../utils/formatters';
 
 const MONTH_NAMES = [
@@ -42,10 +36,6 @@ export default function PaymentManagement() {
   const [actionMsg, setActionMsg] = useState('');
   const [actionErr, setActionErr] = useState('');
   const [resetTarget, setResetTarget] = useState(null);
-  const [showGatewayModal, setShowGatewayModal] = useState(false);
-  const [showEmailModal, setShowEmailModal] = useState(false);
-  const [emailCampaign, setEmailCampaign] = useState('auto');
-  const [autoEmailStatus, setAutoEmailStatus] = useState(null);
 
   const years = [];
   for (let y = now.getFullYear(); y >= now.getFullYear() - 4; y--) years.push(y);
@@ -159,24 +149,6 @@ export default function PaymentManagement() {
 
   const weekSchedule = getCurrentWeekSchedule();
   const isViewingCurrentMonth = selectedMonth === weekSchedule.month && selectedYear === weekSchedule.year;
-  const weekOpenAudience = buildCampaignAudience(members, paymentMap, 'week_open');
-  const dueReminderAudience = buildCampaignAudience(members, paymentMap, 'due_reminder_2day');
-
-  // Run automatic weekly email scheduler cleanly when viewing current month
-  useEffect(() => {
-    if (loading || !isViewingCurrentMonth || members.length === 0) return;
-    let active = true;
-    runAutomaticEmailScheduler({ members, paymentMap }).then((res) => {
-      if (active) setAutoEmailStatus(res);
-    });
-    return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, isViewingCurrentMonth, members.length, payments.length]);
-
-  function openEmailCampaign(type = 'auto') {
-    setEmailCampaign(type);
-    setShowEmailModal(true);
-  }
 
   return (
     <AdminShell
@@ -184,28 +156,12 @@ export default function PaymentManagement() {
       headerTitle="Payment Management"
       headerSubtitle={`Track weekly ₹25 & monthly ₹100 dues for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear} (Manual Cash & Razorpay)`}
       headerActions={
-        <div className="d-flex gap-2 align-items-center flex-wrap">
-          <Button
-            className="btn-academic-gold px-3 py-2 btn-sm fw-semibold d-inline-flex align-items-center gap-1"
-            style={{ fontSize: '0.82rem', minHeight: 38 }}
-            onClick={() => openEmailCampaign('auto')}
-          >
-            <FaRobot /> Auto-Email Scheduler
-          </Button>
-          <Button
-            className="btn-academic-outline px-3 py-2 btn-sm fw-semibold d-inline-flex align-items-center gap-1"
-            style={{ fontSize: '0.82rem', minHeight: 38 }}
-            onClick={() => setShowGatewayModal(true)}
-          >
-            <FaBolt /> Gateway Status
-          </Button>
-          <span
-            className="badge-paid px-3 py-2 fw-bold tabular-nums"
-            style={{ fontSize: '0.82rem' }}
-          >
-            ₹{totalCollectedThisMonth.toLocaleString()} Collected
-          </span>
-        </div>
+        <span
+          className="badge-paid px-3 py-2 fw-bold tabular-nums"
+          style={{ fontSize: '0.82rem' }}
+        >
+          ₹{totalCollectedThisMonth.toLocaleString()} Collected
+        </span>
       }
     >
       {actionMsg && (
@@ -218,87 +174,6 @@ export default function PaymentManagement() {
         <Alert variant="danger" className="mb-3 py-2" dismissible onClose={() => setActionErr('')} role="alert">
           {actionErr}
         </Alert>
-      )}
-
-      {autoEmailStatus && autoEmailStatus.sentCount > 0 && (
-        <Alert variant="success" className="mb-3 py-2 small d-flex align-items-center gap-2" dismissible onClose={() => setAutoEmailStatus((prev) => ({ ...prev, sentCount: 0 }))}>
-          <FaRobot className="flex-shrink-0" />
-          <span>
-            <strong>Automatic Scheduler:</strong> Automatically sent{' '}
-            <strong>{autoEmailStatus.sentCount}</strong>{' '}
-            {autoEmailStatus.campaignType === 'due_reminder_2day' ? '2-day pending reminder' : 'weekly open'}{' '}
-            email(s) ({autoEmailStatus.skippedFullPaidCount} paid ₹100 skipped).
-          </span>
-        </Alert>
-      )}
-
-      {/* ── Weekly Due Tracker & Automatic Email Scheduler Bar ── */}
-      {isViewingCurrentMonth && (
-        <div
-          className="surface-card p-3 p-sm-4 mb-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3"
-          style={{
-            borderColor: weekSchedule.isEndingSoon ? 'rgba(180, 35, 24, 0.45)' : 'rgba(195, 161, 92, 0.55)',
-            background: weekSchedule.isEndingSoon ? '#FEF2F2' : '#FFFFFF',
-          }}
-        >
-          <div>
-            <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-              {weekSchedule.isEndingSoon ? (
-                <FaExclamationTriangle className="text-danger" />
-              ) : (
-                <FaBell style={{ color: 'var(--brand-maroon)' }} />
-              )}
-              <span className="fw-bold" style={{ color: 'var(--brand-navy)' }}>
-                {weekSchedule.currentWeek.label} Collection Window ({weekSchedule.currentWeek.rangeLabel})
-              </span>
-              <Badge bg={weekSchedule.isEndingSoon ? 'danger' : 'light'} text={weekSchedule.isEndingSoon ? 'white' : 'dark'} className={weekSchedule.isEndingSoon ? '' : 'border'}>
-                {weekSchedule.daysRemaining === 0
-                  ? 'Ends TODAY — 2-Day Pending Alert Active'
-                  : weekSchedule.isEndingSoon
-                    ? `⚠️ ${weekSchedule.daysRemaining} Day${weekSchedule.daysRemaining > 1 ? 's' : ''} Left — Auto-Reminder Active`
-                    : `${weekSchedule.daysRemaining} Days Left (2-Day Auto-Reminder starts ${weekSchedule.warningStartsLabel})`}
-              </Badge>
-              {autoEmailStatus && (
-                <Badge
-                  bg={
-                    autoEmailStatus.status === 'dispatched_server' ||
-                      autoEmailStatus.status === 'dispatched_emailjs' ||
-                      autoEmailStatus.status === 'up_to_date'
-                      ? 'success'
-                      : autoEmailStatus.status === 'paused'
-                        ? 'secondary'
-                        : 'warning'
-                  }
-                  text={autoEmailStatus.status === 'awaiting_provider_setup' ? 'dark' : 'white'}
-                  style={{ fontSize: '0.72rem' }}
-                >
-                  {autoEmailStatus.status === 'up_to_date'
-                    ? '🤖 Auto-Emails Up To Date'
-                    : autoEmailStatus.status === 'dispatched_server' || autoEmailStatus.status === 'dispatched_emailjs'
-                      ? '🤖 Auto-Emails Active'
-                      : autoEmailStatus.status === 'paused'
-                        ? '⏸ Auto-Emails Paused'
-                        : `🤖 Auto-Scheduler Ready (${autoEmailStatus.pendingCount} pending)`}
-                </Badge>
-              )}
-            </div>
-            <div className="small" style={{ color: 'var(--text-muted)' }}>
-              <strong>{dueReminderAudience.recipients.length}</strong> member(s) haven't paid {weekSchedule.currentWeek.label} yet •{' '}
-              <strong>{weekOpenAudience.recipients.length}</strong> unpaid/partial total •{' '}
-              <span style={{ color: 'var(--brand-forest)', fontWeight: 600 }}>{weekOpenAudience.fullPaidSkipped.length} paid ₹100 (auto-skipped)</span>
-            </div>
-          </div>
-
-          <div className="d-flex flex-wrap gap-2 flex-shrink-0">
-            <Button
-              className="btn-academic-outline fw-semibold px-3 py-2 d-inline-flex align-items-center gap-2"
-              size="sm"
-              onClick={() => openEmailCampaign('auto')}
-            >
-              <FaRobot /> Auto-Email Settings &amp; Logs
-            </Button>
-          </div>
-        </div>
       )}
 
       {/* ── Summary Stats (5 Cards) ── */}
@@ -708,20 +583,6 @@ export default function PaymentManagement() {
           </Button>
         </Modal.Footer>
       </Modal>
-
-      <GatewaySetupModal
-        show={showGatewayModal}
-        onHide={() => setShowGatewayModal(false)}
-      />
-
-      <EmailReminderModal
-        show={showEmailModal}
-        onHide={() => setShowEmailModal(false)}
-        members={members}
-        paymentMap={paymentMap}
-        initialCampaign={emailCampaign}
-        onAutoRunComplete={(res) => setAutoEmailStatus(res)}
-      />
     </AdminShell>
   );
 }

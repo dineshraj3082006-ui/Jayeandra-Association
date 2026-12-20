@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Row, Col, Button, Badge } from 'react-bootstrap';
+import { Row, Col, Button } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import {
   Chart as ChartJS,
@@ -15,13 +15,11 @@ import {
   subscribeToAllTransactions,
   getMonthlyTotals
 } from '../../services/paymentService';
-import { getCurrentWeekSchedule, evaluateMemberDueStatus } from '../../services/dueScheduleService';
-import { runAutomaticEmailScheduler } from '../../services/emailReminderService';
+import { evaluateMemberDueStatus } from '../../services/dueScheduleService';
 import {
   FaUsers, FaUserCheck, FaMoneyBillWave,
   FaChartLine, FaClock, FaUserPlus,
-  FaBell, FaExclamationTriangle, FaRobot,
-  FaCreditCard, FaWallet, FaReceipt
+  FaCreditCard, FaWallet, FaReceipt, FaCamera
 } from 'react-icons/fa';
 import { formatDate } from '../../utils/formatters';
 
@@ -78,7 +76,6 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [selectedMonth] = useState(now.getMonth() + 1);
   const [selectedYear] = useState(now.getFullYear());
-  const [autoEmailStatus, setAutoEmailStatus] = useState(null);
 
   useEffect(() => {
     const unsub1 = subscribeToMembers((data) => {
@@ -134,7 +131,6 @@ export default function Dashboard() {
   const targetThisMonth = totalActiveMembers * 100;
   const pendingThisMonth = Math.max(0, targetThisMonth - collectedThisMonth);
 
-  const weekSchedule = getCurrentWeekSchedule();
   const thisMonthPayMap = {};
   thisMonthPayments.forEach((p) => { thisMonthPayMap[p.memberId] = p; });
 
@@ -142,22 +138,6 @@ export default function Dashboard() {
     const pay = thisMonthPayMap[m.memberId];
     return !evaluateMemberDueStatus(pay).isCurrentWeekPaid;
   });
-
-  // Trigger automatic weekly/2-day email check on Dashboard load when configured
-  useEffect(() => {
-    if (loading || members.length === 0) return;
-    let active = true;
-    const payMap = {};
-    payments
-      .filter((p) => p.month === selectedMonth && p.year === selectedYear)
-      .forEach((p) => { payMap[p.memberId] = p; });
-
-    runAutomaticEmailScheduler({ members, paymentMap: payMap }).then((res) => {
-      if (active) setAutoEmailStatus(res);
-    });
-    return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, members.length, payments.length]);
 
   const recentPayments = payments
     .filter((p) => (p.amount && p.amount > 0) || p.isPaid)
@@ -208,6 +188,9 @@ export default function Dashboard() {
       headerSubtitle={`Overview & collection metrics for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`}
       headerActions={
         <div className="d-flex flex-wrap gap-2">
+          <Button as={Link} to="/admin/website#events" className="btn-academic-outline px-3 py-2 btn-sm fw-semibold d-inline-flex align-items-center gap-2" style={{ minHeight: 38 }}>
+            <FaCamera /> Event Photos
+          </Button>
           <Button as={Link} to="/admin/members" className="btn-academic-outline px-3 py-2 btn-sm fw-semibold d-inline-flex align-items-center gap-2" style={{ minHeight: 38 }}>
             <FaUserPlus /> Add Member
           </Button>
@@ -221,82 +204,6 @@ export default function Dashboard() {
         <LoadingSpinner variant="inline" message="Loading association metrics…" />
       ) : (
         <>
-          {/* ── Weekly Due Countdown & Email Reminder Callout ── */}
-          <div
-            className="surface-card p-3 p-sm-4 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
-            style={{
-              borderColor: weekSchedule.isEndingSoon && pendingCurrentWeekMembers.length > 0
-                ? 'rgba(180, 35, 24, 0.45)'
-                : 'rgba(195, 161, 92, 0.55)',
-              background: weekSchedule.isEndingSoon && pendingCurrentWeekMembers.length > 0
-                ? '#FEF2F2'
-                : '#FFFFFF',
-            }}
-          >
-            <div className="d-flex align-items-start gap-3">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-1"
-                style={{
-                  width: 40,
-                  height: 40,
-                  background: weekSchedule.isEndingSoon ? 'rgba(180, 35, 24, 0.12)' : 'rgba(23, 43, 70, 0.08)',
-                  color: weekSchedule.isEndingSoon ? 'var(--status-danger)' : 'var(--brand-navy)',
-                }}
-              >
-                {weekSchedule.isEndingSoon ? <FaExclamationTriangle size={18} /> : <FaBell size={18} />}
-              </div>
-              <div>
-                <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-                  <span className="fw-bold" style={{ color: 'var(--brand-navy)' }}>
-                    {weekSchedule.currentWeek.label} Weekly Due ({weekSchedule.currentWeek.rangeLabel})
-                  </span>
-                  <Badge bg={weekSchedule.isEndingSoon ? 'danger' : 'warning'} text={weekSchedule.isEndingSoon ? 'white' : 'dark'}>
-                    {weekSchedule.daysRemaining === 0
-                      ? 'Ends TODAY'
-                      : `${weekSchedule.daysRemaining} day${weekSchedule.daysRemaining > 1 ? 's' : ''} left`}
-                  </Badge>
-                  {autoEmailStatus && (
-                    <Badge
-                      bg={
-                        autoEmailStatus.status === 'dispatched_server' ||
-                          autoEmailStatus.status === 'dispatched_emailjs' ||
-                          autoEmailStatus.status === 'up_to_date'
-                          ? 'success'
-                          : 'light'
-                      }
-                      text={autoEmailStatus.status === 'dispatched_server' || autoEmailStatus.status === 'dispatched_emailjs' || autoEmailStatus.status === 'up_to_date' ? 'white' : 'dark'}
-                      className="border"
-                      style={{ fontSize: '0.7rem' }}
-                    >
-                      {autoEmailStatus.sentCount > 0 ? (
-                        <><FaRobot className="me-1" /> Auto-Sent {autoEmailStatus.sentCount}</>
-                      ) : autoEmailStatus.status === 'up_to_date' ? (
-                        <><FaRobot className="me-1" /> Auto-Emails Up To Date</>
-                      ) : (
-                        <><FaRobot className="me-1" /> Auto-Scheduler Ready</>
-                      )}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-              <div className="small" style={{ color: '#94a3b8' }}>
-                <strong>{pendingCurrentWeekMembers.length}</strong> active member(s) haven't cleared {weekSchedule.currentWeek.label} (₹25) yet
-                {weekSchedule.isEndingSoon
-                  ? ' — within 2-day auto-reminder window!'
-                  : ` • 2-day auto-reminder opens ${weekSchedule.warningStartsLabel}.`}
-              </div>
-            </div>
-            <Button
-              as={Link}
-              to="/admin/payments"
-              variant={weekSchedule.isEndingSoon ? 'danger' : 'outline-warning'}
-              size="sm"
-              className="rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2 flex-shrink-0"
-            >
-              <FaRobot /> Auto-Email &amp; Payments →
-            </Button>
-          </div>
-
           {/* ── Stat Cards Grid (6 Required Cards) ── */}
           <Row className="g-2 g-sm-3 mb-4">
             <Col xs={6} md={4}>

@@ -22,16 +22,19 @@ import { useAuth } from '../../contexts/AuthContext';
 import PublicNavbar from '../../components/Navbar';
 import MemberShell from './MemberShell';
 import UpiPaymentModal from '../../components/UpiPaymentModal';
+import EventShowcase from '../../components/EventShowcase';
+import AlumniGroupChat from '../../components/AlumniGroupChat';
+import { fetchEvents, subscribeToCommunityUpdates } from '../../services/communityService';
 import { fetchVerifiedPaymentStatus } from '../../services/upiGatewayService';
 import { evaluateMemberDueStatus } from '../../services/dueScheduleService';
 import { formatDate, formatTime, formatINR } from '../../utils/formatters';
 import {
-  FaUserGraduate, FaIdCard, FaCalendarCheck,
-  FaHistory, FaCheckCircle, FaTimesCircle,
+  FaUserGraduate, FaCalendarCheck,
+  FaCheckCircle, FaTimesCircle,
   FaShieldAlt, FaExchangeAlt, FaArrowRight, FaClock,
-  FaCreditCard, FaReceipt, FaExclamationTriangle, FaBell,
+  FaCreditCard, FaReceipt, FaBell,
   FaSearch, FaChevronLeft, FaChevronRight,
-  FaRupeeSign, FaEdit, FaSave
+  FaEdit, FaSave, FaComments, FaUsers
 } from 'react-icons/fa';
 
 const MONTHS = [
@@ -39,7 +42,7 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
-const VALID_SECTIONS = new Set(['dashboard', 'profile', 'payments', 'history', 'notifications']);
+const VALID_SECTIONS = new Set(['dashboard', 'chat', 'profile', 'payments', 'history', 'notifications']);
 
 export default function MemberDashboard() {
   const { currentUser, isAdmin, isAuthenticated, logout, refreshCurrentUser, loading: authLoading } = useAuth();
@@ -96,6 +99,12 @@ export default function MemberDashboard() {
   const [showPayModal, setShowPayModal] = useState(false);
   const [payTarget, setPayTarget] = useState({ month: currentMonth, year: currentYear, weekKey: null });
   const [upiSuccessMsg, setUpiSuccessMsg] = useState('');
+
+  // Campus Events Gallery state
+  const [events, setEvents] = useState([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState('');
+  const [eventsMigrationRequired, setEventsMigrationRequired] = useState(false);
 
   function openProfileEditor() {
     if (!memberProfile) return;
@@ -305,6 +314,35 @@ export default function MemberDashboard() {
     return unsub;
   }, [memberProfile?.memberId, isAdmin, refreshTransactions]);
 
+  // 4. Admin-published Campus Event Photos
+  const loadCampusEvents = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setEventsLoading(true);
+    }
+    try {
+      const list = await fetchEvents();
+      setEvents(list);
+      setEventsError('');
+      setEventsMigrationRequired(false);
+    } catch (err) {
+      if (err.code === 'MIGRATION_REQUIRED') {
+        setEventsMigrationRequired(true);
+      }
+      setEventsError(err.message || 'Unable to load campus events.');
+    } finally {
+      setEventsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    loadCampusEvents({ silent: false });
+    const unsubEvents = subscribeToCommunityUpdates({
+      onEventsChange: () => loadCampusEvents({ silent: true }),
+    });
+    return unsubEvents;
+  }, [isAuthenticated, loadCampusEvents]);
+
   function openPayModal(month = viewMonth, year = viewYear, weekKey = null) {
     setPayTarget({ month, year, weekKey });
     setShowPayModal(true);
@@ -365,13 +403,6 @@ export default function MemberDashboard() {
     });
   }
 
-  // Metrics
-  const fullPaidCount = payments.filter(p => p.isPaid && (p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4)).length;
-  const partialCount = payments.filter(p => p.isPartial).length;
-  const totalPaid = payments.reduce((sum, p) => sum + (p.amount || (p.isPaid ? 100 : 0)), 0);
-  const totalTarget = payments.length * MONTHLY_AMOUNT;
-  const pendingDues = Math.max(0, totalTarget - totalPaid);
-
   const selectedMonthPay = payments.find(p => p.month === viewMonth && p.year === viewYear);
   const selectedMonthFull = Boolean(
     selectedMonthPay && (selectedMonthPay.isPaid || selectedMonthPay.amount >= MONTHLY_AMOUNT || selectedMonthPay.paidWeeksCount === 4)
@@ -383,6 +414,8 @@ export default function MemberDashboard() {
   const currentMonthPay = payments.find(p => p.month === currentMonth && p.year === currentYear);
   const dueStatus = evaluateMemberDueStatus(currentMonthPay);
   const { schedule: weekSchedule } = dueStatus;
+  const currentMonthCollected = dueStatus.isFullMonthPaid ? MONTHLY_AMOUNT : (currentMonthPay?.amount || 0);
+  const currentMonthRemaining = Math.max(0, MONTHLY_AMOUNT - currentMonthCollected);
 
   const lastMonthFailed = useMemo(
     () => transactions.some((tx) => String(tx.status || '').toLowerCase() === 'failed' && tx.month === viewMonth && tx.year === viewYear),
@@ -440,6 +473,7 @@ export default function MemberDashboard() {
 
   const sectionHeadingMap = {
     dashboard: `Welcome, ${memberProfile?.name}`,
+    chat: 'Alumni Group Chat',
     profile: 'My Member Profile',
     payments: 'Contribution & Online Payment',
     history: 'Payment Ledger & Transaction History',
@@ -1025,19 +1059,39 @@ export default function MemberDashboard() {
           notificationUrgent: dueStatus.showTwoDayPendingAlert,
         }}
         headerTitle={sectionHeadingMap[activeSection]}
-        headerSubtitle={`Membership ID: ${memberProfile?.memberId} • ₹${WEEKLY_AMOUNT}/wk • ₹${MONTHLY_AMOUNT}/mo`}
+        headerSubtitle={`Membership ID: ${memberProfile?.memberId} • Batch ${memberProfile?.batch || '23-24'} • ${memberProfile?.group || 'Alumni'}`}
         headerActions={
           !isAdmin ? (
-            <Button
-              className="btn-academic-gold btn-sm px-3 d-inline-flex align-items-center gap-2"
-              style={{ minHeight: 38 }}
-              onClick={() => openPayModal(viewMonth, viewYear, null)}
-            >
-              <FaCreditCard />
-              {selectedMonthRemaining > 0
-                ? `Pay Now (₹${selectedMonthRemaining})`
-                : 'Pay Another Month'}
-            </Button>
+            activeSection === 'dashboard' ? (
+              <div className="d-flex flex-wrap gap-2">
+                <Button
+                  className="btn-academic-outline btn-sm px-3 d-inline-flex align-items-center gap-2"
+                  style={{ minHeight: 38 }}
+                  onClick={() => handleSelectSection('chat')}
+                >
+                  <FaComments /> Group Chat
+                </Button>
+                <Button
+                  as={Link}
+                  to="/members"
+                  className="btn-academic-gold btn-sm px-3 d-inline-flex align-items-center gap-2"
+                  style={{ minHeight: 38 }}
+                >
+                  <FaUsers /> Directory
+                </Button>
+              </div>
+            ) : (
+              <Button
+                className="btn-academic-gold btn-sm px-3 d-inline-flex align-items-center gap-2"
+                style={{ minHeight: 38 }}
+                onClick={() => openPayModal(viewMonth, viewYear, null)}
+              >
+                <FaCreditCard />
+                {selectedMonthRemaining > 0
+                  ? `Pay Now (₹${selectedMonthRemaining})`
+                  : 'Pay Another Month'}
+              </Button>
+            )
           ) : (
             <Button
               as={Link}
@@ -1070,104 +1124,157 @@ export default function MemberDashboard() {
           </Alert>
         )}
 
-        {/* Active Section: DASHBOARD */}
+        {/* Active Section: DASHBOARD (Unique Heritage Alumni Hub) */}
         {activeSection === 'dashboard' && (
-          <>
-            {/* Urgent / Open Due Alert */}
-            {!isAdmin && dueStatus.showTwoDayPendingAlert && (
-              <Alert
-                variant="danger"
-                className="mb-4 p-3 rounded-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
-              >
-                <div className="d-flex align-items-start gap-3">
-                  <FaExclamationTriangle size={20} className="text-danger mt-1 flex-shrink-0" />
-                  <div>
-                    <div className="fw-bold mb-1" style={{ color: '#991B1B' }}>
-                      Payment Pending: {weekSchedule.currentWeek.label} ends {weekSchedule.daysRemaining === 0 ? 'TODAY' : `in ${weekSchedule.daysRemaining} day(s)`}
-                    </div>
-                    <div className="small">
-                      Due by <strong>{weekSchedule.dueDateLabel}</strong>. Pending open weeks: ₹{dueStatus.pendingOpenAmount}.
-                    </div>
+          <div className="heritage-hub">
+            {/* Editorial Alumni Identity Strip */}
+            <section className="hub-identity-banner" aria-label="Member Overview">
+              <div className="hub-identity-left">
+                <div className="hub-monogram" aria-hidden="true">
+                  {String(memberProfile?.name || 'J')
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((p) => p[0] || '')
+                    .join('')
+                    .toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <div className="hub-id-pills">
+                    <span className="hub-id-chip">{memberProfile?.memberId}</span>
+                    <span className="hub-batch-chip">
+                      Batch {memberProfile?.batch || '23-24'} • {memberProfile?.group || 'Alumni'}
+                    </span>
+                    {memberProfile?.currentStatus && (
+                      <span className="hub-status-chip">{memberProfile.currentStatus}</span>
+                    )}
+                  </div>
+                  <h2 className="hub-hero-name text-truncate">{memberProfile?.name}</h2>
+                  <div className="hub-hero-meta">
+                    <FaCalendarCheck size={12} aria-hidden="true" />
+                    <span>Member since {joiningDate}</span>
+                    {memberProfile?.companyName && <span>• {memberProfile.companyName}</span>}
+                    {!memberProfile?.companyName && memberProfile?.institutionName && (
+                      <span>• {memberProfile.institutionName}</span>
+                    )}
                   </div>
                 </div>
+              </div>
+
+              <div className="hub-identity-actions">
                 <Button
-                  variant="danger"
                   size="sm"
-                  className="fw-bold px-3 py-2 flex-shrink-0"
-                  onClick={() => openPayModal(currentMonth, currentYear, weekSchedule.currentWeek.key)}
+                  className="hub-ghost-btn"
+                  onClick={() => handleSelectSection('profile')}
                 >
-                  Pay {weekSchedule.currentWeek.label} (₹{WEEKLY_AMOUNT})
+                  <FaUserGraduate size={13} /> My Profile
                 </Button>
-              </Alert>
-            )}
+                <Button
+                  size="sm"
+                  className="hub-gold-btn"
+                  onClick={() => handleSelectSection('chat')}
+                >
+                  <FaComments size={13} /> Alumni Chat
+                </Button>
+              </div>
+            </section>
 
-            {/* 6 Summary KPI Cards */}
-            <Row className="g-3 mb-4">
-              <Col xs={6} md={4}>
-                <div className="kpi-card">
-                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                    <FaIdCard className="me-1" style={{ color: 'var(--brand-maroon)' }} /> Member &amp; ID
-                  </div>
-                  <div className="fw-bold text-truncate" style={{ color: 'var(--brand-navy)' }}>{memberProfile?.name}</div>
-                  <div className="small mt-1"><code style={{ color: 'var(--brand-maroon)', fontWeight: 600 }}>{memberProfile?.memberId}</code></div>
-                </div>
-              </Col>
-              <Col xs={6} md={4}>
-                <div className="kpi-card">
-                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                    <FaCalendarCheck className="me-1" style={{ color: 'var(--brand-navy)' }} /> Enrollment Date
-                  </div>
-                  <div className="fw-bold" style={{ color: 'var(--brand-navy)' }}>{joiningDate}</div>
-                  <div className="small text-truncate" style={{ color: 'var(--text-muted)' }}>{memberProfile?.batch} • {memberProfile?.group}</div>
-                </div>
-              </Col>
-              <Col xs={6} md={4}>
-                <div className="kpi-card">
-                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                    <FaRupeeSign className="me-1" style={{ color: 'var(--brand-gold-dark)' }} /> Current Month Plan
-                  </div>
-                  <div className="fw-bold tabular-nums" style={{ color: 'var(--brand-navy)' }}>₹{MONTHLY_AMOUNT} / month</div>
-                  <div className="small" style={{ color: 'var(--text-muted)' }}>₹{WEEKLY_AMOUNT} weekly option</div>
-                </div>
-              </Col>
-              <Col xs={6} md={4}>
-                <div className="kpi-card">
-                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                    <FaCheckCircle className="me-1" style={{ color: 'var(--brand-forest)' }} /> Amount Paid ({MONTHS[viewMonth - 1]})
-                  </div>
-                  <div className="fw-bold fs-4 tabular-nums" style={{ color: 'var(--brand-forest)' }}>₹{selectedMonthAmount}</div>
-                  <div className="small tabular-nums" style={{ color: 'var(--text-muted)' }}>All-time paid: ₹{totalPaid.toLocaleString()}</div>
-                </div>
-              </Col>
-              <Col xs={6} md={4}>
-                <div className="kpi-card">
-                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                    <FaClock className="me-1" style={{ color: 'var(--brand-maroon)' }} /> Outstanding Balance
-                  </div>
-                  <div
-                    className="fw-bold fs-4 tabular-nums"
-                    style={{ color: selectedMonthRemaining > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)' }}
-                  >
-                    ₹{selectedMonthRemaining}
-                  </div>
-                  <div className="small" style={{ color: 'var(--text-muted)' }}>{MONTHS[viewMonth - 1]} {viewYear}</div>
-                </div>
-              </Col>
-              <Col xs={6} md={4}>
-                <div className="kpi-card">
-                  <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                    <FaHistory className="me-1" style={{ color: 'var(--brand-navy)' }} /> Full Months Cleared
-                  </div>
-                  <div className="fw-bold fs-4 tabular-nums" style={{ color: 'var(--brand-navy)' }}>{fullPaidCount}</div>
-                  <div className="small tabular-nums" style={{ color: 'var(--text-muted)' }}>{partialCount} partial • ₹{pendingDues} logged pending</div>
-                </div>
-              </Col>
-            </Row>
+            {/* Event Showcase Focus + Compact Monthly Collection */}
+            <div className="hub-workspace-grid">
+              <div className="hub-col-main">
+                {/* Admin-Managed Campus Event Photos */}
+                <EventShowcase
+                  events={events}
+                  loading={eventsLoading}
+                  error={eventsError}
+                  migrationRequired={eventsMigrationRequired}
+                  onRetry={() => loadCampusEvents({ silent: false })}
+                />
+              </div>
 
-            {!isAdmin && renderMonthlyPaymentSection()}
-            {!isAdmin && renderMonthlyLedgerTable()}
-            {!isAdmin && transactions.length > 0 && renderTransactionHistoryTable()}
-          </>
+              <div className="hub-col-side">
+                {/* Clean Monthly Collection Summary (Detailed payment breakdown lives in My Contributions) */}
+                <section className="hub-collection-card" aria-label="Monthly Collection">
+                  <div className="hub-collection-top">
+                    <div>
+                      <div className="hub-collection-title">
+                        Monthly Collection • {MONTHS[currentMonth - 1]} {currentYear}
+                      </div>
+                      <p className="hub-collection-sub mb-0">
+                        {isAdmin
+                          ? 'Track and reconcile member contributions across all batches.'
+                          : dueStatus.showTwoDayPendingAlert
+                          ? `${weekSchedule.currentWeek.label} closes ${weekSchedule.daysRemaining === 0 ? 'today' : `in ${weekSchedule.daysRemaining} day(s)`} (${weekSchedule.dueDateLabel}).`
+                          : dueStatus.isFullMonthPaid
+                          ? 'This month’s association contribution has been settled.'
+                          : `Standard monthly alumni contribution (${formatINR(MONTHLY_AMOUNT)} / month).`}
+                      </p>
+                    </div>
+
+                    {!isAdmin && (
+                      <div className="hub-collection-status">
+                        <span className="hub-collection-amount tabular-nums">
+                          {formatINR(currentMonthCollected)}
+                          <span className="hub-collection-target"> / {formatINR(MONTHLY_AMOUNT)}</span>
+                        </span>
+                        {dueStatus.isFullMonthPaid ? (
+                          <span className="badge-paid">Paid</span>
+                        ) : currentMonthCollected > 0 ? (
+                          <span className="badge-partial">Partial</span>
+                        ) : (
+                          <span className="badge-pending">Pending</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {!isAdmin && (
+                    <div className="hub-collection-bar-wrap">
+                      <ProgressBar
+                        now={Math.min(100, Math.round((currentMonthCollected / MONTHLY_AMOUNT) * 100))}
+                        variant={dueStatus.isFullMonthPaid ? 'success' : 'warning'}
+                        style={{ height: 6 }}
+                      />
+                    </div>
+                  )}
+
+                  <div className="hub-collection-foot">
+                    <span className="small" style={{ color: 'var(--text-muted)' }}>
+                      {!isAdmin && currentMonthRemaining > 0
+                        ? `Remaining for ${MONTHS[currentMonth - 1]}: ${formatINR(currentMonthRemaining)}`
+                        : 'Full payment details & receipts available anytime'}
+                    </span>
+
+                    {isAdmin ? (
+                      <Button
+                        as={Link}
+                        to="/admin/payments"
+                        size="sm"
+                        className="btn-academic-gold d-inline-flex align-items-center gap-1"
+                      >
+                        Manage Collections <FaArrowRight size={11} />
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        className="btn-academic-gold d-inline-flex align-items-center gap-1"
+                        onClick={() => handleSelectSection('payments')}
+                      >
+                        My Contributions <FaArrowRight size={11} />
+                      </Button>
+                    )}
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Active Section: DEDICATED GROUP CHAT VIEW */}
+        {activeSection === 'chat' && (
+          <div className="mb-4">
+            <AlumniGroupChat currentUser={currentUser} isAdmin={isAdmin} compact={false} />
+          </div>
         )}
 
         {/* Active Section: MY PROFILE */}

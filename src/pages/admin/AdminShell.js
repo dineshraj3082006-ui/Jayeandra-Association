@@ -35,7 +35,7 @@ export default function AdminShell({
     { key: 'payments', label: 'Payment Management', mobileLabel: 'Payments', icon: <FaMoneyBillWave />, to: '/admin/payments' },
     { key: 'transactions', label: 'Transaction History', mobileLabel: 'Ledger', icon: <FaReceipt />, to: '/admin/transactions' },
     { key: 'reports', label: 'Reports', icon: <FaChartBar />, to: '/admin/reports' },
-    { key: 'website', label: 'Website Management', icon: <FaGlobe />, to: '/admin/website' },
+    { key: 'website', label: 'Events & Website', mobileLabel: 'Events', icon: <FaGlobe />, to: '/admin/website' },
     { key: 'settings', label: 'Settings', icon: <FaCog />, to: '/admin/settings' },
   ];
 

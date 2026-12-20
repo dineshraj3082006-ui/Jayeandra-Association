@@ -10,6 +10,7 @@ const {
 } = require('./config/env');
 const paymentRoutes = require('./routes/paymentRoutes');
 const memberRoutes = require('./routes/memberRoutes');
+const communityRoutes = require('./routes/communityRoutes');
 const webhookRoutes = require('./routes/webhookRoutes');
 
 function isOriginPermitted(origin, req) {
@@ -46,6 +47,7 @@ function createApp() {
 
   // Webhook MUST receive raw Buffer body before express.json() parses JSON
   app.use('/api/razorpay/webhook', express.raw({ type: 'application/json' }), webhookRoutes);
+  app.use('/api/community', express.json({ limit: '5mb' }), communityRoutes);
 
   app.use(express.json({ limit: '1mb' }));
 

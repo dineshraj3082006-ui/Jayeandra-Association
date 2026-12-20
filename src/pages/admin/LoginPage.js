@@ -66,7 +66,14 @@ export default function LoginPage() {
       }
       navigate('/admin/dashboard', { replace: true });
     } catch (err) {
-      setError(err.message || 'Login failed. Please verify your administrator credentials.');
+      const msg = String(err?.message || '');
+      if (/database error querying schema/i.test(msg)) {
+        setError(
+          'Supabase Auth reported "Database error querying schema". If this admin user was created via SQL, repair NULL token columns on auth.users (confirmation_token, recovery_token, email_change_token_new, email_change) and ensure an auth.identities row exists in Supabase SQL Editor.'
+        );
+      } else {
+        setError(msg || 'Login failed. Please verify your administrator credentials.');
+      }
     } finally {
       setLoading(false);
     }

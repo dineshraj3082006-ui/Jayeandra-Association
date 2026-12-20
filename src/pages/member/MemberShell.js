@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import PortalShell from '../../components/PortalShell';
 import {
   FaTachometerAlt,
+  FaComments,
   FaUserGraduate,
   FaCreditCard,
   FaHistory,
@@ -66,11 +67,11 @@ export default function MemberShell({
       icon: <FaTachometerAlt />,
     },
     {
-      key: 'profile',
+      key: 'chat',
       group: 'Member Portal',
-      label: 'My Profile',
-      mobileLabel: 'Profile',
-      icon: <FaUserGraduate />,
+      label: 'Group Chat',
+      mobileLabel: 'Chat',
+      icon: <FaComments />,
     },
     {
       key: 'payments',
@@ -80,6 +81,13 @@ export default function MemberShell({
       icon: <FaCreditCard />,
       badge: badges.payments ?? null,
       badgeBg: 'warning',
+    },
+    {
+      key: 'profile',
+      group: 'Member Portal',
+      label: 'My Profile',
+      mobileLabel: 'Profile',
+      icon: <FaUserGraduate />,
     },
     {
       key: 'history',

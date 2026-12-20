@@ -32,6 +32,10 @@ BEGIN
             email,
             encrypted_password,
             email_confirmed_at,
+            confirmation_token,
+            recovery_token,
+            email_change_token_new,
+            email_change,
             raw_app_meta_data,
             raw_user_meta_data,
             created_at,
@@ -44,6 +48,10 @@ BEGIN
             LOWER(admin_email),
             crypt(admin_pass, gen_salt('bf')),
             NOW(),
+            '',
+            '',
+            '',
+            '',
             '{"provider":"email","providers":["email"],"role":"admin"}'::jsonb,
             '{"display_name":"Jayeandra Admin"}'::jsonb,
             NOW(),
@@ -53,10 +61,49 @@ BEGIN
         UPDATE auth.users
         SET encrypted_password = crypt(admin_pass, gen_salt('bf')),
             email_confirmed_at = COALESCE(email_confirmed_at, NOW()),
-            raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb,
+            confirmation_token = COALESCE(confirmation_token, ''),
+            recovery_token = COALESCE(recovery_token, ''),
+            email_change_token_new = COALESCE(email_change_token_new, ''),
+            email_change = COALESCE(email_change, ''),
+            raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"provider":"email","providers":["email"],"role":"admin"}'::jsonb,
             updated_at = NOW()
         WHERE id = resolved_user_id;
     END IF;
+
+    -- Repair nullable GoTrue string token columns if created by an older SQL script
+    UPDATE auth.users
+    SET confirmation_token = COALESCE(confirmation_token, ''),
+        recovery_token = COALESCE(recovery_token, ''),
+        email_change_token_new = COALESCE(email_change_token_new, ''),
+        email_change = COALESCE(email_change, '')
+    WHERE id = resolved_user_id;
+
+    -- Ensure an email identity exists in auth.identities for GoTrue password sign-in
+    INSERT INTO auth.identities (
+        id,
+        user_id,
+        identity_data,
+        provider,
+        provider_id,
+        last_sign_in_at,
+        created_at,
+        updated_at
+    )
+    SELECT
+        gen_random_uuid(),
+        resolved_user_id,
+        jsonb_build_object('sub', resolved_user_id::text, 'email', LOWER(admin_email)),
+        'email',
+        resolved_user_id::text,
+        NOW(),
+        NOW(),
+        NOW()
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM auth.identities i
+        WHERE i.user_id = resolved_user_id
+          AND i.provider = 'email'
+    );
 
     -- Authoritative server-side admin allowlist (used by Phase 1.1 is_admin() RPC/RLS)
     INSERT INTO public.admin_users (user_id, email, is_active, revoked_at, revoked_reason)

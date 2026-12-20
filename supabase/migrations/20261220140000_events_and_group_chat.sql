@@ -41,14 +41,15 @@ CREATE INDEX IF NOT EXISTS idx_alumni_chat_created_at
 ALTER TABLE public.alumni_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.alumni_chat_messages ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON TABLE public.alumni_events FROM anon;
-REVOKE ALL ON TABLE public.alumni_chat_messages FROM anon;
+REVOKE ALL ON TABLE public.alumni_events FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.alumni_chat_messages FROM PUBLIC, anon;
 REVOKE ALL ON TABLE public.alumni_events FROM authenticated;
 REVOKE ALL ON TABLE public.alumni_chat_messages FROM authenticated;
 
-GRANT SELECT ON TABLE public.alumni_events TO authenticated;
-GRANT INSERT, UPDATE, DELETE ON TABLE public.alumni_events TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.alumni_events TO authenticated;
+GRANT ALL ON TABLE public.alumni_events TO service_role;
 GRANT SELECT, INSERT, DELETE ON TABLE public.alumni_chat_messages TO authenticated;
+GRANT ALL ON TABLE public.alumni_chat_messages TO service_role;
 
 DROP POLICY IF EXISTS "Alumni events select authenticated" ON public.alumni_events;
 DROP POLICY IF EXISTS "Alumni events admin insert" ON public.alumni_events;

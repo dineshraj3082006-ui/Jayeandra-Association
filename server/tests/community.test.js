@@ -410,4 +410,43 @@ describe('Community Events & Alumni Group Chat Routes', () => {
     assert.equal(res.status, 503);
     assert.equal(res.json.code, 'MIGRATION_REQUIRED');
   });
+
+  it('recovers from 42501 permission denied on default client by using createUserClient with verified auth header', async () => {
+    const deniedDb = {
+      from() {
+        const errResult = { data: null, error: { code: '42501', message: 'permission denied for table alumni_events' } };
+        const b = {
+          select: () => b,
+          order: () => b,
+          then: (resolve) => resolve(errResult),
+        };
+        return b;
+      },
+    };
+    const rlsDb = createInMemoryCommunityDb({
+      events: [{ id: 'ev-rls', title: 'Campus Reunion Photo', image_url: 'https://example.com/a.jpg', is_featured: true }],
+    });
+
+    const fallbackApp = express();
+    fallbackApp.use(express.json());
+    fallbackApp.use(
+      '/api/community',
+      createCommunityRouter({
+        supabase: deniedDb,
+        requireAuth: (req, _res, next) => {
+          req.auth = activeAuth;
+          next();
+        },
+        requireAdmin,
+        createUserClient: (authHeader) => (authHeader === 'Bearer verified-jwt' ? rlsDb : null),
+      })
+    );
+
+    const okRes = await requestJson(fallbackApp, 'GET', '/api/community/events', null, {
+      Authorization: 'Bearer verified-jwt',
+    });
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.json.events.length, 1);
+    assert.equal(okRes.json.events[0].title, 'Campus Reunion Photo');
+  });
 });

@@ -1,6 +1,12 @@
 const crypto = require('crypto');
 const express = require('express');
-const { supabase: defaultSupabase } = require('../config/env');
+const { createClient } = require('@supabase/supabase-js');
+const {
+  supabase: defaultSupabase,
+  supabaseUrl,
+  supabaseAnonKey,
+  supabaseKey,
+} = require('../config/env');
 const {
   requireAuth: defaultRequireAuth,
   requireAdmin: defaultRequireAdmin,
@@ -26,11 +32,30 @@ function isMissingTableError(err) {
   );
 }
 
+function isPermissionDeniedError(err) {
+  if (!err) return false;
+  return (
+    String(err.code || '') === '42501' ||
+    /permission denied/i.test(String(err.message || ''))
+  );
+}
+
 function migrationErrorResponse(res) {
   return res.status(503).json({
     code: 'MIGRATION_REQUIRED',
     error:
       'Community tables are not initialized yet. Apply supabase/migrations/20261220140000_events_and_group_chat.sql in Supabase SQL Editor.',
+  });
+}
+
+function defaultCreateUserClient(authHeader) {
+  const cleanKey = supabaseAnonKey || supabaseKey;
+  if (!supabaseUrl || !cleanKey || !authHeader) return null;
+  return createClient(supabaseUrl, cleanKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      headers: { Authorization: authHeader },
+    },
   });
 }
 
@@ -109,7 +134,7 @@ async function ensureEventBucket(db) {
       fileSizeLimit: 4194304,
       allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
     });
-    if (createErr && !/already exists/i.test(String(createErr.message || ''))) {
+    if (createErr && !/already exists|row-level security|permission denied/i.test(String(createErr.message || ''))) {
       throw new Error(createErr.message || 'Unable to initialize event photo bucket.');
     }
   }
@@ -119,21 +144,40 @@ function createCommunityRouter({
   supabase = defaultSupabase,
   requireAuth = defaultRequireAuth,
   requireAdmin = defaultRequireAdmin,
+  createUserClient = defaultCreateUserClient,
 } = {}) {
   const router = express.Router();
 
+  // Execute a DB operation using service client first, falling back to the verified
+  // caller's RLS-enforced authenticated client when service_role table grant (42501) is missing.
+  async function runDbWithRlsFallback(req, fn) {
+    const result = await fn(supabase);
+    if (result?.error && isPermissionDeniedError(result.error)) {
+      const authHeader = req.headers?.authorization || '';
+      if (authHeader && typeof createUserClient === 'function') {
+        const userDb = createUserClient(authHeader);
+        if (userDb) {
+          return fn(userDb);
+        }
+      }
+    }
+    return result;
+  }
+
   // ── GET /api/community/events ─────────────────────────────────────────────
-  router.get('/events', requireAuth, requireActiveCommunityMember, async (_req, res) => {
+  router.get('/events', requireAuth, requireActiveCommunityMember, async (req, res) => {
     try {
       if (!supabase) {
         return res.status(503).json({ error: 'Database configuration is missing on backend.' });
       }
-      const { data, error } = await supabase
-        .from('alumni_events')
-        .select('*')
-        .order('is_featured', { ascending: false })
-        .order('event_date', { ascending: false, nullsFirst: false })
-        .order('created_at', { ascending: false });
+      const { data, error } = await runDbWithRlsFallback(req, (db) =>
+        db
+          .from('alumni_events')
+          .select('*')
+          .order('is_featured', { ascending: false })
+          .order('event_date', { ascending: false, nullsFirst: false })
+          .order('created_at', { ascending: false })
+      );
 
       if (error) {
         if (isMissingTableError(error)) return migrationErrorResponse(res);
@@ -176,6 +220,7 @@ function createCommunityRouter({
 
       let finalImageUrl = '';
       let storagePath = null;
+      let uploadDb = supabase;
 
       if (body.imageDataUrl) {
         const parsed = parseImageDataUrl(body.imageDataUrl);
@@ -190,19 +235,36 @@ function createCommunityRouter({
           });
         }
 
-        await ensureEventBucket(supabase);
+        await ensureEventBucket(uploadDb);
         const fileKey = `events/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${parsed.ext}`;
-        const bucket = supabase.storage.from(EVENT_BUCKET);
-        const { error: uploadErr } = await bucket.upload(fileKey, parsed.buffer, {
-          contentType: parsed.mimeType,
-          upsert: false,
-        });
-        if (uploadErr) {
+        let uploadAttempt = await uploadDb.storage
+          .from(EVENT_BUCKET)
+          .upload(fileKey, parsed.buffer, {
+            contentType: parsed.mimeType,
+            upsert: false,
+          });
+
+        if (uploadAttempt.error && isPermissionDeniedError(uploadAttempt.error)) {
+          const authHeader = req.headers?.authorization || '';
+          const userDb = authHeader && typeof createUserClient === 'function' ? createUserClient(authHeader) : null;
+          if (userDb) {
+            uploadDb = userDb;
+            uploadAttempt = await uploadDb.storage
+              .from(EVENT_BUCKET)
+              .upload(fileKey, parsed.buffer, {
+                contentType: parsed.mimeType,
+                upsert: false,
+              });
+          }
+        }
+
+        if (uploadAttempt.error) {
           return res.status(502).json({
-            error: uploadErr.message || 'Unable to upload photo to storage.',
+            error: uploadAttempt.error.message || 'Unable to upload photo to storage.',
           });
         }
-        const { data: pubData } = bucket.getPublicUrl(fileKey);
+
+        const { data: pubData } = uploadDb.storage.from(EVENT_BUCKET).getPublicUrl(fileKey);
         finalImageUrl = pubData?.publicUrl || '';
         storagePath = fileKey;
       } else if (body.imageUrl || body.image_url) {
@@ -224,39 +286,44 @@ function createCommunityRouter({
       }
 
       if (isFeatured) {
-        await supabase
-          .from('alumni_events')
-          .update({ is_featured: false, updated_at: new Date().toISOString() })
-          .eq('is_featured', true);
+        await runDbWithRlsFallback(req, (db) =>
+          db
+            .from('alumni_events')
+            .update({ is_featured: false, updated_at: new Date().toISOString() })
+            .eq('is_featured', true)
+        );
       }
 
       const createdByName =
         req.auth.member?.name ||
+        req.auth.user?.user_metadata?.display_name ||
         req.auth.user?.user_metadata?.full_name ||
         req.auth.user?.user_metadata?.name ||
         'Administrator';
 
-      const { data, error } = await supabase
-        .from('alumni_events')
-        .insert([
-          {
-            title,
-            description: description || null,
-            event_date: eventDate,
-            location: location || null,
-            image_url: finalImageUrl,
-            storage_path: storagePath,
-            is_featured: isFeatured,
-            created_by: req.auth.user?.id || null,
-            created_by_name: createdByName,
-          },
-        ])
-        .select()
-        .single();
+      const { data, error } = await runDbWithRlsFallback(req, (db) =>
+        db
+          .from('alumni_events')
+          .insert([
+            {
+              title,
+              description: description || null,
+              event_date: eventDate,
+              location: location || null,
+              image_url: finalImageUrl,
+              storage_path: storagePath,
+              is_featured: isFeatured,
+              created_by: req.auth.user?.id || null,
+              created_by_name: createdByName,
+            },
+          ])
+          .select()
+          .single()
+      );
 
       if (error) {
-        if (storagePath && supabase?.storage) {
-          await supabase.storage.from(EVENT_BUCKET).remove([storagePath]).catch(() => {});
+        if (storagePath && uploadDb?.storage) {
+          await uploadDb.storage.from(EVENT_BUCKET).remove([storagePath]).catch(() => {});
         }
         if (isMissingTableError(error)) return migrationErrorResponse(res);
         return res.status(500).json({ error: error.message || 'Failed to save event.' });
@@ -314,21 +381,25 @@ function createCommunityRouter({
       if (typeof body.isFeatured === 'boolean' || typeof body.is_featured === 'boolean') {
         const nextFeatured = Boolean(body.isFeatured ?? body.is_featured);
         if (nextFeatured) {
-          await supabase
-            .from('alumni_events')
-            .update({ is_featured: false, updated_at: new Date().toISOString() })
-            .eq('is_featured', true)
-            .neq('id', eventId);
+          await runDbWithRlsFallback(req, (db) =>
+            db
+              .from('alumni_events')
+              .update({ is_featured: false, updated_at: new Date().toISOString() })
+              .eq('is_featured', true)
+              .neq('id', eventId)
+          );
         }
         updates.is_featured = nextFeatured;
       }
 
-      const { data, error } = await supabase
-        .from('alumni_events')
-        .update(updates)
-        .eq('id', eventId)
-        .select()
-        .single();
+      const { data, error } = await runDbWithRlsFallback(req, (db) =>
+        db
+          .from('alumni_events')
+          .update(updates)
+          .eq('id', eventId)
+          .select()
+          .single()
+      );
 
       if (error) {
         if (isMissingTableError(error)) return migrationErrorResponse(res);
@@ -355,11 +426,13 @@ function createCommunityRouter({
         return res.status(400).json({ error: 'Invalid event ID.' });
       }
 
-      const { data: existing, error: findErr } = await supabase
-        .from('alumni_events')
-        .select('id, storage_path')
-        .eq('id', eventId)
-        .maybeSingle();
+      const { data: existing, error: findErr } = await runDbWithRlsFallback(req, (db) =>
+        db
+          .from('alumni_events')
+          .select('id, storage_path')
+          .eq('id', eventId)
+          .maybeSingle()
+      );
 
       if (findErr) {
         if (isMissingTableError(findErr)) return migrationErrorResponse(res);
@@ -369,17 +442,25 @@ function createCommunityRouter({
         return res.status(404).json({ error: 'Event not found.' });
       }
 
-      const { error: delErr } = await supabase
-        .from('alumni_events')
-        .delete()
-        .eq('id', eventId);
+      const { error: delErr } = await runDbWithRlsFallback(req, (db) =>
+        db.from('alumni_events').delete().eq('id', eventId)
+      );
 
       if (delErr) {
         return res.status(500).json({ error: delErr.message || 'Failed to delete event.' });
       }
 
-      if (existing.storage_path && supabase.storage) {
-        await supabase.storage.from(EVENT_BUCKET).remove([existing.storage_path]).catch(() => {});
+      if (existing.storage_path) {
+        const { error: remErr } = await supabase.storage
+          .from(EVENT_BUCKET)
+          .remove([existing.storage_path]);
+        if (remErr && isPermissionDeniedError(remErr)) {
+          const authHeader = req.headers?.authorization || '';
+          const userDb = authHeader && typeof createUserClient === 'function' ? createUserClient(authHeader) : null;
+          if (userDb) {
+            await userDb.storage.from(EVENT_BUCKET).remove([existing.storage_path]).catch(() => {});
+          }
+        }
       }
 
       return res.json({ deleted: true, id: eventId });
@@ -398,11 +479,13 @@ function createCommunityRouter({
       const rawLimit = Number(req.query?.limit);
       const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 150) : 80;
 
-      const { data, error } = await supabase
-        .from('alumni_chat_messages')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(limit);
+      const { data, error } = await runDbWithRlsFallback(req, (db) =>
+        db
+          .from('alumni_chat_messages')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(limit)
+      );
 
       if (error) {
         if (isMissingTableError(error)) return migrationErrorResponse(res);
@@ -438,26 +521,29 @@ function createCommunityRouter({
       const senderRole = req.auth.isAdmin ? 'admin' : 'member';
       const senderName =
         req.auth.member?.name ||
+        req.auth.user?.user_metadata?.display_name ||
         req.auth.user?.user_metadata?.full_name ||
         req.auth.user?.user_metadata?.name ||
         (req.auth.email ? req.auth.email.split('@')[0] : 'Alumni Member');
       const senderBatch = req.auth.member?.batch || (req.auth.isAdmin ? 'Admin' : '');
       const senderMemberId = req.auth.member?.member_id || (req.auth.isAdmin ? 'ADMIN' : null);
 
-      const { data, error } = await supabase
-        .from('alumni_chat_messages')
-        .insert([
-          {
-            sender_user_id: req.auth.user.id,
-            sender_member_id: senderMemberId,
-            sender_name: String(senderName).trim().slice(0, 120),
-            sender_batch: senderBatch ? String(senderBatch).trim().slice(0, 40) : null,
-            sender_role: senderRole,
-            message: text,
-          },
-        ])
-        .select()
-        .single();
+      const { data, error } = await runDbWithRlsFallback(req, (db) =>
+        db
+          .from('alumni_chat_messages')
+          .insert([
+            {
+              sender_user_id: req.auth.user.id,
+              sender_member_id: senderMemberId,
+              sender_name: String(senderName).trim().slice(0, 120),
+              sender_batch: senderBatch ? String(senderBatch).trim().slice(0, 40) : null,
+              sender_role: senderRole,
+              message: text,
+            },
+          ])
+          .select()
+          .single()
+      );
 
       if (error) {
         if (isMissingTableError(error)) return migrationErrorResponse(res);
@@ -481,11 +567,13 @@ function createCommunityRouter({
         return res.status(400).json({ error: 'Invalid message ID.' });
       }
 
-      const { data: existing, error: findErr } = await supabase
-        .from('alumni_chat_messages')
-        .select('id, sender_user_id')
-        .eq('id', messageId)
-        .maybeSingle();
+      const { data: existing, error: findErr } = await runDbWithRlsFallback(req, (db) =>
+        db
+          .from('alumni_chat_messages')
+          .select('id, sender_user_id')
+          .eq('id', messageId)
+          .maybeSingle()
+      );
 
       if (findErr) {
         if (isMissingTableError(findErr)) return migrationErrorResponse(res);
@@ -500,10 +588,9 @@ function createCommunityRouter({
         return res.status(403).json({ error: 'Forbidden: You can only delete your own messages.' });
       }
 
-      const { error: delErr } = await supabase
-        .from('alumni_chat_messages')
-        .delete()
-        .eq('id', messageId);
+      const { error: delErr } = await runDbWithRlsFallback(req, (db) =>
+        db.from('alumni_chat_messages').delete().eq('id', messageId)
+      );
 
       if (delErr) {
         return res.status(500).json({ error: delErr.message || 'Failed to delete message.' });

@@ -111,12 +111,15 @@ async function callCommunityWithFallback(path, init, supabaseFallback) {
     networkUnreachable = true;
   }
 
-  // Fallback ONLY when /api/community server/proxy itself is unavailable locally (no JSON API error)
-  const proxyUnavailable = Boolean(
-    networkUnreachable || (res && !res.ok && data === null && res.status >= 404)
+  // Fallback when /api/community proxy is unavailable locally OR backend service role
+  // lacks table grants (42501 permission denied) so the signed-in RLS session can fulfill it.
+  const shouldFallbackToClient = Boolean(
+    networkUnreachable ||
+    (res && !res.ok && data === null && res.status >= 404) ||
+    (res && res.status === 500 && /permission denied/i.test(String(data?.error || '')))
   );
 
-  if (proxyUnavailable && typeof supabaseFallback === 'function') {
+  if (shouldFallbackToClient && typeof supabaseFallback === 'function') {
     return supabaseFallback();
   }
 

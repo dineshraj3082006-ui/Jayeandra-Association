@@ -208,13 +208,14 @@ describe('Campus EventShowcase, AlumniGroupChat & Heritage Member Dashboard', ()
       expect(screen.getByText('Annual Convocation 2026')).toBeInTheDocument();
     });
 
+    // Shows member KPI details first, followed by Event Showcase
+    expect(screen.getByText(/Full Months Cleared/i)).toBeInTheDocument();
     expect(screen.getByText('Campus Events & Memories')).toBeInTheDocument();
-    expect(screen.getByText(/Monthly Collection/i)).toBeInTheDocument();
 
-    // Group Chat widget & detailed payment tables must NOT clutter the main dashboard overview
-    expect(screen.queryByLabelText('Write a message to alumni')).not.toBeInTheDocument();
+    // Detailed ledger, weekly payment section, transaction history, and group chat must NOT show on main dashboard
     expect(screen.queryByText(/Contribution Records/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Online Transaction History/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Write a message to alumni')).not.toBeInTheDocument();
   });
 
   test('MemberDashboard ?tab=chat opens the dedicated Alumni Group Chat view', async () => {

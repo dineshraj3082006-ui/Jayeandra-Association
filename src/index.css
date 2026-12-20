@@ -571,14 +571,26 @@ small.text-muted {
 .btn-academic-maroon,
 .hero-btn-primary,
 .btn-heritage-maroon {
-  background-color: var(--brand-maroon);
+  --bs-btn-color: #FFFFFF;
+  --bs-btn-bg: var(--brand-maroon);
+  --bs-btn-border-color: var(--brand-maroon);
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-hover-bg: var(--brand-maroon-hover);
+  --bs-btn-hover-border-color: var(--brand-maroon-hover);
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: var(--brand-maroon-hover);
+  --bs-btn-active-border-color: var(--brand-maroon-hover);
+  --bs-btn-disabled-color: #FFFFFF;
+  --bs-btn-disabled-bg: var(--brand-maroon);
+  --bs-btn-disabled-border-color: var(--brand-maroon);
+  background-color: var(--brand-maroon) !important;
   color: #FFFFFF !important;
   font-family: var(--font-sans);
   font-weight: 600;
   font-size: 0.92rem;
   padding: 10px 22px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--brand-maroon);
+  border: 1px solid var(--brand-maroon) !important;
   box-shadow: 0 2px 6px rgba(118, 43, 55, 0.22);
   transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
   min-height: 44px;
@@ -3046,7 +3058,11 @@ body[data-home-intro-curtain="true"] .pwa-floating-bar {
     grid-template-columns: minmax(0, 1fr);
   }
   .hub-chat-compact {
-    height: 460px;
+    height: 440px;
+  }
+  .hub-chat-full {
+    height: calc(100dvh - 208px);
+    min-height: 360px;
   }
 }
 

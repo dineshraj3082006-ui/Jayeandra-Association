@@ -14,8 +14,11 @@ if (!fs.existsSync(buildDir) || !fs.existsSync(swPath)) {
 const staticShellUrls = new Set([
   '/offline.html',
   '/manifest.json',
+  '/favicon.ico',
   '/logo.png',
   '/images/sjsv.jpeg',
+  '/icons/favicon-16x16.png',
+  '/icons/favicon-32x32.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',

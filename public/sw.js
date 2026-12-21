@@ -16,8 +16,11 @@ const CACHE_NAME = CACHE_VERSION.startsWith('__')
 const DEFAULT_PRECACHE_URLS = [
   '/offline.html',
   '/manifest.json',
+  '/favicon.ico',
   '/logo.png',
   '/images/sjsv.jpeg',
+  '/icons/favicon-16x16.png',
+  '/icons/favicon-32x32.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
@@ -33,6 +36,7 @@ const SAFE_STATIC_PREFIXES = ['/static/', '/icons/', '/images/'];
 const SAFE_ROOT_STATIC = new Set([
   '/offline.html',
   '/manifest.json',
+  '/favicon.ico',
   '/logo.png',
   '/robots.txt',
 ]);

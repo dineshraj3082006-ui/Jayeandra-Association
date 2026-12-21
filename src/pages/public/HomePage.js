@@ -12,13 +12,12 @@ import {
 } from '../../services/introOrchestrator';
 import { subscribeToActiveMembers, subscribeToDirectoryMembers, getPublicHomeSummary } from '../../services/memberService';
 import { getMonthlyTotals, getPaymentStatusOverview } from '../../services/paymentService';
-import { getCurrentWeekSchedule } from '../../services/dueScheduleService';
 import {
   FaUsers, FaRupeeSign, FaCalendarCheck, FaSchool,
   FaHandHoldingHeart, FaGraduationCap, FaArrowRight,
   FaPhoneAlt, FaEnvelope, FaGlobe, FaShieldAlt, FaChartLine,
   FaCheckCircle, FaQuoteLeft, FaCompass, FaBullseye, FaLock,
-  FaBell, FaCreditCard, FaUserGraduate, FaImages, FaChevronLeft, FaChevronRight
+  FaCreditCard, FaUserGraduate, FaImages, FaChevronLeft, FaChevronRight
 } from 'react-icons/fa';
 
 const MONTH_NAMES = [
@@ -186,10 +185,9 @@ export default function HomePage() {
   }, [currentUser, isAdmin]);
 
   const loggedInUser = currentUser;
-  const weekSchedule = getCurrentWeekSchedule();
 
   function handleActionClick(targetPath, actionName = 'access this section') {
-    if (loggedInUser) {
+    if (loggedInUser || targetPath === '/members' || targetPath === '/events') {
       navigate(targetPath);
     } else {
       navigate('/member/login', {
@@ -362,7 +360,16 @@ export default function HomePage() {
                   >
                     <FaUsers size={13} aria-hidden="true" />
                     <span>Alumni Directory</span>
-                    {!loggedInUser && <FaLock size={11} className="opacity-75" aria-hidden="true" />}
+                  </button>
+                  <span className="d-none d-sm-inline" style={{ color: 'var(--border-stone-strong)' }} aria-hidden="true">|</span>
+                  <button
+                    type="button"
+                    onClick={() => handleActionClick('/events', 'explore alumni events & memories')}
+                    className="btn btn-link p-0 text-decoration-none fw-semibold d-inline-flex align-items-center gap-1"
+                    style={{ color: 'var(--brand-navy)', minHeight: 36 }}
+                  >
+                    <FaImages size={13} aria-hidden="true" />
+                    <span>Events &amp; Memories</span>
                   </button>
                   <span className="d-none d-sm-inline" style={{ color: 'var(--border-stone-strong)' }} aria-hidden="true">|</span>
                   <button
@@ -701,10 +708,10 @@ export default function HomePage() {
               <Col lg={7}>
                 <div className="section-kicker mb-2">Membership &amp; Contributions</div>
                 <h2 className="display-heading mb-3" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.05rem)' }}>
-                  Simple Weekly &amp; Monthly Stewardship
+                  Voluntary Self-Interest Contributions
                 </h2>
                 <p style={{ color: 'var(--text-secondary)', lineHeight: 1.75, fontSize: '0.97rem', maxWidth: '62ch' }}>
-                  Members contribute <strong style={{ color: 'var(--brand-navy)' }}>₹100 per month</strong>—either in full or flexibly in <strong style={{ color: 'var(--brand-navy)' }}>₹25 weekly installments</strong>—or pay through verified association cash collection.
+                  Contributions are <strong style={{ color: 'var(--brand-navy)' }}>100% voluntary &amp; self-interest based</strong>—interested alumni may contribute any amount they wish to support school welfare initiatives, with zero pending fees or reminders.
                 </p>
                 <p style={{ color: 'var(--text-secondary)', lineHeight: 1.75, fontSize: '0.97rem', maxWidth: '62ch' }}>
                   To join, complete the four-section registration form with your school batch, academic background, and current career status, then sign in to your Member Dashboard.
@@ -724,7 +731,6 @@ export default function HomePage() {
                     className="btn-academic-outline"
                   >
                     <span>Alumni Directory</span>
-                    {!loggedInUser && <FaLock size={12} aria-hidden="true" />}
                   </Button>
                 </div>
               </Col>
@@ -739,13 +745,13 @@ export default function HomePage() {
                   }}
                 >
                   <span className="badge-paid mb-3">Transparent Ledger</span>
-                  <h3 className="display-heading mb-2" style={{ fontSize: '1.3rem' }}>Monthly Contribution</h3>
-                  <div className="display-5 fw-bold tabular-nums my-2" style={{ color: 'var(--brand-navy)', fontFamily: 'var(--font-display)' }}>
-                    ₹100
+                  <h3 className="display-heading mb-2" style={{ fontSize: '1.3rem' }}>Voluntary Contribution</h3>
+                  <div className="display-6 fw-bold tabular-nums my-2" style={{ color: 'var(--brand-navy)', fontFamily: 'var(--font-display)' }}>
+                    Self-Interest
                   </div>
-                  <p className="text-muted small mb-2">per member, each calendar month (or ₹25/week)</p>
+                  <p className="text-muted small mb-2">Contribute any amount, anytime you wish</p>
                   <p className="small mb-0" style={{ color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-                    Every verified online payment and admin cash entry automatically updates your monthly and weekly breakdown.
+                    Every verified online payment and admin cash entry automatically records your contribution total and transaction receipt.
                   </p>
                 </div>
               </Col>
@@ -778,7 +784,7 @@ export default function HomePage() {
                         <FaCreditCard className="mb-2" size={18} style={{ color: 'var(--brand-forest)' }} aria-hidden="true" />
                         <div className="fw-bold small mb-1" style={{ color: 'var(--brand-navy)' }}>Online &amp; Cash Receipts</div>
                         <div className="text-muted small">
-                          Settle ₹25 weekly or ₹100 monthly contributions via Razorpay Checkout with verifiable payment receipts.
+                          Contribute any voluntary amount via Razorpay Checkout with verifiable payment receipts.
                         </div>
                       </div>
                     </Col>
@@ -794,26 +800,23 @@ export default function HomePage() {
                 >
                   <div>
                     <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-                      <span className="badge-partial">
-                        <FaBell size={11} aria-hidden="true" /> Collection Notice
+                      <span className="badge-paid">
+                        <FaImages size={11} aria-hidden="true" /> Events &amp; Voluntary Support
                       </span>
-                      <small className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>{weekSchedule.currentWeek.label}</small>
+                      <small className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>Optional</small>
                     </div>
                     <h4 className="display-heading mb-2" style={{ fontSize: '1.15rem' }}>
-                      {MONTH_NAMES[weekSchedule.month - 1]} {weekSchedule.year} Cycle
+                      Alumni Meets &amp; Welfare Support
                     </h4>
                     <p className="small mb-3" style={{ color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-                      Active window: <strong style={{ color: 'var(--brand-navy)' }}>{weekSchedule.currentWeek.label} ({weekSchedule.currentWeek.rangeLabel})</strong>.{' '}
-                      {weekSchedule.daysRemaining === 0
-                        ? 'Current weekly window closes today.'
-                        : `${weekSchedule.daysRemaining} day(s) remaining (due by ${weekSchedule.dueDateLabel}).`}
+                      Browse past alumni meet memories, register teams for upcoming events, or optionally contribute any amount anytime if interested.
                     </p>
                   </div>
                   <Button
-                    onClick={() => handleActionClick('/member/dashboard', 'open your member dashboard & pay contributions')}
+                    onClick={() => handleActionClick('/events', 'explore alumni events & memories')}
                     className="btn-heritage-navy btn-sm w-100"
                   >
-                    <span>{loggedInUser ? 'Go to Member Dashboard' : 'Member Login & Contribute'}</span>
+                    <span>Explore Events &amp; Memories</span>
                     <FaArrowRight size={12} aria-hidden="true" />
                   </Button>
                 </div>
@@ -917,7 +920,7 @@ export default function HomePage() {
                   onClick={() => handleActionClick('/members', 'meet active members')}
                   className="btn-academic-outline"
                 >
-                  Meet Active Members {!loggedInUser && <FaLock size={12} aria-hidden="true" />}
+                  Meet Active Members
                 </Button>
               </div>
             </div>

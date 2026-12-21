@@ -1,7 +1,7 @@
 import { supabase } from '../supabase';
 import {
-  WEEKLY_AMOUNT,
   MONTHLY_AMOUNT,
+  MAX_VOLUNTARY_AMOUNT,
   WEEKS_LIST,
   findPaymentDoc,
 } from './paymentService';
@@ -191,29 +191,21 @@ async function reportAttemptOutcome({ memberId, month, year, weekKeys, amount, o
  */
 export async function prepareUpiOrder({ member, month, year, weekKeys, customAmount }) {
   const config = getGatewayConfig();
-  const existing = await findPaymentDoc(member.memberId, month, year);
-  const unpaidWeeks = getUnpaidWeeksForTarget(existing, weekKeys);
-  const previouslyPaid = existing?.amount || 0;
-  const outstandingBalance = Math.max(0, MONTHLY_AMOUNT - previouslyPaid);
-
-  if (unpaidWeeks.length === 0 || outstandingBalance <= 0) {
-    throw new Error(`Monthly contribution for ${MONTH_NAMES[month - 1]} ${year} is already fully paid.`);
-  }
+  const targetWeeks = Array.isArray(weekKeys) && weekKeys.length > 0
+    ? weekKeys
+    : WEEKS_LIST.map((w) => w.key);
 
   const parsedCustom = customAmount !== undefined && customAmount !== null && String(customAmount).trim() !== ''
     ? Math.round(Number(customAmount))
     : null;
 
   if (parsedCustom !== null) {
-    if (!Number.isFinite(parsedCustom) || parsedCustom < 1) {
-      throw new Error('Please enter a valid payment amount (minimum ₹1).');
-    }
-    if (parsedCustom > outstandingBalance) {
-      throw new Error(`Amount ₹${parsedCustom} exceeds your outstanding balance of ₹${outstandingBalance}.`);
+    if (!Number.isFinite(parsedCustom) || parsedCustom < 1 || parsedCustom > MAX_VOLUNTARY_AMOUNT) {
+      throw new Error(`Please enter a valid voluntary amount between ₹1 and ₹${MAX_VOLUNTARY_AMOUNT.toLocaleString()}.`);
     }
   }
 
-  const amount = parsedCustom !== null ? parsedCustom : unpaidWeeks.length * WEEKLY_AMOUNT;
+  const amount = parsedCustom !== null ? parsedCustom : MONTHLY_AMOUNT;
 
   // Attempt 1: Local / Deployed Express Backend (official Razorpay Node SDK)
   try {
@@ -223,7 +215,7 @@ export async function prepareUpiOrder({ member, month, year, weekKeys, customAmo
         memberId: member.memberId,
         month,
         year,
-        weekKeys: unpaidWeeks,
+        weekKeys: targetWeeks,
         amount,
       }),
     });
@@ -244,7 +236,7 @@ export async function prepareUpiOrder({ member, month, year, weekKeys, customAmo
       amount: data.amount || amount,
       amountInPaise: data.amountInPaise || amount * 100,
       currency: data.currency || 'INR',
-      weekKeys: data.weekKeys || unpaidWeeks,
+      weekKeys: data.weekKeys || targetWeeks,
       invoiceSummary: data.invoiceSummary || null,
       associationName: config.associationName,
     };
@@ -271,7 +263,7 @@ export async function prepareUpiOrder({ member, month, year, weekKeys, customAmo
           memberName: member.name,
           month,
           year,
-          weekKeys: unpaidWeeks,
+          weekKeys: targetWeeks,
           email: member.email || '',
           phone: member.phone || '',
         },
@@ -286,7 +278,7 @@ export async function prepareUpiOrder({ member, month, year, weekKeys, customAmo
           amount: data.amount || amount,
           amountInPaise: data.amountInPaise || amount * 100,
           currency: data.currency || 'INR',
-          weekKeys: data.weekKeys || unpaidWeeks,
+          weekKeys: data.weekKeys || targetWeeks,
           associationName: config.associationName,
         };
       }
@@ -317,10 +309,6 @@ export async function prepareUpiOrder({ member, month, year, weekKeys, customAmo
 export async function launchRazorpayUpiCheckout({ orderInfo, member, month, year, onStateChange }) {
   await loadRazorpayScript();
 
-  const weekSummary = orderInfo.weekKeys.length === 4
-    ? 'Full Month (All 4 Weeks)'
-    : `${orderInfo.weekKeys.map((k) => k.toUpperCase()).join(', ')} (${orderInfo.weekKeys.length} wk${orderInfo.weekKeys.length > 1 ? 's' : ''})`;
-
   const config = getGatewayConfig();
 
   return new Promise((resolve, reject) => {
@@ -331,7 +319,7 @@ export async function launchRazorpayUpiCheckout({ orderInfo, member, month, year
       amount: orderInfo.amountInPaise || orderInfo.amount * 100,
       currency: orderInfo.currency || 'INR',
       name: orderInfo.associationName || 'Jayeandra Alumni Association',
-      description: `${MONTH_NAMES[month - 1]} ${year} • ${weekSummary}`,
+      description: `${MONTH_NAMES[month - 1]} ${year} • Voluntary Alumni Contribution`,
       order_id: orderInfo.orderId,
       prefill: {
         name: member.name || '',

@@ -16,42 +16,33 @@ describe('dueScheduleService', () => {
     expect(febLeapWeeks[3]).toMatchObject({ key: 'w4', startDay: 22, endDay: 29 });
   });
 
-  test('triggers 2-day pending alert on Nov 28, 2026 (2 days left) for unpaid member, but NOT for paid member', () => {
+  test('disables pending payment reminders and open-week alerts for voluntary contributions', () => {
     const twoDaysBeforeEnd = new Date(2026, 10, 28); // Nov 28, 2026 -> W4 ends Nov 30
     const sched = getCurrentWeekSchedule(twoDaysBeforeEnd);
     expect(sched.currentWeek.key).toBe('w4');
     expect(sched.daysRemaining).toBe(2);
     expect(sched.isEndingSoon).toBe(true);
 
-    // Unpaid member -> urgent 2-day pending alert
-    const unpaidEval = evaluateMemberDueStatus(null, twoDaysBeforeEnd);
-    expect(unpaidEval.showTwoDayPendingAlert).toBe(true);
-    expect(unpaidEval.showWeekOpenNotice).toBe(false);
-    expect(unpaidEval.pendingOpenAmount).toBe(100);
+    // Non-contributing member -> no pending alert, no reminder, 0 forced pending open amount
+    const nonContributingEval = evaluateMemberDueStatus(null, twoDaysBeforeEnd);
+    expect(nonContributingEval.showTwoDayPendingAlert).toBe(false);
+    expect(nonContributingEval.showWeekOpenNotice).toBe(false);
+    expect(nonContributingEval.pendingOpenAmount).toBe(0);
 
-    // Partial member who paid w1+w2+w3 but NOT w4 -> still triggers w4 pending alert
-    const partialNoW4 = evaluateMemberDueStatus(
+    // Partial member -> no pending alert
+    const partialEval = evaluateMemberDueStatus(
       { isPaid: false, amount: 75, paidWeeksCount: 3, weeks: { w1: true, w2: true, w3: true, w4: false } },
       twoDaysBeforeEnd
     );
-    expect(partialNoW4.showTwoDayPendingAlert).toBe(true);
-    expect(partialNoW4.pendingOpenAmount).toBe(25);
+    expect(partialEval.showTwoDayPendingAlert).toBe(false);
+    expect(partialEval.pendingOpenAmount).toBe(0);
 
-    // Full ₹100 paid member -> no alert
+    // Full ₹100 contributor -> cleared
     const fullPaid = evaluateMemberDueStatus(
       { isPaid: true, amount: 100, paidWeeksCount: 4, weeks: { w1: true, w2: true, w3: true, w4: true } },
       twoDaysBeforeEnd
     );
     expect(fullPaid.showTwoDayPendingAlert).toBe(false);
     expect(fullPaid.isFullMonthPaid).toBe(true);
-  });
-
-  test('shows normal Week Open notice when more than 2 days remain (Nov 25, 2026)', () => {
-    const nov25 = new Date(2026, 10, 25);
-    const evalUnpaid = evaluateMemberDueStatus(null, nov25);
-    expect(evalUnpaid.schedule.daysRemaining).toBe(5);
-    expect(evalUnpaid.isEndingSoon).toBe(false);
-    expect(evalUnpaid.showTwoDayPendingAlert).toBe(false);
-    expect(evalUnpaid.showWeekOpenNotice).toBe(true);
   });
 });

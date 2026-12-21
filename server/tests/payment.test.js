@@ -358,22 +358,21 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     });
     assert.equal(adminRes.status, 200);
     const adminBody = await adminRes.json();
-    assert.equal(adminBody.invoiceAmount, 100);
-    assert.equal(adminBody.outstandingBalance, 100);
+    assert.equal(adminBody.voluntary, true);
+    assert.equal(adminBody.outstandingBalance, 0);
   });
 
   it('handles partial weekly order -> invalid signature rejection -> auto-capture verify -> duplicate replay -> final balance settlement', async () => {
-    // 1. Member ALM001 creates a partial ₹25 order for W1
+    // 1. Member ALM001 creates a ₹25 voluntary order
     const orderRes1 = await fetch(`${baseUrl}/api/payments/create-order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m1' },
-      body: JSON.stringify({ memberId: 'ALM001', month: 12, year: 2026, weekKeys: ['w1'] }),
+      body: JSON.stringify({ memberId: 'ALM001', month: 12, year: 2026, amount: 25 }),
     });
     assert.equal(orderRes1.status, 201);
     const order1 = await orderRes1.json();
     assert.equal(order1.amount, 25);
     assert.equal(order1.amountInPaise, 2500);
-    assert.deepEqual(order1.weekKeys, ['w1']);
 
     // Simulate Razorpay authorized payment in Test Mode
     const payId1 = 'pay_mock_w1_001';
@@ -400,7 +399,7 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     assert.equal(badVerify.status, 400);
     assert.equal(db.payments.length, 0);
 
-    // 3. Valid signature triggers auto-capture + updates DB to partial ₹25 (₹75 remaining)
+    // 3. Valid signature triggers auto-capture + updates DB to ₹25 (no outstanding balance)
     const validSig1 = crypto
       .createHmac('sha256', TEST_SECRET)
       .update(`${order1.orderId}|${payId1}`)
@@ -420,8 +419,8 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     assert.equal(verified1.verified, true);
     assert.equal(verified1.alreadyProcessed, false);
     assert.equal(verified1.payment.amount, 25);
-    assert.equal(verified1.payment.isPaid, false);
-    assert.equal(verified1.invoiceSummary.outstandingBalance, 75);
+    assert.equal(verified1.payment.isPaid, true);
+    assert.equal(verified1.invoiceSummary.outstandingBalance, 0);
 
     // 4. Duplicate payment replay returns alreadyProcessed=true without doubling amount
     const replayVerify = await fetch(`${baseUrl}/api/payments/verify`, {
@@ -438,16 +437,15 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     assert.equal(replayed.alreadyProcessed, true);
     assert.equal(replayed.payment.amount, 25);
 
-    // 5. Creating a second full-month request automatically targets remaining 3 weeks (₹75)
+    // 5. Creating a second voluntary request (₹75) accumulates to ₹100
     const orderRes2 = await fetch(`${baseUrl}/api/payments/create-order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m1' },
-      body: JSON.stringify({ memberId: 'ALM001', month: 12, year: 2026 }),
+      body: JSON.stringify({ memberId: 'ALM001', month: 12, year: 2026, amount: 75 }),
     });
     assert.equal(orderRes2.status, 201);
     const order2 = await orderRes2.json();
     assert.equal(order2.amount, 75);
-    assert.deepEqual(order2.weekKeys, ['w2', 'w3', 'w4']);
 
     const payId2 = 'pay_mock_rest_002';
     mockPayments.set(payId2, {
@@ -476,17 +474,42 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     const verified2 = await okVerify2.json();
     assert.equal(verified2.payment.amount, 100);
     assert.equal(verified2.payment.isPaid, true);
-    assert.equal(verified2.invoiceSummary.outstandingBalance, 0);
 
-    // 6. Attempting another order after ₹100 paid returns 400
-    const fullyPaidRes = await fetch(`${baseUrl}/api/payments/create-order`, {
+    // 6. Voluntary self-interest contribution above ₹100 is also allowed anytime (e.g. +₹250 -> ₹350 total)
+    const extraRes = await fetch(`${baseUrl}/api/payments/create-order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m1' },
-      body: JSON.stringify({ memberId: 'ALM001', month: 12, year: 2026 }),
+      body: JSON.stringify({ memberId: 'ALM001', month: 12, year: 2026, amount: 250 }),
     });
-    assert.equal(fullyPaidRes.status, 400);
+    assert.equal(extraRes.status, 201);
+    const extraOrder = await extraRes.json();
+    assert.equal(extraOrder.amount, 250);
+    mockPayments.set('pay_mock_extra_250', {
+      id: 'pay_mock_extra_250',
+      order_id: extraOrder.orderId,
+      amount: 25000,
+      currency: 'INR',
+      status: 'captured',
+      method: 'upi',
+    });
+    const sigExtra = crypto
+      .createHmac('sha256', TEST_SECRET)
+      .update(`${extraOrder.orderId}|pay_mock_extra_250`)
+      .digest('hex');
+    const vExtra = await fetch(`${baseUrl}/api/payments/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m1' },
+      body: JSON.stringify({
+        razorpay_order_id: extraOrder.orderId,
+        razorpay_payment_id: 'pay_mock_extra_250',
+        razorpay_signature: sigExtra,
+      }),
+    });
+    assert.equal(vExtra.status, 200);
+    const vExtraJson = await vExtra.json();
+    assert.equal(vExtraJson.payment.amount, 350);
 
-    // 7. Custom amount flow (₹40 then ₹60 -> full ₹100 paid) for January 2027
+    // 7. Custom voluntary amounts (₹40 then ₹80 -> cumulative ₹120) for January 2027
     const customRes1 = await fetch(`${baseUrl}/api/payments/create-order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m1' },
@@ -522,15 +545,13 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     assert.equal(vCustom1.status, 200);
     const vCustomJson1 = await vCustom1.json();
     assert.equal(vCustomJson1.payment.amount, 40);
-    assert.equal(vCustomJson1.invoiceSummary.outstandingBalance, 60);
 
-    // Exceeding remaining balance ₹60 returns 400
-    const overPay = await fetch(`${baseUrl}/api/payments/create-order`, {
+    const additionalRes = await fetch(`${baseUrl}/api/payments/create-order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m1' },
       body: JSON.stringify({ memberId: 'ALM001', month: 1, year: 2027, amount: 80 }),
     });
-    assert.equal(overPay.status, 400);
+    assert.equal(additionalRes.status, 201);
   });
 
   it('processes payment.captured & payment.failed webhooks with raw-body HMAC verification and event idempotency', async () => {
@@ -1081,7 +1102,7 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     const invalidAmountRes = await fetch(`${baseUrl}/api/payments/create-order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
-      body: JSON.stringify({ memberId: 'ALM002', month: 10, year: 2026, amount: 500 }),
+      body: JSON.stringify({ memberId: 'ALM002', month: 10, year: 2026, amount: 250000 }),
     });
     assert.equal(invalidAmountRes.status, 400);
     assert.equal(db.payment_transactions.length, txCountBeforeBad);
@@ -1093,6 +1114,17 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     });
     assert.equal(zeroAmountRes.status, 400);
     assert.equal(db.payment_transactions.length, txCountBeforeBad);
+
+    const okVoluntaryHighRes = await fetch(`${baseUrl}/api/payments/create-order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-m2' },
+      body: JSON.stringify({ memberId: 'ALM002', month: 10, year: 2026, amount: 500 }),
+    });
+    assert.equal(okVoluntaryHighRes.status, 201);
+    const highBody = await okVoluntaryHighRes.json();
+    assert.equal(highBody.amount, 500);
+    assert.equal(highBody.amountInPaise, 50000);
+    assert.equal(db.payment_transactions.length, txCountBeforeBad + 1);
 
     const okRes = await fetch(`${baseUrl}/api/payments/create-order`, {
       method: 'POST',
@@ -1106,7 +1138,7 @@ describe('Full Payment Lifecycle & Webhook Integration (Isolated Store)', () => 
     assert.equal(okBody.amountInPaise, 2500);
     assert.equal(okBody.currency, 'INR');
     assert.equal(okBody.mode, 'test');
-    assert.equal(db.payment_transactions.length, txCountBeforeBad + 1);
+    assert.equal(db.payment_transactions.length, txCountBeforeBad + 2);
   });
 
   it('Vercel serverless adapters (api/index.js & api/razorpay/webhook.js) handle /api/health and raw-body HMAC webhooks', async () => {

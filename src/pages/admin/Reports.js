@@ -109,8 +109,8 @@ export default function Reports() {
               <thead>
                 <tr>
                   <th>Month</th>
-                  <th className="text-center">Paid Members</th>
-                  <th className="text-center">Rate</th>
+                  <th className="text-center">Contributors</th>
+                  <th className="text-center">Type</th>
                   <th className="text-end pe-3 pe-sm-4">Total Amount</th>
                 </tr>
               </thead>
@@ -126,7 +126,7 @@ export default function Reports() {
                         {r.paidCount}
                       </span>
                     </td>
-                    <td className="text-center small tabular-nums" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>₹100 / member</td>
+                    <td className="text-center small" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Voluntary</td>
                     <td className="text-end pe-3 pe-sm-4 fw-bold tabular-nums" style={{ whiteSpace: 'nowrap', color: 'var(--brand-forest)' }}>₹{r.amount.toLocaleString()}</td>
                   </tr>
                 ))}

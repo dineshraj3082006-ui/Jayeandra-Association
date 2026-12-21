@@ -233,10 +233,9 @@ export default function TransactionHistory() {
                 <thead>
                   <tr>
                     <th className="ps-3" style={{ minWidth: 165 }}>Payment ID</th>
-                    <th style={{ minWidth: 165 }}>Order ID</th>
+                    <th>Order ID</th>
                     <th style={{ minWidth: 145 }}>Member</th>
                     <th style={{ minWidth: 130 }}>Period</th>
-                    <th style={{ minWidth: 120 }}>Weeks Covered</th>
                     <th style={{ minWidth: 95 }}>Amount</th>
                     <th style={{ minWidth: 80 }}>Mode</th>
                     <th className="text-center" style={{ minWidth: 95 }}>Status</th>
@@ -272,13 +271,6 @@ export default function TransactionHistory() {
                         </td>
                         <td className="small fw-medium" style={{ whiteSpace: 'nowrap', color: 'var(--brand-navy)' }}>
                           {MONTHS[(tx.month || 1) - 1]} {tx.year}
-                        </td>
-                        <td className="small" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                          {Array.isArray(tx.week_keys) && tx.week_keys.length === 4
-                            ? 'Full Month (W1–W4)'
-                            : Array.isArray(tx.week_keys) && tx.week_keys.length > 0
-                              ? tx.week_keys.map((k) => k.toUpperCase()).join(', ')
-                              : '—'}
                         </td>
                         <td className="fw-bold tabular-nums" style={{ color: 'var(--brand-maroon)', whiteSpace: 'nowrap' }}>
                           {formatINR(tx.amount)}

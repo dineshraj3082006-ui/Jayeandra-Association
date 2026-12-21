@@ -3,6 +3,7 @@ const { supabase } = require('../config/env');
 
 const WEEKLY_AMOUNT = 25;
 const MONTHLY_AMOUNT = 100;
+const MAX_VOLUNTARY_AMOUNT = 100000;
 const VALID_WEEK_KEYS = ['w1', 'w2', 'w3', 'w4'];
 const PAYMENTS_TABLE = 'payments';
 const TRANSACTIONS_TABLE = 'payment_transactions';
@@ -73,8 +74,9 @@ function toAppPayment(row) {
   if (!row) return null;
   const weeks = resolveWeeksFromRow(row);
   const paidWeeksCount = VALID_WEEK_KEYS.filter((k) => weeks[k]).length;
-  const isPaid = Boolean(row.is_paid) || paidWeeksCount === 4 || Number(row.amount || 0) >= MONTHLY_AMOUNT;
-  const amount = Number(row.amount || (isPaid ? MONTHLY_AMOUNT : paidWeeksCount * WEEKLY_AMOUNT));
+  const rawAmount = row.amount !== undefined && row.amount !== null ? Number(row.amount) : 0;
+  const amount = rawAmount > 0 ? rawAmount : (Boolean(row.is_paid) ? MONTHLY_AMOUNT : paidWeeksCount * WEEKLY_AMOUNT);
+  const isPaid = Boolean(row.is_paid) || amount > 0;
 
   return {
     id: row.id,
@@ -83,7 +85,7 @@ function toAppPayment(row) {
     month: row.month,
     year: row.year,
     isPaid,
-    isPartial: paidWeeksCount > 0 && paidWeeksCount < 4,
+    isPartial: false,
     paidWeeksCount,
     weeks,
     amount,
@@ -138,13 +140,10 @@ async function getAuthoritativeInvoiceSummary(memberId, month, year) {
   }
 
   const weeks = resolveWeeksFromRow(paymentRow);
-  const paidWeeksCount = VALID_WEEK_KEYS.filter((k) => weeks[k]).length;
-  const previouslyPaidAmount = paymentRow
-    ? Math.min(MONTHLY_AMOUNT, Number(paymentRow.amount ?? paidWeeksCount * WEEKLY_AMOUNT))
-    : 0;
-  const outstandingBalance = Math.max(0, MONTHLY_AMOUNT - previouslyPaidAmount);
+  const previouslyPaidAmount = paymentRow ? Number(paymentRow.amount || 0) : 0;
+  const outstandingBalance = 0;
 
-  const status = outstandingBalance === 0 ? 'paid' : previouslyPaidAmount > 0 ? 'partial' : 'unpaid';
+  const status = previouslyPaidAmount > 0 ? 'contributed' : 'voluntary';
 
   return {
     member: {
@@ -159,11 +158,12 @@ async function getAuthoritativeInvoiceSummary(memberId, month, year) {
     },
     month,
     year,
-    invoiceAmount: MONTHLY_AMOUNT,
+    voluntary: true,
+    invoiceAmount: 0,
     previouslyPaidAmount,
     outstandingBalance,
     weeks,
-    unpaidWeeks: VALID_WEEK_KEYS.filter((k) => !weeks[k]),
+    unpaidWeeks: [],
     status,
     payment: toAppPayment(paymentRow),
     existingPaymentRowId: paymentRow?.id || null,
@@ -308,20 +308,14 @@ async function applyVerifiedPayment({
   const mergedWeeks = { ...summary.weeks };
   const targetWeeks = sanitizeWeekKeys(weekKeys);
   const effectivePaidNow = Number(amountPaidNowInr || 0);
-  const updatedAmount = Math.min(MONTHLY_AMOUNT, summary.previouslyPaidAmount + effectivePaidNow);
+  const updatedAmount = Number(summary.previouslyPaidAmount || 0) + effectivePaidNow;
   const totalWeeksCovered = Math.min(4, Math.floor(updatedAmount / WEEKLY_AMOUNT));
 
-  if (effectivePaidNow >= targetWeeks.length * WEEKLY_AMOUNT) {
-    for (const wk of targetWeeks) {
-      mergedWeeks[wk] = true;
-    }
-  }
   for (let i = 0; i < totalWeeksCovered; i++) {
     mergedWeeks[VALID_WEEK_KEYS[i]] = true;
   }
 
-  const paidWeeksCount = VALID_WEEK_KEYS.filter((k) => mergedWeeks[k]).length;
-  const isFullPaid = updatedAmount >= MONTHLY_AMOUNT || paidWeeksCount === 4;
+  const isFullPaid = updatedAmount > 0;
   const nowIso = new Date().toISOString();
 
   const payload = {
@@ -465,6 +459,7 @@ async function getMemberTransactionsFromServer(memberId, month = null, year = nu
 module.exports = {
   WEEKLY_AMOUNT,
   MONTHLY_AMOUNT,
+  MAX_VOLUNTARY_AMOUNT,
   VALID_WEEK_KEYS,
   verifyRazorpaySignature,
   verifyWebhookSignature,

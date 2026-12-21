@@ -44,14 +44,18 @@ function mapSupabaseSchemaError(err, fallbackMsg) {
     code === 'PGRST205' ||
     /schema cache|does not exist|could not find the table/i.test(msg);
 
+  const isPermDenied = code === '42501' || /permission denied/i.test(msg);
+
   const out = new Error(
     isMissingTable
-      ? 'Database tables for Event Photos and Alumni Chat are not created yet. Run supabase/migrations/20261220140000_events_and_group_chat.sql in your Supabase SQL Editor.'
+      ? 'Database tables for Events & Alumni Chat are not created yet. Run the SQL migrations in Supabase SQL Editor.'
+      : isPermDenied
+      ? 'Public access or table permissions are not enabled yet in Supabase. Apply migration supabase/migrations/20261220210000_public_directory_and_events_registration.sql in Supabase SQL Editor.'
       : msg || fallbackMsg
   );
-  if (isMissingTable) {
-    out.code = 'MIGRATION_REQUIRED';
-    out.status = 503;
+  if (isMissingTable || isPermDenied) {
+    out.code = isMissingTable ? 'MIGRATION_REQUIRED' : 'PERMISSION_DENIED';
+    out.status = isMissingTable ? 503 : 403;
   }
   return out;
 }
@@ -144,7 +148,29 @@ export function toAppEvent(row) {
     imageUrl: row.image_url || row.imageUrl || '',
     storagePath: row.storage_path || row.storagePath || null,
     isFeatured: Boolean(row.is_featured ?? row.isFeatured),
+    category: row.category || 'memory',
+    registrationOpen: Boolean(row.registration_open ?? row.registrationOpen),
+    maxTeamSize: Number(row.max_team_size ?? row.maxTeamSize ?? 5),
+    registrationDeadline: row.registration_deadline || row.registrationDeadline || '',
+    teamCount: Number(row.team_count ?? row.teamCount ?? 0),
     createdByName: row.created_by_name || row.createdByName || 'Administration',
+    createdAt: row.created_at || row.createdAt || '',
+  };
+}
+
+export function toAppEventRegistration(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    eventId: row.event_id || row.eventId || '',
+    teamName: row.team_name || row.teamName || '',
+    captainName: row.captain_name || row.captainName || '',
+    captainEmail: row.captain_email || row.captainEmail || '',
+    captainPhone: row.captain_phone || row.captainPhone || '',
+    batch: row.batch || '',
+    teamSize: Number(row.team_size ?? row.teamSize ?? 1),
+    memberNames: row.member_names || row.memberNames || '',
+    notes: row.notes || '',
     createdAt: row.created_at || row.createdAt || '',
   };
 }
@@ -161,6 +187,121 @@ export function toAppChatMessage(row) {
     message: row.message || '',
     createdAt: row.created_at || row.createdAt || '',
   };
+}
+
+export async function fetchPublicEvents() {
+  const apiBase = getApiBaseUrl();
+  try {
+    const res = await fetch(`${apiBase}/api/community/public/events`);
+    if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (Array.isArray(json?.events)) {
+        return json.events.map(toAppEvent);
+      }
+    }
+  } catch {
+    // Fall back to public Supabase read below
+  }
+
+  const { data: rows, error } = await supabase
+    .from('alumni_events')
+    .select('*')
+    .order('is_featured', { ascending: false })
+    .order('event_date', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false });
+
+  if (error) throw mapSupabaseSchemaError(error, 'Failed to load events and memories.');
+
+  const countsMap = new Map();
+  try {
+    const { data: countsData } = await supabase.rpc('get_event_registration_counts');
+    if (Array.isArray(countsData)) {
+      countsData.forEach((c) => {
+        if (c?.event_id) countsMap.set(c.event_id, Number(c.team_count || 0));
+      });
+    }
+  } catch {
+    // Ignore when registration count RPC is not yet deployed
+  }
+
+  return (rows || []).map((row) =>
+    toAppEvent({ ...row, team_count: countsMap.get(row.id) || 0 })
+  );
+}
+
+export async function registerEventTeam(eventId, payload) {
+  const data = await callCommunityWithFallback(
+    `/public/events/${encodeURIComponent(eventId)}/register`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    async () => {
+      const { data: authData } = await supabase.auth.getUser().catch(() => ({ data: null }));
+      const rowPayload = {
+        event_id: eventId,
+        team_name: String(payload.teamName || '').trim(),
+        captain_name: String(payload.captainName || '').trim(),
+        captain_email: String(payload.captainEmail || '').trim().toLowerCase(),
+        captain_phone: String(payload.captainPhone || '').trim(),
+        batch: payload.batch ? String(payload.batch).trim() : null,
+        team_size: Number(payload.teamSize || 1),
+        member_names: payload.memberNames ? String(payload.memberNames).trim() : null,
+        notes: payload.notes ? String(payload.notes).trim() : null,
+        user_id: authData?.user?.id || null,
+      };
+      const { data: row, error } = await supabase
+        .from('alumni_event_registrations')
+        .insert([rowPayload])
+        .select('id, event_id, team_name, captain_name, batch, team_size, created_at')
+        .single();
+
+      if (error) {
+        if (String(error.code || '') === '23505') {
+          throw new Error(`A team named "${rowPayload.team_name}" is already registered for this event.`);
+        }
+        throw mapSupabaseSchemaError(error, 'Failed to register team for this event.');
+      }
+      return { registration: row };
+    }
+  );
+  return toAppEventRegistration(data?.registration);
+}
+
+export async function fetchAdminRegistrations(eventId = '') {
+  const query = eventId ? `?eventId=${encodeURIComponent(eventId)}` : '';
+  const data = await callCommunityWithFallback(
+    `/registrations${query}`,
+    { method: 'GET' },
+    async () => {
+      let q = supabase
+        .from('alumni_event_registrations')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (eventId) q = q.eq('event_id', eventId);
+      const { data: rows, error } = await q;
+      if (error) throw mapSupabaseSchemaError(error, 'Failed to load team registrations.');
+      return { registrations: rows || [] };
+    }
+  );
+  return Array.isArray(data?.registrations)
+    ? data.registrations.map(toAppEventRegistration)
+    : [];
+}
+
+export async function deleteAdminRegistration(regId) {
+  return callCommunityWithFallback(
+    `/registrations/${encodeURIComponent(regId)}`,
+    { method: 'DELETE' },
+    async () => {
+      const { error } = await supabase
+        .from('alumni_event_registrations')
+        .delete()
+        .eq('id', regId);
+      if (error) throw mapSupabaseSchemaError(error, 'Failed to remove registration.');
+      return { deleted: true, id: regId };
+    }
+  );
 }
 
 export async function fetchEvents() {
@@ -228,23 +369,40 @@ export async function createEvent(payload) {
         user.user_metadata?.full_name ||
         'Administrator';
 
-      const { data: row, error } = await supabase
+      const baseInsert = {
+        title: String(payload.title || '').trim(),
+        description: payload.description ? String(payload.description).trim() : null,
+        event_date: payload.eventDate || null,
+        location: payload.location ? String(payload.location).trim() : null,
+        image_url: finalImageUrl,
+        storage_path: storagePath,
+        is_featured: Boolean(payload.isFeatured),
+        created_by: user.id,
+        created_by_name: createdByName,
+      };
+      const extendedInsert = {
+        ...baseInsert,
+        category: payload.category === 'event' ? 'event' : 'memory',
+        registration_open: Boolean(payload.registrationOpen),
+        max_team_size: Number(payload.maxTeamSize || 5),
+        registration_deadline: payload.registrationDeadline || null,
+      };
+
+      let { data: row, error } = await supabase
         .from('alumni_events')
-        .insert([
-          {
-            title: String(payload.title || '').trim(),
-            description: payload.description ? String(payload.description).trim() : null,
-            event_date: payload.eventDate || null,
-            location: payload.location ? String(payload.location).trim() : null,
-            image_url: finalImageUrl,
-            storage_path: storagePath,
-            is_featured: Boolean(payload.isFeatured),
-            created_by: user.id,
-            created_by_name: createdByName,
-          },
-        ])
+        .insert([extendedInsert])
         .select()
         .single();
+
+      if (error && /column .*?(category|registration_open|max_team_size|registration_deadline)/i.test(String(error.message || ''))) {
+        if (!payload.registrationOpen && payload.category !== 'event') {
+          ({ data: row, error } = await supabase
+            .from('alumni_events')
+            .insert([baseInsert])
+            .select()
+            .single());
+        }
+      }
 
       if (error) {
         if (storagePath && supabase.storage) {
@@ -272,6 +430,10 @@ export async function updateEvent(id, payload) {
       if (payload.description !== undefined) updates.description = payload.description || null;
       if (payload.location !== undefined) updates.location = payload.location || null;
       if (payload.eventDate !== undefined) updates.event_date = payload.eventDate || null;
+      if (payload.category !== undefined) updates.category = payload.category === 'event' ? 'event' : 'memory';
+      if (typeof payload.registrationOpen === 'boolean') updates.registration_open = payload.registrationOpen;
+      if (payload.maxTeamSize !== undefined) updates.max_team_size = Number(payload.maxTeamSize || 5);
+      if (payload.registrationDeadline !== undefined) updates.registration_deadline = payload.registrationDeadline || null;
       if (typeof payload.isFeatured === 'boolean') {
         if (payload.isFeatured) {
           await supabase

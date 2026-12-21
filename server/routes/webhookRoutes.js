@@ -62,8 +62,9 @@ router.post('/', async (req, res) => {
       }
     }
     const weekKeys = sanitizeWeekKeys(parsedWeekKeys);
+    const hasExplicitAmount = Number(paymentEntity?.amount || 0) > 0 || Number(notes.amountInr || 0) > 0;
 
-    if (!memberId || !month || !year || weekKeys.length === 0) {
+    if (!memberId || !month || !year || (weekKeys.length === 0 && !hasExplicitAmount)) {
       if (eventId) processedWebhookEvents.add(eventId);
       return res.json({ received: true, ignored: 'Incomplete alumni association metadata.' });
     }

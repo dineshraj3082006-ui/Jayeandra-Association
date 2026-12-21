@@ -22,6 +22,7 @@ jest.mock('../paymentService', () => ({
   ],
   WEEKLY_AMOUNT: 25,
   MONTHLY_AMOUNT: 100,
+  MAX_VOLUNTARY_AMOUNT: 100000,
   findPaymentDoc: jest.fn(),
 }));
 

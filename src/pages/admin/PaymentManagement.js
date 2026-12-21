@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Row, Col, Table, Button, Form, Badge,
+  Row, Col, Table, Button, Form,
   Alert, Spinner, InputGroup, Modal
 } from 'react-bootstrap';
 import AdminShell from './AdminShell';
@@ -8,14 +8,11 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import { subscribeToActiveMembers } from '../../services/memberService';
 import {
   subscribeToMonthPayments,
-  markPaid,
+  recordVoluntaryContribution,
   markUnpaid,
-  toggleWeekPayment,
-  WEEKS_LIST,
-  MONTHLY_AMOUNT
+  MAX_VOLUNTARY_AMOUNT
 } from '../../services/paymentService';
-import { getCurrentWeekSchedule } from '../../services/dueScheduleService';
-import { FaCheck, FaTimes, FaSearch } from 'react-icons/fa';
+import { FaCheck, FaTimes, FaSearch, FaPlus } from 'react-icons/fa';
 import { formatINR } from '../../utils/formatters';
 
 const MONTH_NAMES = [
@@ -36,6 +33,8 @@ export default function PaymentManagement() {
   const [actionMsg, setActionMsg] = useState('');
   const [actionErr, setActionErr] = useState('');
   const [resetTarget, setResetTarget] = useState(null);
+  const [cashTarget, setCashTarget] = useState(null);
+  const [cashAmount, setCashAmount] = useState('100');
 
   const years = [];
   for (let y = now.getFullYear(); y >= now.getFullYear() - 4; y--) years.push(y);
@@ -64,13 +63,28 @@ export default function PaymentManagement() {
     setTimeout(() => setActionMsg(''), 3500);
   }
 
-  // Mark full month ₹100 directly (all 4 weeks paid)
-  async function handleMarkPaid(member) {
+  // Open modal to record any voluntary cash amount
+  function openCashModal(member) {
     setActionErr('');
-    setActionLoading((prev) => ({ ...prev, [member.memberId]: 'full-paid' }));
+    setCashAmount('100');
+    setCashTarget(member);
+  }
+
+  async function confirmRecordCash(e) {
+    e.preventDefault();
+    if (!cashTarget) return;
+    const member = cashTarget;
+    const parsed = Math.round(Number(cashAmount || 0));
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > MAX_VOLUNTARY_AMOUNT) {
+      setActionErr(`Please enter a valid cash amount between ₹1 and ₹${MAX_VOLUNTARY_AMOUNT.toLocaleString()}.`);
+      return;
+    }
+    setActionErr('');
+    setActionLoading((prev) => ({ ...prev, [member.memberId]: 'record' }));
     try {
-      await markPaid(member.memberId, member.name, selectedMonth, selectedYear);
-      showSuccess(`${member.name} marked as FULLY PAID (₹100 • All 4 weeks) for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}.`);
+      await recordVoluntaryContribution(member.memberId, member.name, selectedMonth, selectedYear, parsed, 'add');
+      showSuccess(`Recorded ₹${parsed.toLocaleString()} voluntary cash contribution for ${member.name} (${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}).`);
+      setCashTarget(null);
     } catch (err) {
       setActionErr('Error: ' + err.message);
     } finally {
@@ -78,7 +92,7 @@ export default function PaymentManagement() {
     }
   }
 
-  // Reset to unpaid (0 weeks) via accessible Modal
+  // Reset to ₹0 via accessible Modal
   async function confirmMarkUnpaid() {
     if (!resetTarget) return;
     const member = resetTarget;
@@ -86,27 +100,13 @@ export default function PaymentManagement() {
     setActionLoading((prev) => ({ ...prev, [member.memberId]: 'unpaid' }));
     try {
       await markUnpaid(member.memberId, member.name, selectedMonth, selectedYear);
-      showSuccess(`${member.name} reset to UNPAID.`);
+      showSuccess(`${member.name}'s ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear} entry reset to ₹0.`);
       setResetTarget(null);
     } catch (err) {
       setActionErr('Error: ' + err.message);
       setResetTarget(null);
     } finally {
       setActionLoading((prev) => ({ ...prev, [member.memberId]: null }));
-    }
-  }
-
-  // Toggle individual week (₹25 / week)
-  async function handleToggleWeek(member, weekKey) {
-    setActionErr('');
-    const actionKey = `${member.memberId}-${weekKey}`;
-    setActionLoading((prev) => ({ ...prev, [actionKey]: true }));
-    try {
-      await toggleWeekPayment(member.memberId, member.name, selectedMonth, selectedYear, weekKey);
-    } catch (err) {
-      setActionErr('Error updating weekly payment: ' + err.message);
-    } finally {
-      setActionLoading((prev) => ({ ...prev, [actionKey]: false }));
     }
   }
 
@@ -117,26 +117,22 @@ export default function PaymentManagement() {
     })
     .filter((m) => {
       const p = paymentMap[m.memberId];
-      const isFull = Boolean(p && (p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4));
-      const isPart = Boolean(p && p.isPartial);
-      const isUnp = !p || (!p.isPaid && (!p.amount || p.amount === 0));
+      const contributed = Boolean(p && (p.isPaid || Number(p.amount || 0) > 0));
 
       if (filterStatus === 'all') return true;
-      if (filterStatus === 'paid') return isFull;
-      if (filterStatus === 'partial') return isPart;
-      if (filterStatus === 'unpaid') return isUnp;
+      if (filterStatus === 'paid') return contributed;
+      if (filterStatus === 'unpaid') return !contributed;
       return true;
     });
 
   // Calculate accurate metrics
-  const fullPaidMembers = members.filter((m) => {
+  const contributedMembers = members.filter((m) => {
     const p = paymentMap[m.memberId];
-    return p && (p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4);
+    return p && (p.isPaid || Number(p.amount || 0) > 0);
   });
-  const partialPaidMembers = members.filter((m) => paymentMap[m.memberId]?.isPartial);
   const unpaidMembers = members.filter((m) => {
     const p = paymentMap[m.memberId];
-    return !p || (!p.isPaid && (!p.amount || p.amount === 0));
+    return !p || (!p.isPaid && (!p.amount || Number(p.amount) === 0));
   });
 
   const totalCollectedThisMonth = members.reduce((sum, m) => {
@@ -144,17 +140,11 @@ export default function PaymentManagement() {
     return sum + (p ? (p.amount || 0) : 0);
   }, 0);
 
-  const totalTargetThisMonth = members.length * MONTHLY_AMOUNT;
-  const pendingAmount = Math.max(0, totalTargetThisMonth - totalCollectedThisMonth);
-
-  const weekSchedule = getCurrentWeekSchedule();
-  const isViewingCurrentMonth = selectedMonth === weekSchedule.month && selectedYear === weekSchedule.year;
-
   return (
     <AdminShell
       activeKey="payments"
-      headerTitle="Payment Management"
-      headerSubtitle={`Track weekly ₹25 & monthly ₹100 dues for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear} (Manual Cash & Razorpay)`}
+      headerTitle="Contribution Management"
+      headerSubtitle={`Track & record voluntary self-interest contributions for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear} (Manual Cash & Razorpay)`}
       headerActions={
         <span
           className="badge-paid px-3 py-2 fw-bold tabular-nums"
@@ -176,39 +166,33 @@ export default function PaymentManagement() {
         </Alert>
       )}
 
-      {/* ── Summary Stats (5 Cards) ── */}
+      {/* ── Summary Stats (4 Cards) ── */}
       <Row className="g-2 g-sm-3 mb-4">
-        <Col xs={6} md={2}>
+        <Col xs={6} md={3}>
           <div className="stat-box-modern">
             <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--brand-navy)' }}>{members.length}</div>
-            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Members</div>
-          </div>
-        </Col>
-        <Col xs={6} md={2}>
-          <div className="stat-box-modern">
-            <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--brand-forest)' }}>{fullPaidMembers.length}</div>
-            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Full Paid (₹100)</div>
+            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Active Members</div>
           </div>
         </Col>
         <Col xs={6} md={3}>
           <div className="stat-box-modern">
-            <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--brand-gold-dark)' }}>{partialPaidMembers.length}</div>
-            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Partially Paid (Weekly)</div>
+            <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--brand-forest)' }}>{contributedMembers.length}</div>
+            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Contributed</div>
           </div>
         </Col>
-        <Col xs={6} md={2}>
+        <Col xs={6} md={3}>
           <div className="stat-box-modern">
-            <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--brand-maroon)' }}>{unpaidMembers.length}</div>
-            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Unpaid (₹0)</div>
+            <div className="fw-bolder fs-3 tabular-nums mb-1" style={{ color: 'var(--text-muted)' }}>{unpaidMembers.length}</div>
+            <div className="small fw-semibold" style={{ color: 'var(--text-muted)' }}>Not Contributed</div>
           </div>
         </Col>
-        <Col xs={12} md={3}>
+        <Col xs={6} md={3}>
           <div className="stat-box-modern">
             <div className="fw-bolder fs-3 tabular-nums" style={{ color: 'var(--brand-navy)' }}>
               ₹{totalCollectedThisMonth.toLocaleString()}
             </div>
             <div className="small fw-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
-              Total Collected (Pending ₹{pendingAmount.toLocaleString()})
+              Voluntary Contributions
             </div>
           </div>
         </Col>
@@ -251,15 +235,14 @@ export default function PaymentManagement() {
             </Form.Select>
           </Col>
           <Col xs={12} md={3}>
-            <Form.Label className="fw-semibold small">Filter Status</Form.Label>
+            <Form.Label className="fw-semibold small">Filter</Form.Label>
             <Form.Select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
             >
-              <option value="all">All ({rows.length})</option>
-              <option value="paid">Full Paid ₹100 ({fullPaidMembers.length})</option>
-              <option value="partial">Partially Paid ({partialPaidMembers.length})</option>
-              <option value="unpaid">Unpaid ({unpaidMembers.length})</option>
+              <option value="all">All ({members.length})</option>
+              <option value="paid">Contributed ({contributedMembers.length})</option>
+              <option value="unpaid">Optional / Not Contributed ({unpaidMembers.length})</option>
             </Form.Select>
           </Col>
         </Row>
@@ -269,12 +252,12 @@ export default function PaymentManagement() {
       <div className="surface-card">
         <div className="ui-table-header d-flex justify-content-between align-items-center flex-wrap gap-2">
           <span className="fw-bold text-white" style={{ fontSize: '0.96rem' }}>
-            Weekly &amp; Monthly Payment Checklist — {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
+            Voluntary Contributions — {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
           </span>
-          <small>Click any week (₹25) to toggle or mark full month (₹100)</small>
+          <small>Record any voluntary cash amount or review online Razorpay receipts</small>
         </div>
         {loading ? (
-          <LoadingSpinner variant="inline" message="Loading monthly collections…" />
+          <LoadingSpinner variant="inline" message="Loading monthly contributions…" />
         ) : rows.length === 0 ? (
           <div className="ui-empty-state small">
             No active members match your filter criteria.
@@ -285,99 +268,53 @@ export default function PaymentManagement() {
             <div className="d-md-none p-3 d-flex flex-column gap-3">
               {rows.map((member) => {
                 const payment = paymentMap[member.memberId];
-                const isFullPaid = Boolean(payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4));
-                const isPartial = payment?.isPartial === true;
-                const weeks = payment?.weeks || { w1: false, w2: false, w3: false, w4: false };
-                const busyFull = actionLoading[member.memberId];
+                const amountPaid = Number(payment?.amount || (payment?.isPaid ? 100 : 0));
+                const hasContributed = amountPaid > 0 || Boolean(payment?.isPaid);
+                const rowBusy = actionLoading[member.memberId];
 
                 return (
                   <div
                     key={`mob-pm-${member.id}`}
                     className="ui-surface-subcard p-3 rounded-3"
                   >
-                    <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
                       <div>
                         <div className="fw-bold" style={{ color: 'var(--brand-navy)' }}>{member.name}</div>
                         <code style={{ color: 'var(--brand-maroon)', fontSize: '0.75rem', fontWeight: 600 }}>{member.memberId}</code>
                       </div>
                       <div className="text-end">
-                        <div className="fw-bold tabular-nums" style={{ color: isFullPaid ? 'var(--brand-forest)' : isPartial ? 'var(--brand-maroon)' : 'var(--text-muted)' }}>
-                          {formatINR(payment?.amount || 0)} <span className="small fw-normal" style={{ color: 'var(--text-muted)' }}>of ₹100</span>
+                        <div className="fw-bold tabular-nums" style={{ color: hasContributed ? 'var(--brand-forest)' : 'var(--text-muted)' }}>
+                          {formatINR(amountPaid)}
                         </div>
-                        {isFullPaid ? (
-                          <span className="badge-paid" style={{ fontSize: '0.7rem' }}>Paid</span>
-                        ) : isPartial ? (
-                          <span className="badge-partial" style={{ fontSize: '0.7rem' }}>Partial ({payment?.paidWeeksCount}/4)</span>
+                        {hasContributed ? (
+                          <span className="badge-paid" style={{ fontSize: '0.7rem' }}>Contributed</span>
                         ) : (
-                          <span className="badge-unpaid" style={{ fontSize: '0.7rem' }}>Unpaid</span>
+                          <span className="badge-pending" style={{ fontSize: '0.7rem' }}>Voluntary</span>
                         )}
                       </div>
                     </div>
 
-                    <Row className="g-2 mb-3">
-                      {WEEKS_LIST.map((w) => {
-                        const isWeekPaid = Boolean(weeks[w.key]);
-                        const weekBusy = actionLoading[`${member.memberId}-${w.key}`];
-                        return (
-                          <Col xs={6} key={w.key}>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleWeek(member, w.key)}
-                              disabled={weekBusy}
-                              className="btn btn-sm w-100 d-flex align-items-center justify-content-center gap-1"
-                              style={{
-                                minHeight: 40,
-                                fontSize: '0.78rem',
-                                fontWeight: 600,
-                                borderRadius: 8,
-                                border: isWeekPaid ? '1px solid rgba(52, 70, 60, 0.45)' : '1px solid var(--border-input)',
-                                background: isWeekPaid ? '#E8F1EC' : '#FFFFFF',
-                                color: isWeekPaid ? '#21402E' : 'var(--text-muted)',
-                              }}
-                            >
-                              {weekBusy ? <Spinner animation="border" size="sm" /> : isWeekPaid ? <FaCheck size={10} /> : <span>○</span>}
-                              <span>{w.label} (₹25)</span>
-                            </button>
-                          </Col>
-                        );
-                      })}
-                    </Row>
-
                     <div className="d-flex gap-2">
-                      {isFullPaid ? (
+                      <Button
+                        variant="success"
+                        size="sm"
+                        className="flex-grow-1 fw-semibold"
+                        style={{ minHeight: 40 }}
+                        disabled={Boolean(rowBusy)}
+                        onClick={() => openCashModal(member)}
+                      >
+                        <FaPlus className="me-1" /> Record Cash
+                      </Button>
+                      {hasContributed && (
                         <Button
                           variant="outline-danger"
                           size="sm"
-                          className="w-100"
                           style={{ minHeight: 40 }}
-                          disabled={busyFull === 'unpaid'}
+                          disabled={rowBusy === 'unpaid'}
                           onClick={() => setResetTarget(member)}
                         >
-                          <FaTimes className="me-1" /> Mark Unpaid
+                          <FaTimes className="me-1" /> Reset
                         </Button>
-                      ) : (
-                        <>
-                          <Button
-                            variant="success"
-                            size="sm"
-                            className="flex-grow-1 fw-semibold"
-                            style={{ minHeight: 40 }}
-                            disabled={busyFull === 'full-paid'}
-                            onClick={() => handleMarkPaid(member)}
-                          >
-                            {busyFull === 'full-paid' ? <Spinner animation="border" size="sm" /> : <><FaCheck className="me-1" /> Mark Full Paid (₹100)</>}
-                          </Button>
-                          {isPartial && (
-                            <Button
-                              variant="outline-secondary"
-                              size="sm"
-                              style={{ minHeight: 40 }}
-                              onClick={() => setResetTarget(member)}
-                            >
-                              Reset
-                            </Button>
-                          )}
-                        </>
                       )}
                     </div>
                   </div>
@@ -392,20 +329,18 @@ export default function PaymentManagement() {
                   <tr>
                     <th style={{ width: 44 }}>#</th>
                     <th>Member ID</th>
-                    <th style={{ minWidth: 160 }}>Name</th>
-                    <th className="text-center" style={{ minWidth: 260 }}>Weekly Status (₹25/Week)</th>
-                    <th className="text-center">Total Paid</th>
-                    <th className="text-center">Month Status</th>
-                    <th className="text-center" style={{ minWidth: 160 }}>Action</th>
+                    <th style={{ minWidth: 180 }}>Name</th>
+                    <th className="text-center">Amount Paid</th>
+                    <th className="text-center">Contribution</th>
+                    <th className="text-center" style={{ minWidth: 190 }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((member, idx) => {
                     const payment = paymentMap[member.memberId];
-                    const isFullPaid = Boolean(payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4));
-                    const isPartial = payment?.isPartial === true;
-                    const weeks = payment?.weeks || { w1: false, w2: false, w3: false, w4: false };
-                    const busyFull = actionLoading[member.memberId];
+                    const amountPaid = Number(payment?.amount || (payment?.isPaid ? 100 : 0));
+                    const hasContributed = amountPaid > 0 || Boolean(payment?.isPaid);
+                    const rowBusy = actionLoading[member.memberId];
 
                     return (
                       <tr key={member.id}>
@@ -420,71 +355,20 @@ export default function PaymentManagement() {
                           {member.batch && <small style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Batch: {member.batch}</small>}
                         </td>
 
-                        {/* ── Interactive 4 Weeks Pills (₹25 each) ── */}
-                        <td className="text-center">
-                          <div className="d-flex justify-content-center align-items-center gap-1 flex-wrap">
-                            {WEEKS_LIST.map((w) => {
-                              const isWeekPaid = Boolean(weeks[w.key]);
-                              const weekBusy = actionLoading[`${member.memberId}-${w.key}`];
-
-                              return (
-                                <button
-                                  key={w.key}
-                                  type="button"
-                                  onClick={() => handleToggleWeek(member, w.key)}
-                                  disabled={weekBusy}
-                                  className="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1"
-                                  title={`Click to mark ${w.label} as ${isWeekPaid ? 'UNPAID' : 'PAID (₹25)'}`}
-                                  style={{
-                                    fontSize: '0.74rem',
-                                    fontWeight: 600,
-                                    borderRadius: 8,
-                                    border: isWeekPaid ? '1px solid rgba(52, 70, 60, 0.45)' : '1px solid var(--border-input)',
-                                    background: isWeekPaid ? '#E8F1EC' : '#FFFFFF',
-                                    color: isWeekPaid ? '#21402E' : 'var(--text-muted)',
-                                    transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
-                                    cursor: 'pointer',
-                                  }}
-                                >
-                                  {weekBusy ? (
-                                    <Spinner animation="border" size="sm" style={{ width: 10, height: 10 }} />
-                                  ) : isWeekPaid ? (
-                                    <FaCheck size={9} />
-                                  ) : (
-                                    <span style={{ opacity: 0.55 }}>○</span>
-                                  )}
-                                  <span>{w.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                        {/* ── Amount Paid ── */}
+                        <td className="text-center fw-bold tabular-nums" style={{ color: hasContributed ? 'var(--brand-forest)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                          {formatINR(amountPaid)}
                         </td>
 
-                        {/* ── Total Paid Amount ── */}
-                        <td className="text-center fw-bold tabular-nums" style={{ color: isFullPaid ? 'var(--brand-forest)' : isPartial ? 'var(--brand-maroon)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                          {formatINR(payment?.amount || 0)} <span className="small fw-normal" style={{ color: 'var(--text-muted)' }}>of ₹100</span>
-                        </td>
-
-                        {/* ── Overall Month Status ── */}
+                        {/* ── Overall Status ── */}
                         <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
                           <div>
-                            {isFullPaid ? (
-                              <span className="badge-paid" style={{ fontSize: '0.75rem' }}>Paid ₹100</span>
-                            ) : isPartial ? (
-                              <span className="badge-partial" style={{ fontSize: '0.74rem' }}>
-                                {payment?.paidWeeksCount}/4 Wks (₹{payment?.amount})
-                              </span>
+                            {hasContributed ? (
+                              <span className="badge-paid" style={{ fontSize: '0.75rem' }}>Contributed</span>
                             ) : (
-                              <span className="badge-unpaid" style={{ fontSize: '0.75rem' }}>Unpaid</span>
+                              <span className="badge-pending" style={{ fontSize: '0.75rem' }}>Voluntary</span>
                             )}
                           </div>
-                          {isViewingCurrentMonth && !isFullPaid && !weeks[weekSchedule.currentWeek.key] && weekSchedule.isEndingSoon && (
-                            <div className="mt-1">
-                              <Badge bg="danger" style={{ fontSize: '0.68rem' }}>
-                                {weekSchedule.currentWeek.label} Pending (≤2d)
-                              </Badge>
-                            </div>
-                          )}
                           {payment?.paymentMethod && payment.paymentMethod !== 'manual' && (
                             <div className="mt-1" title={payment.razorpayPaymentId || ''}>
                               <span
@@ -496,11 +380,11 @@ export default function PaymentManagement() {
                                   fontSize: '0.68rem',
                                 }}
                               >
-                                {payment.paymentMethod === 'upi_razorpay'
-                                  ? 'Razorpay UPI'
+                                {payment.paymentMethod === 'upi_razorpay' || String(payment.paymentMethod).startsWith('razorpay')
+                                  ? 'Razorpay'
                                   : payment.paymentMethod === 'upi_razorpay_test'
                                     ? 'Razorpay Test'
-                                    : 'Sandbox UPI'}
+                                    : 'Online'}
                               </span>
                             </div>
                           )}
@@ -508,53 +392,40 @@ export default function PaymentManagement() {
 
                         {/* ── Action Buttons ── */}
                         <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
-                          {isFullPaid ? (
+                          <div className="d-flex justify-content-center gap-2">
                             <Button
-                              variant="outline-danger"
+                              variant="success"
                               size="sm"
-                              className="rounded-3 py-1 px-2"
-                              disabled={busyFull === 'unpaid'}
-                              onClick={() => setResetTarget(member)}
+                              className="rounded-3 fw-semibold py-1 px-2"
+                              disabled={Boolean(rowBusy)}
+                              onClick={() => openCashModal(member)}
                               style={{ fontSize: '0.78rem' }}
-                              title="Reset all weeks to unpaid"
+                              title="Record a voluntary cash contribution"
                             >
-                              {busyFull === 'unpaid' ? (
+                              {rowBusy === 'record' ? (
                                 <Spinner animation="border" size="sm" />
                               ) : (
-                                <><FaTimes className="me-1" /> Mark Unpaid</>
+                                <><FaPlus className="me-1" /> Record Cash</>
                               )}
                             </Button>
-                          ) : (
-                            <div className="d-flex justify-content-center gap-1">
+                            {hasContributed && (
                               <Button
-                                variant="success"
+                                variant="outline-danger"
                                 size="sm"
-                                className="rounded-3 fw-semibold py-1 px-2"
-                                disabled={busyFull === 'full-paid'}
-                                onClick={() => handleMarkPaid(member)}
+                                className="rounded-3 py-1 px-2"
+                                disabled={rowBusy === 'unpaid'}
+                                onClick={() => setResetTarget(member)}
                                 style={{ fontSize: '0.78rem' }}
-                                title="Pay full month directly (all 4 weeks = ₹100)"
+                                title="Reset month contribution to ₹0"
                               >
-                                {busyFull === 'full-paid' ? (
+                                {rowBusy === 'unpaid' ? (
                                   <Spinner animation="border" size="sm" />
                                 ) : (
-                                  <><FaCheck className="me-1" /> Pay ₹100</>
+                                  <><FaTimes className="me-1" /> Reset</>
                                 )}
                               </Button>
-                              {isPartial && (
-                                <Button
-                                  variant="outline-secondary"
-                                  size="sm"
-                                  className="rounded-3 py-1 px-2"
-                                  onClick={() => setResetTarget(member)}
-                                  style={{ fontSize: '0.78rem' }}
-                                  title="Reset to 0"
-                                >
-                                  Reset
-                                </Button>
-                              )}
-                            </div>
-                          )}
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -566,20 +437,71 @@ export default function PaymentManagement() {
         )}
       </div>
 
-      {/* Accessible Confirm Unpaid Modal */}
+      {/* Record Voluntary Cash Modal */}
+      <Modal show={Boolean(cashTarget)} onHide={() => setCashTarget(null)} centered>
+        <Form onSubmit={confirmRecordCash}>
+          <Modal.Header closeButton closeVariant="white">
+            <Modal.Title className="fw-bold fs-5 text-white">Record Voluntary Cash Contribution</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <p className="small text-muted mb-3">
+              Add a voluntary cash contribution for <strong>{cashTarget?.name}</strong> ({cashTarget?.memberId}) for{' '}
+              <strong>{MONTH_NAMES[selectedMonth - 1]} {selectedYear}</strong>.
+            </p>
+            <Form.Group className="mb-3" controlId="admin-cash-amount">
+              <Form.Label className="small fw-semibold">Cash Amount (₹)</Form.Label>
+              <InputGroup>
+                <InputGroup.Text>₹</InputGroup.Text>
+                <Form.Control
+                  type="number"
+                  min={1}
+                  max={MAX_VOLUNTARY_AMOUNT}
+                  step={1}
+                  required
+                  value={cashAmount}
+                  onChange={(e) => setCashAmount(e.target.value)}
+                />
+              </InputGroup>
+            </Form.Group>
+            <div className="d-flex flex-wrap gap-2">
+              {[50, 100, 250, 500, 1000].map((amt) => (
+                <Button
+                  key={amt}
+                  type="button"
+                  size="sm"
+                  variant={Number(cashAmount) === amt ? 'dark' : 'outline-secondary'}
+                  onClick={() => setCashAmount(String(amt))}
+                >
+                  ₹{amt}
+                </Button>
+              ))}
+            </div>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="outline-secondary" size="sm" onClick={() => setCashTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="success" size="sm" className="fw-semibold">
+              <FaCheck className="me-1" /> Save ₹{Number(cashAmount || 0).toLocaleString()} Cash Entry
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
+      {/* Accessible Confirm Reset Modal */}
       <Modal show={Boolean(resetTarget)} onHide={() => setResetTarget(null)} centered>
         <Modal.Header closeButton closeVariant="white">
-          <Modal.Title className="fw-bold fs-5 text-white">Reset Payment Status?</Modal.Title>
+          <Modal.Title className="fw-bold fs-5 text-white">Reset Contribution Record?</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          Reset <strong>{resetTarget?.name}</strong>&apos;s {MONTH_NAMES[selectedMonth - 1]} {selectedYear} contribution to <strong>UNPAID (₹0)</strong>?
+          Reset <strong>{resetTarget?.name}</strong>&apos;s {MONTH_NAMES[selectedMonth - 1]} {selectedYear} contribution record to <strong>₹0</strong>?
         </Modal.Body>
         <Modal.Footer>
           <Button variant="outline-secondary" size="sm" onClick={() => setResetTarget(null)}>
             Cancel
           </Button>
           <Button variant="danger" size="sm" onClick={confirmMarkUnpaid}>
-            Confirm Reset to Unpaid
+            Confirm Reset to ₹0
           </Button>
         </Modal.Footer>
       </Modal>

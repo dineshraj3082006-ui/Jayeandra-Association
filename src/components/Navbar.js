@@ -11,7 +11,7 @@ import {
   FaUsers, FaCalendarCheck, FaShieldAlt,
   FaExchangeAlt, FaExclamationTriangle, FaMoneyBillWave,
   FaChartBar, FaCog, FaGlobe, FaDownload, FaHome,
-  FaInfoCircle, FaEnvelope
+  FaInfoCircle, FaEnvelope, FaImages
 } from 'react-icons/fa';
 
 const NAV_SPRING = { type: 'spring', stiffness: 440, damping: 34, mass: 0.85 };
@@ -95,6 +95,7 @@ export default function PublicNavbar({
   const isAboutActive = pathname === '/' && activeAnchor === 'about';
   const isContactActive = pathname === '/' && activeAnchor === 'contact';
   const isDirectoryActive = pathname === '/members';
+  const isEventsActive = pathname === '/events' || pathname === '/memories';
   const isContributionsActive = pathname === '/payment-status';
 
   const activeNavKey = isAuthenticated && isAdmin
@@ -107,6 +108,7 @@ export default function PublicNavbar({
     : (isHomeActive ? 'home'
       : isAboutActive ? 'about'
       : isDirectoryActive ? 'directory'
+      : isEventsActive ? 'events'
       : isContributionsActive ? 'contributions'
       : isContactActive ? 'contact'
       : null);
@@ -189,9 +191,10 @@ export default function PublicNavbar({
     : [
         { key: 'home', label: 'Home', to: '/', icon: <FaHome size={14} />, onClick: handleHomeNav, isActive: isHomeActive },
         { key: 'about', label: 'About', href: '/#about', icon: <FaInfoCircle size={13} />, onClick: (e) => handleSectionNav(e, 'about'), isActive: isAboutActive, currentType: 'location' },
+        { key: 'directory', label: 'Alumni Directory', to: '/members', icon: <FaUsers size={13} />, onClick: closeMenus, isActive: isDirectoryActive },
+        { key: 'events', label: 'Events & Memories', to: '/events', icon: <FaImages size={13} />, onClick: closeMenus, isActive: isEventsActive },
         ...(isAuthenticated
           ? [
-              { key: 'directory', label: 'Alumni Directory', to: '/members', icon: <FaUsers size={13} />, onClick: closeMenus, isActive: isDirectoryActive },
               { key: 'contributions', label: 'Contributions', to: '/payment-status', icon: <FaCalendarCheck size={13} />, onClick: closeMenus, isActive: isContributionsActive },
             ]
           : []),

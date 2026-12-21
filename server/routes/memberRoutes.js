@@ -8,6 +8,46 @@ const {
 
 const router = express.Router();
 
+const SAFE_DIRECTORY_COLS_FULL =
+  'id, member_id, name, photo_url, batch, school_group, joining_date, is_active, current_status, notes';
+const SAFE_DIRECTORY_COLS_LEGACY =
+  'id, member_id, name, photo_url, batch, school_group, joining_date, is_active, notes';
+
+// GET /api/members/directory - Public non-PII active alumni directory (no email, phone, DOB, or payment info)
+router.get('/directory', async (_req, res) => {
+  try {
+    if (!supabase) {
+      return res.status(503).json({ error: 'Database configuration is missing on backend.' });
+    }
+
+    let queryRes = await supabase
+      .from('members')
+      .select(SAFE_DIRECTORY_COLS_FULL)
+      .eq('is_active', true)
+      .neq('role', 'admin')
+      .neq('member_id', 'ADMIN001')
+      .order('member_id', { ascending: true });
+
+    if (queryRes.error && /current_status/i.test(queryRes.error.message || '')) {
+      queryRes = await supabase
+        .from('members')
+        .select(SAFE_DIRECTORY_COLS_LEGACY)
+        .eq('is_active', true)
+        .neq('role', 'admin')
+        .neq('member_id', 'ADMIN001')
+        .order('member_id', { ascending: true });
+    }
+
+    if (queryRes.error) {
+      return res.status(500).json({ error: queryRes.error.message || 'Failed to load alumni directory.' });
+    }
+
+    return res.json({ members: queryRes.data || [] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to load alumni directory.' });
+  }
+});
+
 // GET /api/members/me - Return authenticated member profile
 router.get('/me', requireAuth, async (req, res) => {
   if (!req.auth.member) {

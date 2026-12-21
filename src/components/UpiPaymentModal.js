@@ -8,9 +8,8 @@ import {
 } from 'react-icons/fa';
 import SlideCommit from './SlideCommit';
 import {
-  WEEKS_LIST,
-  WEEKLY_AMOUNT,
   MONTHLY_AMOUNT,
+  MAX_VOLUNTARY_AMOUNT,
   findPaymentDoc
 } from '../services/paymentService';
 import {
@@ -25,6 +24,8 @@ const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
+
+const QUICK_VOLUNTARY_AMOUNTS = [50, 100, 250, 500, 1000];
 
 const PAYMENT_STATE_META = {
   idle: { label: 'Ready', bg: 'secondary', text: 'white' },
@@ -82,11 +83,10 @@ export default function UpiPaymentModal({
     try {
       const doc = await findPaymentDoc(member.memberId, targetMonth, targetYear);
       setExistingPayment(doc);
-      const paid = doc?.isPaid ? MONTHLY_AMOUNT : (doc?.amount || 0);
-      const balance = Math.max(0, MONTHLY_AMOUNT - paid);
-      setEnteredAmount(balance > 0 ? String(balance) : '');
+      setEnteredAmount(String(MONTHLY_AMOUNT));
     } catch (err) {
-      console.error('Error loading monthly contribution status:', err);
+      console.error('Error loading contribution status:', err);
+      setEnteredAmount(String(MONTHLY_AMOUNT));
     } finally {
       setLoadingRecord(false);
     }
@@ -108,16 +108,11 @@ export default function UpiPaymentModal({
     }
   }, [show, loadTargetPayment]);
 
-  const paidWeeksMap = existingPayment?.weeks || { w1: false, w2: false, w3: false, w4: false };
-  const unpaidKeys = WEEKS_LIST.filter((w) => !paidWeeksMap[w.key]).map((w) => w.key);
-  const isMonthCleared = unpaidKeys.length === 0 || (existingPayment?.amount || 0) >= MONTHLY_AMOUNT || Boolean(existingPayment?.isPaid);
-  const previouslyPaidAmount = isMonthCleared ? MONTHLY_AMOUNT : (existingPayment?.amount || 0);
-  const outstandingBalance = Math.max(0, MONTHLY_AMOUNT - previouslyPaidAmount);
+  const previouslyPaidAmount = Number(existingPayment?.amount || 0);
 
   const parsedAmount = Math.round(Number(enteredAmount || 0));
-  const isValidAmount = Number.isFinite(parsedAmount) && parsedAmount >= 1 && parsedAmount <= outstandingBalance;
-  const remainingAfterPay = isValidAmount ? Math.max(0, outstandingBalance - parsedAmount) : outstandingBalance;
-  const quickAmounts = [25, 50, 75, 100].filter((amt) => amt <= outstandingBalance);
+  const isValidAmount = Number.isFinite(parsedAmount) && parsedAmount >= 1 && parsedAmount <= MAX_VOLUNTARY_AMOUNT;
+  const monthTotalAfterPay = isValidAmount ? previouslyPaidAmount + parsedAmount : previouslyPaidAmount;
 
   async function handleProceedToPay() {
     if (submitLockRef.current || busy || !member?.memberId) {
@@ -129,7 +124,7 @@ export default function UpiPaymentModal({
       throw offlineErr;
     }
     if (!isValidAmount) {
-      const amtErr = new Error(`Please enter a valid amount between ₹1 and ₹${outstandingBalance}.`);
+      const amtErr = new Error(`Please enter a valid voluntary amount between ₹1 and ₹${MAX_VOLUNTARY_AMOUNT.toLocaleString()}.`);
       setError(amtErr.message);
       throw amtErr;
     }
@@ -143,7 +138,6 @@ export default function UpiPaymentModal({
         member,
         month: targetMonth,
         year: targetYear,
-        weekKeys: unpaidKeys,
         customAmount: parsedAmount,
       });
 
@@ -172,7 +166,6 @@ export default function UpiPaymentModal({
     }
   }
 
-  const weekLabelMap = Object.fromEntries(WEEKS_LIST.map((w) => [w.key, w.label]));
   const stateMeta = PAYMENT_STATE_META[paymentState] || PAYMENT_STATE_META.idle;
 
   return (
@@ -187,7 +180,7 @@ export default function UpiPaymentModal({
       <Modal.Header closeButton={!busy} closeVariant="white">
         <Modal.Title className="fw-bold fs-6 text-white d-flex align-items-center gap-2 flex-wrap">
           <FaCreditCard style={{ color: 'var(--brand-gold)' }} />
-          <span>Pay Contribution</span>
+          <span>Voluntary Contribution</span>
           <Badge bg={gatewayConfig.isLiveKey ? 'success' : 'light'} text={gatewayConfig.isLiveKey ? 'white' : 'dark'} style={{ fontSize: '0.68rem' }}>
             {gatewayConfig.isLiveKey ? 'Live Mode' : 'Test Mode'}
           </Badge>
@@ -215,10 +208,10 @@ export default function UpiPaymentModal({
           </Alert>
         )}
 
-        {/* ── STEP 1: AUTO-SELECTED MONTH + ENTER AMOUNT ── */}
+        {/* ── STEP 1: VOLUNTARY SELF-INTEREST AMOUNT ── */}
         {step === 'select' && (
           <>
-            {/* Member & Auto-Selected Contribution Period */}
+            {/* Member & Selected Month */}
             <div className="ui-surface-subcard p-3 rounded-3 mb-3">
               <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap">
                 <div>
@@ -238,27 +231,22 @@ export default function UpiPaymentModal({
                     fontWeight: 700,
                   }}
                 >
-                  <FaCalendarAlt size={11} /> {MONTH_NAMES[targetMonth - 1]} {targetYear} (Auto)
+                  <FaCalendarAlt size={11} /> {MONTH_NAMES[targetMonth - 1]} {targetYear}
                 </span>
               </div>
 
               <Row className="g-2 mt-3 pt-2 text-center" style={{ borderTop: '1px solid var(--border-subtle)' }}>
                 <Col xs={4}>
-                  <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Monthly Due</div>
-                  <div className="fw-bold tabular-nums" style={{ color: 'var(--brand-navy)' }}>₹{MONTHLY_AMOUNT}</div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Paid This Month</div>
+                  <div className="fw-bold tabular-nums" style={{ color: 'var(--brand-forest)' }}>₹{previouslyPaidAmount.toLocaleString()}</div>
                 </Col>
                 <Col xs={4}>
-                  <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Paid</div>
-                  <div className="fw-bold tabular-nums" style={{ color: 'var(--brand-forest)' }}>₹{previouslyPaidAmount}</div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Contribution</div>
+                  <div className="fw-bold" style={{ color: 'var(--brand-navy)', fontSize: '0.84rem' }}>Self-Interest</div>
                 </Col>
                 <Col xs={4}>
-                  <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Balance</div>
-                  <div
-                    className="fw-bold tabular-nums"
-                    style={{ color: outstandingBalance > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)' }}
-                  >
-                    ₹{outstandingBalance}
-                  </div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Gateway</div>
+                  <div className="fw-bold" style={{ color: 'var(--brand-navy)', fontSize: '0.84rem' }}>Razorpay</div>
                 </Col>
               </Row>
             </div>
@@ -266,27 +254,14 @@ export default function UpiPaymentModal({
             {loadingRecord ? (
               <div className="text-center py-4">
                 <Spinner animation="border" size="sm" style={{ color: 'var(--brand-maroon)' }} />
-                <span className="ms-2 small" style={{ color: 'var(--text-muted)' }}>Checking balance…</span>
-              </div>
-            ) : isMonthCleared ? (
-              <div
-                className="text-center p-4 rounded-3"
-                style={{ background: '#E8F1EC', border: '1px solid rgba(52, 70, 60, 0.35)' }}
-              >
-                <FaCheckCircle size={32} className="mb-2" style={{ color: 'var(--brand-forest)' }} />
-                <h6 className="fw-bold mb-1" style={{ color: 'var(--brand-navy)' }}>
-                  {MONTH_NAMES[targetMonth - 1]} {targetYear} is Fully Paid!
-                </h6>
-                <p className="small mb-0" style={{ color: 'var(--text-muted)' }}>
-                  Your ₹{MONTHLY_AMOUNT} monthly contribution is completely cleared.
-                </p>
+                <span className="ms-2 small" style={{ color: 'var(--text-muted)' }}>Loading contribution details…</span>
               </div>
             ) : (
               <>
                 <Form.Group className="mb-3" controlId="upi-payment-amount">
                   <Form.Label className="small fw-semibold d-flex justify-content-between">
-                    <span>Enter Payment Amount (₹)</span>
-                    <span className="fw-normal" style={{ color: 'var(--text-muted)' }}>Max: ₹{outstandingBalance}</span>
+                    <span>Enter Voluntary Amount (₹)</span>
+                    <span className="fw-normal" style={{ color: 'var(--text-muted)' }}>Any amount (min ₹1)</span>
                   </Form.Label>
                   <InputGroup size="lg">
                     <InputGroup.Text style={{ fontWeight: 700, color: 'var(--brand-maroon)' }}>₹</InputGroup.Text>
@@ -294,10 +269,10 @@ export default function UpiPaymentModal({
                       type="number"
                       inputMode="numeric"
                       min={1}
-                      max={outstandingBalance}
+                      max={MAX_VOLUNTARY_AMOUNT}
                       step={1}
                       disabled={busy}
-                      placeholder={`Enter ₹1 - ₹${outstandingBalance}`}
+                      placeholder="Enter any voluntary amount (e.g. 100)"
                       value={enteredAmount}
                       onChange={(e) => {
                         setError('');
@@ -310,35 +285,33 @@ export default function UpiPaymentModal({
                   </InputGroup>
 
                   {/* Quick Amount Tap Chips */}
-                  {quickAmounts.length > 0 && (
-                    <div className="d-flex flex-wrap gap-2 mt-2">
-                      {quickAmounts.map((amt) => {
-                        const isSelected = Number(enteredAmount) === amt;
-                        return (
-                          <button
-                            key={amt}
-                            type="button"
-                            disabled={busy}
-                            onClick={() => {
-                              setError('');
-                              if (paymentState === 'failed' || paymentState === 'cancelled') setPaymentState('idle');
-                              setEnteredAmount(String(amt));
-                            }}
-                            className="btn btn-sm px-3 py-1 rounded-pill"
-                            style={{
-                              fontSize: '0.78rem',
-                              fontWeight: 600,
-                              background: isSelected ? 'var(--brand-navy)' : '#FAF8F4',
-                              color: isSelected ? '#FFFFFF' : 'var(--brand-navy)',
-                              border: isSelected ? '1px solid var(--brand-navy)' : '1px solid var(--border-input)',
-                            }}
-                          >
-                            {amt === outstandingBalance ? `Full Due ₹${amt}` : amt === WEEKLY_AMOUNT ? `1 Week (₹${amt})` : `₹${amt}`}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <div className="d-flex flex-wrap gap-2 mt-2">
+                    {QUICK_VOLUNTARY_AMOUNTS.map((amt) => {
+                      const isSelected = Number(enteredAmount) === amt;
+                      return (
+                        <button
+                          key={amt}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setError('');
+                            if (paymentState === 'failed' || paymentState === 'cancelled') setPaymentState('idle');
+                            setEnteredAmount(String(amt));
+                          }}
+                          className="btn btn-sm px-3 py-1 rounded-pill"
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            background: isSelected ? 'var(--brand-navy)' : '#FAF8F4',
+                            color: isSelected ? '#FFFFFF' : 'var(--brand-navy)',
+                            border: isSelected ? '1px solid var(--brand-navy)' : '1px solid var(--border-input)',
+                          }}
+                        >
+                          ₹{amt.toLocaleString()}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </Form.Group>
 
                 {/* Confirmation Preview Box */}
@@ -351,18 +324,18 @@ export default function UpiPaymentModal({
                     <span className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>{MONTH_NAMES[targetMonth - 1]} {targetYear}</span>
                   </div>
                   <div className="d-flex justify-content-between mb-1">
-                    <span style={{ color: 'var(--text-muted)' }}>Amount to Pay Now</span>
+                    <span style={{ color: 'var(--text-muted)' }}>Amount to Send Now</span>
                     <span className="fw-bold tabular-nums" style={{ color: 'var(--brand-maroon)' }}>
-                      {isValidAmount ? `₹${parsedAmount}` : 'Enter valid amount'}
+                      {isValidAmount ? `₹${parsedAmount.toLocaleString()}` : 'Enter valid amount'}
                     </span>
                   </div>
                   <div className="d-flex justify-content-between mb-2">
-                    <span style={{ color: 'var(--text-muted)' }}>Balance After Payment</span>
+                    <span style={{ color: 'var(--text-muted)' }}>Month Total After Payment</span>
                     <span
                       className="fw-semibold tabular-nums"
-                      style={{ color: remainingAfterPay === 0 ? 'var(--brand-forest)' : 'var(--brand-navy)' }}
+                      style={{ color: 'var(--brand-forest)' }}
                     >
-                      ₹{remainingAfterPay}
+                      ₹{monthTotalAfterPay.toLocaleString()}
                     </span>
                   </div>
                   <div
@@ -371,7 +344,7 @@ export default function UpiPaymentModal({
                   >
                     <FaShieldAlt style={{ color: 'var(--brand-gold-dark)' }} className="flex-shrink-0" />
                     <span>
-                      Razorpay Standard Checkout (UPI, Cards &amp; Netbanking) •{' '}
+                      100% voluntary via Razorpay Standard Checkout (UPI, Cards &amp; Netbanking) •{' '}
                       {backendStatus === null
                         ? 'Checking gateway status…'
                         : backendStatus?.reachable
@@ -402,7 +375,7 @@ export default function UpiPaymentModal({
             </div>
             <h5 className="fw-bold mb-1" style={{ color: 'var(--brand-navy)' }}>Payment Verified &amp; Confirmed!</h5>
             <p className="small mb-3" style={{ color: 'var(--text-muted)' }}>
-              Receipt recorded for <strong>{MONTH_NAMES[targetMonth - 1]} {targetYear}</strong>.
+              Thank you for your voluntary contribution for <strong>{MONTH_NAMES[targetMonth - 1]} {targetYear}</strong>.
             </p>
 
             <div
@@ -427,23 +400,14 @@ export default function UpiPaymentModal({
                 <span style={{ color: 'var(--text-muted)' }}>Method</span>
                 <span className="text-uppercase fw-semibold" style={{ color: 'var(--brand-navy)' }}>{receipt.paymentMethod || 'razorpay'}</span>
               </div>
-              {Array.isArray(receipt.weekKeys) && receipt.weekKeys.length > 0 && (
-                <div className="d-flex justify-content-between py-1 small" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Period Covered</span>
-                  <span className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>
-                    {receipt.weekKeys.length === 4 ? 'Full Month' : receipt.weekKeys.map((k) => weekLabelMap[k] || k).join(', ')}
-                  </span>
-                </div>
-              )}
               <div className="d-flex justify-content-between py-1 small" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Paid Now</span>
-                <span className="fw-bold tabular-nums" style={{ color: 'var(--brand-maroon)' }}>₹{receipt.amount}</span>
+                <span style={{ color: 'var(--text-muted)' }}>Amount Contributed</span>
+                <span className="fw-bold tabular-nums" style={{ color: 'var(--brand-maroon)' }}>₹{Number(receipt.amount || 0).toLocaleString()}</span>
               </div>
               <div className="d-flex justify-content-between py-1 small">
-                <span style={{ color: 'var(--text-muted)' }}>Remaining Balance</span>
+                <span style={{ color: 'var(--text-muted)' }}>Month Total Contributed</span>
                 <span className="fw-bold tabular-nums" style={{ color: 'var(--brand-forest)' }}>
-                  ₹{Math.max(0, MONTHLY_AMOUNT - (receipt.payment?.amount || receipt.amount))}
-                  {receipt.payment?.isPaid ? ' (Paid)' : ''}
+                  ₹{Number(receipt.payment?.amount || receipt.amount || 0).toLocaleString()}
                 </span>
               </div>
             </div>
@@ -457,38 +421,36 @@ export default function UpiPaymentModal({
             <Button variant="outline-secondary" size="sm" className="w-100 w-sm-auto" disabled={busy} onClick={onHide}>
               Cancel
             </Button>
-            {!isMonthCleared && (
-              <div className="d-flex justify-content-center w-100 w-sm-auto">
-                <SlideCommit
-                  key={`${targetMonth}-${targetYear}-${compactSlider ? 'sm' : 'lg'}`}
-                  label={
-                    !isOnline
-                      ? 'Offline — connect to pay'
-                      : isValidAmount
-                        ? paymentState === 'failed' || paymentState === 'cancelled'
-                          ? `Slide to retry ₹${parsedAmount}`
-                          : `Slide to pay ₹${parsedAmount}`
-                        : 'Enter amount to pay'
-                  }
-                  doneLabel="Paid"
-                  errorLabel={paymentState === 'cancelled' ? 'Cancelled' : 'Payment failed'}
-                  onConfirm={handleProceedToPay}
-                  onError={() => {}}
-                  trackColor="#172B46"
-                  handleColor="#F5F3ED"
-                  successColor="#34463C"
-                  dangerColor="#B42318"
-                  width={compactSlider ? 248 : 280}
-                  height={52}
-                  radius={26}
-                  speed={50}
-                  returnBounce={0.38}
-                  landingDip={0.026}
-                  holdMs={1200}
-                  disabled={busy || loadingRecord || !isValidAmount || !isOnline}
-                />
-              </div>
-            )}
+            <div className="d-flex justify-content-center w-100 w-sm-auto">
+              <SlideCommit
+                key={`${targetMonth}-${targetYear}-${compactSlider ? 'sm' : 'lg'}`}
+                label={
+                  !isOnline
+                    ? 'Offline — connect to pay'
+                    : isValidAmount
+                      ? paymentState === 'failed' || paymentState === 'cancelled'
+                        ? `Slide to retry ₹${parsedAmount}`
+                        : `Slide to pay ₹${parsedAmount}`
+                      : 'Enter amount to pay'
+                }
+                doneLabel="Paid"
+                errorLabel={paymentState === 'cancelled' ? 'Cancelled' : 'Payment failed'}
+                onConfirm={handleProceedToPay}
+                onError={() => {}}
+                trackColor="#172B46"
+                handleColor="#F5F3ED"
+                successColor="#34463C"
+                dangerColor="#B42318"
+                width={compactSlider ? 248 : 280}
+                height={52}
+                radius={26}
+                speed={50}
+                returnBounce={0.38}
+                landingDip={0.026}
+                holdMs={1200}
+                disabled={busy || loadingRecord || !isValidAmount || !isOnline}
+              />
+            </div>
           </>
         )}
 

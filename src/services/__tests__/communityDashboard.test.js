@@ -208,8 +208,10 @@ describe('Campus EventShowcase, AlumniGroupChat & Heritage Member Dashboard', ()
       expect(screen.getByText('Annual Convocation 2026')).toBeInTheDocument();
     });
 
-    // Shows member KPI details first, followed by Event Showcase
-    expect(screen.getByText(/Full Months Cleared/i)).toBeInTheDocument();
+    // Shows member KPI details first, followed by Event Showcase (with voluntary support & no pending reminders)
+    expect(screen.getByText(/Months Contributed/i)).toBeInTheDocument();
+    expect(screen.getByText(/No pending fees/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Pending Payment Reminder/i)).not.toBeInTheDocument();
     expect(screen.getByText('Campus Events & Memories')).toBeInTheDocument();
 
     // Detailed ledger, weekly payment section, transaction history, and group chat must NOT show on main dashboard
@@ -260,7 +262,7 @@ describe('Campus EventShowcase, AlumniGroupChat & Heritage Member Dashboard', ()
     });
   });
 
-  test('MemberDashboard ?tab=payments keeps detailed contribution records & weekly controls intact', async () => {
+  test('MemberDashboard ?tab=payments shows voluntary contribution records without week-wise breakdown', async () => {
     const profile = {
       id: 'mem-1',
       memberId: 'ALM005',
@@ -300,7 +302,8 @@ describe('Campus EventShowcase, AlumniGroupChat & Heritage Member Dashboard', ()
     await waitFor(() => {
       expect(screen.getByText(/Contribution Records \(/i)).toBeInTheDocument();
     });
-    expect(screen.getAllByText(/Week 1/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Week 4/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/100% self-interest voluntary contributions/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Week 1/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Weekly Breakdown/i)).not.toBeInTheDocument();
   });
 });

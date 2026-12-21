@@ -15,7 +15,6 @@ import {
   subscribeToAllTransactions,
   getMonthlyTotals
 } from '../../services/paymentService';
-import { evaluateMemberDueStatus } from '../../services/dueScheduleService';
 import {
   FaUsers, FaUserCheck, FaMoneyBillWave,
   FaChartLine, FaClock, FaUserPlus,
@@ -128,16 +127,10 @@ export default function Dashboard() {
     (p) => p.month === selectedMonth && p.year === selectedYear
   );
   const collectedThisMonth = thisMonthPayments.reduce((sum, p) => sum + (p.amount || (p.isPaid ? 100 : 0)), 0);
-  const targetThisMonth = totalActiveMembers * 100;
-  const pendingThisMonth = Math.max(0, targetThisMonth - collectedThisMonth);
-
-  const thisMonthPayMap = {};
-  thisMonthPayments.forEach((p) => { thisMonthPayMap[p.memberId] = p; });
-
-  const pendingCurrentWeekMembers = members.filter((m) => {
-    const pay = thisMonthPayMap[m.memberId];
-    return !evaluateMemberDueStatus(pay).isCurrentWeekPaid;
-  });
+  const contributingMembersCount = members.filter((m) => {
+    const pay = thisMonthPayments.find((p) => p.memberId === m.memberId);
+    return Boolean(pay && (pay.amount > 0 || pay.isPaid));
+  }).length;
 
   const recentPayments = payments
     .filter((p) => (p.amount && p.amount > 0) || p.isPaid)
@@ -258,11 +251,11 @@ export default function Dashboard() {
 
             <Col xs={6} md={4}>
               <AdminStatCard
-                icon={<FaClock />}
-                label="Pending Contributions"
-                value={`₹${pendingThisMonth.toLocaleString()}`}
+                icon={<FaReceipt />}
+                label="Contributors (This Month)"
+                value={contributingMembersCount}
                 color="#762B37"
-                subtitle={`${pendingCurrentWeekMembers.length} pending current week`}
+                subtitle="Voluntary alumni support"
               />
             </Col>
           </Row>

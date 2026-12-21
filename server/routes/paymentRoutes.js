@@ -9,6 +9,7 @@ const {
 const { requireAuth, canAccessMember } = require('../middleware/auth');
 const {
   WEEKLY_AMOUNT,
+  MAX_VOLUNTARY_AMOUNT,
   VALID_WEEK_KEYS,
   verifyRazorpaySignature,
   sanitizeWeekKeys,
@@ -92,41 +93,20 @@ router.post('/create-order', requireAuth, async (req, res) => {
     if (!summary.member.isActive) {
       return res.status(400).json({ error: 'Inactive membership cannot initiate payments.' });
     }
-    if (summary.outstandingBalance <= 0) {
-      return res.status(400).json({ error: 'This monthly contribution is already fully paid.' });
-    }
-
-    const targetWeeks = requestedWeeks.length > 0 ? requestedWeeks : VALID_WEEK_KEYS;
-    const unpaidTargetWeeks = targetWeeks.filter((wk) => !summary.weeks[wk]);
-
-    if (unpaidTargetWeeks.length === 0) {
-      return res.status(400).json({ error: 'All selected weeks for this month are already paid.' });
-    }
 
     const rawCustomAmount = req.body.amount;
     const hasCustomAmount = rawCustomAmount !== undefined && rawCustomAmount !== null && String(rawCustomAmount).trim() !== '';
-    let amountInr = unpaidTargetWeeks.length * WEEKLY_AMOUNT;
-    let coveredWeekKeys = unpaidTargetWeeks;
+    let amountInr = requestedWeeks.length > 0 ? requestedWeeks.length * WEEKLY_AMOUNT : 100;
+    const coveredWeekKeys = requestedWeeks.length > 0 ? requestedWeeks : VALID_WEEK_KEYS;
 
     if (hasCustomAmount) {
       const parsedAmount = Math.round(Number(rawCustomAmount));
-      if (!Number.isFinite(parsedAmount) || parsedAmount < 1) {
-        return res.status(400).json({ error: 'Please enter a valid amount (minimum ₹1).' });
-      }
-      if (parsedAmount > summary.outstandingBalance) {
+      if (!Number.isFinite(parsedAmount) || parsedAmount < 1 || parsedAmount > MAX_VOLUNTARY_AMOUNT) {
         return res.status(400).json({
-          error: `Entered amount ₹${parsedAmount} exceeds outstanding balance of ₹${summary.outstandingBalance}.`,
+          error: `Please enter a valid voluntary amount between ₹1 and ₹${MAX_VOLUNTARY_AMOUNT.toLocaleString()}.`,
         });
       }
       amountInr = parsedAmount;
-      const totalPaidWeeksAfter = Math.min(4, Math.floor((summary.previouslyPaidAmount + amountInr) / WEEKLY_AMOUNT));
-      const alreadyPaidWeeksCount = 4 - summary.unpaidWeeks.length;
-      const newlyClearedWeeks = Math.max(0, totalPaidWeeksAfter - alreadyPaidWeeksCount);
-      coveredWeekKeys = newlyClearedWeeks > 0
-        ? summary.unpaidWeeks.slice(0, newlyClearedWeeks)
-        : [summary.unpaidWeeks[0]];
-    } else if (amountInr > summary.outstandingBalance) {
-      return res.status(400).json({ error: 'Requested amount exceeds outstanding balance.' });
     }
 
     const amountInPaise = amountInr * 100;
@@ -145,7 +125,7 @@ router.post('/create-order', requireAuth, async (req, res) => {
           year: String(year),
           amountInr: String(amountInr),
           weekKeys: JSON.stringify(coveredWeekKeys),
-          paymentType: amountInr >= summary.outstandingBalance && summary.previouslyPaidAmount === 0 ? 'monthly' : 'partial',
+          paymentType: 'voluntary',
         },
       });
     } catch (rzpErr) {
@@ -279,7 +259,7 @@ router.post('/verify', requireAuth, async (req, res) => {
     const year = Number(notes.year || req.body.year);
     const weekKeys = parseNotesWeekKeys(notes.weekKeys, req.body.weekKeys);
 
-    if (!memberId || !month || !year || weekKeys.length === 0) {
+    if (!memberId || !month || !year || (weekKeys.length === 0 && !(Number(notes.amountInr) > 0))) {
       return res.status(400).json({ verified: false, status: 'failed', error: 'Order metadata incomplete.' });
     }
 

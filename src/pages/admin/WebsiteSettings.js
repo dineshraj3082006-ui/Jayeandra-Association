@@ -3,9 +3,8 @@ import { Row, Col, Button, Badge } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import AdminShell from './AdminShell';
 import AdminEventManager from '../../components/AdminEventManager';
-import { WEEKLY_AMOUNT, MONTHLY_AMOUNT, WEEKS_LIST } from '../../services/paymentService';
 import { checkBackendHealth, getGatewayConfig } from '../../services/upiGatewayService';
-import { FaGlobe, FaBolt, FaUsers, FaCalendarCheck, FaExternalLinkAlt, FaCheckCircle } from 'react-icons/fa';
+import { FaGlobe, FaBolt, FaUsers, FaCalendarCheck, FaExternalLinkAlt, FaCheckCircle, FaImages } from 'react-icons/fa';
 
 export default function WebsiteSettings({ mode = 'website' }) {
   const [health, setHealth] = useState(null);
@@ -49,6 +48,10 @@ export default function WebsiteSettings({ mode = 'website' }) {
                 <span><FaUsers className="me-2" style={{ color: 'var(--brand-navy)' }} />Alumni Directory</span>
                 <FaExternalLinkAlt size={12} />
               </Button>
+              <Button as={Link} to="/events" variant="outline-dark" size="sm" className="d-flex justify-content-between align-items-center px-3 py-2">
+                <span><FaImages className="me-2" style={{ color: 'var(--brand-maroon)' }} />Events &amp; Memories</span>
+                <FaExternalLinkAlt size={12} />
+              </Button>
               <Button as={Link} to="/payment-status" variant="outline-dark" size="sm" className="d-flex justify-content-between align-items-center px-3 py-2">
                 <span><FaCalendarCheck className="me-2" style={{ color: 'var(--brand-forest)' }} />Payment Status Ledger</span>
                 <FaExternalLinkAlt size={12} />
@@ -78,17 +81,18 @@ export default function WebsiteSettings({ mode = 'website' }) {
         <Col lg={4}>
           <div className="surface-card p-4 h-100">
             <h5 className="fw-bold mb-3 d-inline-flex align-items-center gap-2" style={{ color: 'var(--brand-navy)' }}>
-              <FaCheckCircle style={{ color: 'var(--brand-forest)' }} /> Contribution Rules
+              <FaCheckCircle style={{ color: 'var(--brand-forest)' }} /> Contribution Model
             </h5>
             <p className="small mb-3" style={{ color: 'var(--text-muted)' }}>
-              Members contribute <strong>₹{MONTHLY_AMOUNT}/month</strong> in full or <strong>₹{WEEKLY_AMOUNT}/week</strong> across 4 billing weeks:
+              All alumni contributions are <strong>100% self-interest &amp; voluntary</strong>—there are no weekly installments, fixed amounts, or pending reminders.
             </p>
             <div className="d-flex flex-wrap gap-2">
-              {WEEKS_LIST.map((w) => (
-                <span key={w.key} className="badge-paid" style={{ fontSize: '0.78rem' }}>
-                  {w.label} • ₹{w.amount}
-                </span>
-              ))}
+              <span className="badge-paid" style={{ fontSize: '0.78rem' }}>
+                Any Amount (Min ₹1)
+              </span>
+              <span className="badge-paid" style={{ fontSize: '0.78rem' }}>
+                Razorpay &amp; Cash
+              </span>
             </div>
           </div>
         </Col>

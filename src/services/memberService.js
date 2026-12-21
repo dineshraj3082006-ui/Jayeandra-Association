@@ -366,7 +366,23 @@ export async function getDirectoryMembers() {
         .filter((m) => m && m.memberId !== 'ADMIN001');
     }
   } catch {
-    // Fall back below if RPC is not deployed in an un-migrated local environment
+    // Fall back below if RPC is not deployed or restricted in an un-migrated environment
+  }
+
+  // Public backend endpoint fallback (returns strictly non-PII columns)
+  try {
+    const apiBase = (process.env.REACT_APP_API_BASE_URL || '').trim().replace(/\/+$/, '');
+    const res = await fetch(`${apiBase}/api/members/directory`);
+    if (res.ok) {
+      const payload = await res.json().catch(() => null);
+      if (Array.isArray(payload?.members)) {
+        return payload.members
+          .map(toDirectoryMember)
+          .filter((m) => m && m.memberId !== 'ADMIN001');
+      }
+    }
+  } catch {
+    // Fall back to direct safe-column Supabase query below
   }
 
   // Fallback with explicit safe column list (no select('*'), no PII)
@@ -388,16 +404,27 @@ export async function getDirectoryMembers() {
       .order('member_id', { ascending: true });
   }
 
-  if (res.error || !res.data) return [];
+  if (res.error || !res.data) {
+    if (res.error && (String(res.error.code || '') === '42501' || /permission denied/i.test(res.error.message || ''))) {
+      const permErr = new Error('Public directory access is not enabled yet in Supabase. Apply migration 20261220210000_public_directory_and_events_registration.sql.');
+      permErr.code = 'PERMISSION_DENIED';
+      throw permErr;
+    }
+    return [];
+  }
   return res.data.map(toDirectoryMember);
 }
 
 export function subscribeToDirectoryMembers(callback) {
   let active = true;
   const load = () => {
-    getDirectoryMembers().then((rows) => {
-      if (active) callback(rows);
-    });
+    getDirectoryMembers()
+      .then((rows) => {
+        if (active) callback(rows, null);
+      })
+      .catch((err) => {
+        if (active) callback([], err?.message || 'Unable to load alumni directory right now.');
+      });
   };
   load();
 

@@ -5,6 +5,7 @@
 
 export const routeLoaders = {
   '/members': () => import('../pages/public/MembersPage'),
+  '/events': () => import('../pages/public/EventsPage'),
   '/payment-status': () => import('../pages/public/PaymentStatusPage'),
   '/member/dashboard': () => import('../pages/member/MemberDashboard'),
   '/admin/dashboard': () => import('../pages/admin/Dashboard'),
@@ -32,7 +33,7 @@ export function prefetchRoute(path) {
   });
 }
 
-export function prefetchRoutesOnIdle(paths = ['/members', '/payment-status', '/member/dashboard']) {
+export function prefetchRoutesOnIdle(paths = ['/members', '/events', '/payment-status', '/member/dashboard']) {
   if (typeof window === 'undefined') return () => {};
   const run = () => {
     paths.forEach((p) => prefetchRoute(p));

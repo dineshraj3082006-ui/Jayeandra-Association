@@ -84,18 +84,13 @@ export function evaluateMemberDueStatus(payment, referenceDate = new Date()) {
 
   const isCurrentWeekPaid = isFullMonthPaid || Boolean(weeksMap[currentWeek.key]);
 
-  // Weeks that have already started/opened up to and including the current week
+  // Contributions are strictly voluntary — no pending fee alerts or reminders.
   const openWeeks = windows.filter((w) => w.startDay <= schedule.todayDay);
   const unpaidOpenWeeks = openWeeks.filter((w) => !weeksMap[w.key]);
   const allUnpaidWeeks = WEEKS_LIST.filter((w) => !weeksMap[w.key]);
 
   const paidAmount = isFullMonthPaid ? MONTHLY_AMOUNT : (payment?.amount || 0);
   const remainingMonthAmount = Math.max(0, MONTHLY_AMOUNT - paidAmount);
-  const pendingOpenAmount = unpaidOpenWeeks.length * WEEKLY_AMOUNT;
-
-  // Trigger 2-day pending alert when due ends in <= 2 days and current week (or open week) isn't paid
-  const showTwoDayPendingAlert = !isFullMonthPaid && isEndingSoon && !isCurrentWeekPaid;
-  const showWeekOpenNotice = !isFullMonthPaid && !isCurrentWeekPaid && !isEndingSoon;
 
   return {
     schedule,
@@ -107,11 +102,11 @@ export function evaluateMemberDueStatus(payment, referenceDate = new Date()) {
     allUnpaidWeeks,
     paidAmount,
     remainingMonthAmount,
-    pendingOpenAmount,
+    pendingOpenAmount: 0,
     daysRemaining,
     isEndingSoon,
-    showTwoDayPendingAlert,
-    showWeekOpenNotice,
+    showTwoDayPendingAlert: false,
+    showWeekOpenNotice: false,
   };
 }
 

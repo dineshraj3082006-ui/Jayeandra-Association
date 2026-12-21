@@ -12,7 +12,7 @@ const {
   sanitizeEventDate,
 } = require('../routes/communityRoutes');
 
-function createInMemoryCommunityDb({ events = [], chatMessages = [], simulateMissingTable = false } = {}) {
+function createInMemoryCommunityDb({ events = [], chatMessages = [], registrations = [], simulateMissingTable = false } = {}) {
   const bucketUploads = [];
   const bucketRemovals = [];
   let bucketCreated = false;
@@ -28,7 +28,12 @@ function createInMemoryCommunityDb({ events = [], chatMessages = [], simulateMis
   }
 
   function makeTableQuery(tableName) {
-    const store = tableName === 'alumni_events' ? events : chatMessages;
+    const store =
+      tableName === 'alumni_events'
+        ? events
+        : tableName === 'alumni_event_registrations'
+        ? registrations
+        : chatMessages;
     let filters = [];
     let neqFilters = [];
     let orderSpecs = [];
@@ -448,5 +453,85 @@ describe('Community Events & Alumni Group Chat Routes', () => {
     assert.equal(okRes.status, 200);
     assert.equal(okRes.json.events.length, 1);
     assert.equal(okRes.json.events[0].title, 'Campus Reunion Photo');
+  });
+
+  it('exposes public events, allows team registration on open events, and restricts registration roster to admins', async () => {
+    activeAuth = {
+      user: { id: 'user-admin-1', email: 'admin@sjsv.in' },
+      email: 'admin@sjsv.in',
+      isAdmin: true,
+      member: null,
+    };
+
+    const createEvRes = await requestJson(app, 'POST', '/api/community/events', {
+      title: 'Alumni Cricket League',
+      description: 'Inter-batch cricket tournament.',
+      eventDate: '2027-01-20',
+      location: 'School Ground',
+      imageUrl: 'https://example.com/cricket.jpg',
+      category: 'event',
+      registrationOpen: true,
+      maxTeamSize: 4,
+    });
+    assert.equal(createEvRes.status, 201);
+    const createdEventId = createEvRes.json.event.id;
+
+    // Public read exposes events without authentication
+    const pubList = await requestJson(app, 'GET', '/api/community/public/events');
+    assert.equal(pubList.status, 200);
+    assert.equal(pubList.json.events[0].title, 'Alumni Cricket League');
+    assert.equal(pubList.json.events[0].team_count, 0);
+
+    // Team exceeding max_team_size rejected (400)
+    const oversizedRes = await requestJson(app, 'POST', `/api/community/public/events/${createdEventId}/register`, {
+      teamName: 'Oversized Team',
+      captainName: 'Ravi',
+      captainEmail: 'ravi@example.com',
+      captainPhone: '9876543210',
+      teamSize: 7,
+    });
+    assert.equal(oversizedRes.status, 400);
+
+    // Valid team registration succeeds (201)
+    const regRes = await requestJson(app, 'POST', `/api/community/public/events/${createdEventId}/register`, {
+      teamName: 'Batch 23 Strikers',
+      captainName: 'Ravi',
+      captainEmail: 'ravi@example.com',
+      captainPhone: '9876543210',
+      batch: '23-24',
+      teamSize: 4,
+      memberNames: 'Ravi, Karthik, Bala, Mani',
+    });
+    assert.equal(regRes.status, 201);
+    assert.equal(regRes.json.registration.team_name, 'Batch 23 Strikers');
+
+    // Public list reflects team_count = 1 without PII
+    const pubAfter = await requestJson(app, 'GET', '/api/community/public/events');
+    assert.equal(pubAfter.json.events[0].team_count, 1);
+
+    // Non-admin cannot view registration PII roster (403)
+    activeAuth = {
+      user: { id: 'user-member-1', email: 'member@sjsv.in' },
+      email: 'member@sjsv.in',
+      isAdmin: false,
+      member: { id: 'm1', member_id: 'ALM005', name: 'Arunkumar', is_active: true },
+    };
+    const memberRosterRes = await requestJson(app, 'GET', '/api/community/registrations');
+    assert.equal(memberRosterRes.status, 403);
+
+    // Admin can view and delete registration entry (200)
+    activeAuth = {
+      user: { id: 'user-admin-1', email: 'admin@sjsv.in' },
+      email: 'admin@sjsv.in',
+      isAdmin: true,
+      member: null,
+    };
+    const adminRosterRes = await requestJson(app, 'GET', `/api/community/registrations?eventId=${createdEventId}`);
+    assert.equal(adminRosterRes.status, 200);
+    assert.equal(adminRosterRes.json.registrations.length, 1);
+    assert.equal(adminRosterRes.json.registrations[0].captain_email, 'ravi@example.com');
+
+    const delRegRes = await requestJson(app, 'DELETE', `/api/community/registrations/${adminRosterRes.json.registrations[0].id}`);
+    assert.equal(delRegRes.status, 200);
   });
 });

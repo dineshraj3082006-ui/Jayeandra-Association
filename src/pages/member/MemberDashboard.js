@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Container, Row, Col, Table, Spinner,
-  Button, Alert, Modal, ProgressBar, Badge, Form, InputGroup
+  Button, Alert, Modal, Badge, Form, InputGroup
 } from 'react-bootstrap';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { supabase } from '../../supabase';
@@ -12,9 +12,6 @@ import MemberProfileDetailsGrid from '../../components/MemberProfileDetailsGrid'
 import CopyableId from '../../components/CopyableId';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import {
-  WEEKS_LIST,
-  WEEKLY_AMOUNT,
-  MONTHLY_AMOUNT,
   subscribeToMemberPayments,
   getMemberTransactions
 } from '../../services/paymentService';
@@ -26,13 +23,12 @@ import EventShowcase from '../../components/EventShowcase';
 import AlumniGroupChat from '../../components/AlumniGroupChat';
 import { fetchEvents, subscribeToCommunityUpdates } from '../../services/communityService';
 import { fetchVerifiedPaymentStatus } from '../../services/upiGatewayService';
-import { evaluateMemberDueStatus } from '../../services/dueScheduleService';
 import { formatDate, formatTime, formatINR } from '../../utils/formatters';
 import {
   FaUserGraduate, FaIdCard, FaCalendarCheck,
-  FaHistory, FaCheckCircle, FaTimesCircle,
+  FaHistory, FaCheckCircle,
   FaShieldAlt, FaExchangeAlt, FaArrowRight, FaClock,
-  FaCreditCard, FaReceipt, FaExclamationTriangle, FaBell,
+  FaCreditCard, FaReceipt,
   FaSearch, FaChevronLeft, FaChevronRight,
   FaRupeeSign, FaEdit, FaSave, FaComments
 } from 'react-icons/fa';
@@ -42,7 +38,7 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
-const VALID_SECTIONS = new Set(['dashboard', 'chat', 'profile', 'payments', 'history', 'notifications']);
+const VALID_SECTIONS = new Set(['dashboard', 'chat', 'profile', 'payments', 'history']);
 
 export default function MemberDashboard() {
   const { currentUser, isAdmin, isAuthenticated, logout, refreshCurrentUser, loading: authLoading } = useAuth();
@@ -403,24 +399,13 @@ export default function MemberDashboard() {
     });
   }
 
-  // Metrics
-  const fullPaidCount = payments.filter(p => p.isPaid && (p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4)).length;
-  const partialCount = payments.filter(p => p.isPartial).length;
-  const totalPaid = payments.reduce((sum, p) => sum + (p.amount || (p.isPaid ? 100 : 0)), 0);
-  const totalTarget = payments.length * MONTHLY_AMOUNT;
-  const pendingDues = Math.max(0, totalTarget - totalPaid);
+  // Metrics (voluntary self-interest contributions — no fixed limits or week breakdowns)
+  const contributedMonthsCount = payments.filter((p) => (p.amount || 0) > 0 || p.isPaid).length;
+  const totalPaid = payments.reduce((sum, p) => sum + Number(p.amount || (p.isPaid ? 100 : 0)), 0);
 
   const selectedMonthPay = payments.find(p => p.month === viewMonth && p.year === viewYear);
-  const selectedMonthFull = Boolean(
-    selectedMonthPay && (selectedMonthPay.isPaid || selectedMonthPay.amount >= MONTHLY_AMOUNT || selectedMonthPay.paidWeeksCount === 4)
-  );
-  const selectedMonthAmount = selectedMonthFull ? MONTHLY_AMOUNT : (selectedMonthPay?.amount || 0);
-  const selectedMonthRemaining = Math.max(0, MONTHLY_AMOUNT - selectedMonthAmount);
-  const selectedUnpaidWeeks = WEEKS_LIST.filter(w => !(selectedMonthFull || selectedMonthPay?.weeks?.[w.key]));
-
-  const currentMonthPay = payments.find(p => p.month === currentMonth && p.year === currentYear);
-  const dueStatus = evaluateMemberDueStatus(currentMonthPay);
-  const { schedule: weekSchedule } = dueStatus;
+  const selectedMonthAmount = Number(selectedMonthPay?.amount || (selectedMonthPay?.isPaid ? 100 : 0));
+  const selectedMonthContributed = selectedMonthAmount > 0;
 
   const lastMonthFailed = useMemo(
     () => transactions.some((tx) => String(tx.status || '').toLowerCase() === 'failed' && tx.month === viewMonth && tx.year === viewYear),
@@ -456,8 +441,6 @@ export default function MemberDashboard() {
 
   const joiningDate = formatDate(memberProfile?.joiningDate, 'Enrolled');
 
-  const notificationCount = !isAdmin && !dueStatus.isFullMonthPaid ? 1 : 0;
-
   if (loading || authLoading) {
     return <LoadingSpinner variant="fullscreen" message="Loading member portal…" />;
   }
@@ -480,16 +463,15 @@ export default function MemberDashboard() {
     dashboard: `Welcome, ${memberProfile?.name}`,
     chat: 'Alumni Group Chat',
     profile: 'My Member Profile',
-    payments: 'Contribution & Online Payment',
-    history: 'Payment Ledger & Transaction History',
-    notifications: 'Due Alerts & Collection Schedule',
+    payments: 'Voluntary Contribution & Online Payment',
+    history: 'Contribution History',
   };
 
   function renderMonthlyPaymentSection() {
     return (
       <div
         className="surface-card p-3 p-sm-4 mb-4"
-        style={{ borderColor: selectedMonthFull ? 'rgba(52, 70, 60, 0.35)' : 'rgba(195, 161, 92, 0.55)' }}
+        style={{ borderColor: selectedMonthContributed ? 'rgba(52, 70, 60, 0.35)' : 'rgba(195, 161, 92, 0.55)' }}
       >
         {/* Header & Month Navigation */}
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pb-3 mb-3 border-bottom">
@@ -498,18 +480,16 @@ export default function MemberDashboard() {
               <h4 className="fw-bold mb-0" style={{ fontSize: '1.12rem', color: 'var(--brand-navy)' }}>
                 {MONTHS[viewMonth - 1]} {viewYear} Contribution
               </h4>
-              {selectedMonthFull ? (
-                <span className="badge-paid">Paid (₹{MONTHLY_AMOUNT})</span>
-              ) : selectedMonthAmount > 0 ? (
-                <span className="badge-partial">Partially Paid (₹{selectedMonthAmount}/₹{MONTHLY_AMOUNT})</span>
+              {selectedMonthContributed ? (
+                <span className="badge-paid">Contributed (₹{selectedMonthAmount.toLocaleString()})</span>
               ) : lastMonthFailed ? (
-                <span className="badge-unpaid">Failed Attempt</span>
+                <span className="badge-unpaid">Last Attempt Failed</span>
               ) : (
-                <span className="badge-pending">Pending (₹{MONTHLY_AMOUNT})</span>
+                <span className="badge-pending">Voluntary</span>
               )}
             </div>
             <div className="small mt-1" style={{ color: 'var(--text-muted)' }}>
-              ₹{WEEKLY_AMOUNT}/week • ₹{MONTHLY_AMOUNT}/month • Navigate months to view weekly breakdown or settle remaining balance
+              100% self-interest voluntary support • Contribute any amount anytime you wish
             </div>
           </div>
 
@@ -535,7 +515,6 @@ export default function MemberDashboard() {
               }}
             >
               {MONTHS[viewMonth - 1]} {viewYear}
-              {viewMonth === currentMonth && viewYear === currentYear ? ' • Auto' : ''}
             </span>
             <Button
               variant="outline-secondary"
@@ -550,29 +529,28 @@ export default function MemberDashboard() {
           </div>
         </div>
 
-        {/* Structured Payment Summary Grid (7 required payment details) */}
+        {/* Clean Voluntary Summary Grid */}
         <Row className="g-3 align-items-center mb-3">
           <Col xs={6} sm={3}>
             <div className="ui-surface-subcard p-3 rounded-3 text-center">
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Monthly Contribution</div>
-              <div className="fw-bold fs-5 tabular-nums" style={{ color: 'var(--brand-navy)' }}>₹{MONTHLY_AMOUNT}</div>
-            </div>
-          </Col>
-          <Col xs={6} sm={3}>
-            <div className="ui-surface-subcard p-3 rounded-3 text-center">
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Previously Paid</div>
-              <div className="fw-bold fs-5 tabular-nums" style={{ color: 'var(--brand-forest)' }}>₹{selectedMonthAmount}</div>
-            </div>
-          </Col>
-          <Col xs={6} sm={3}>
-            <div className="ui-surface-subcard p-3 rounded-3 text-center">
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Outstanding Balance</div>
-              <div
-                className="fw-bold fs-5 tabular-nums"
-                style={{ color: selectedMonthRemaining > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)' }}
-              >
-                ₹{selectedMonthRemaining}
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Paid ({MONTHS[viewMonth - 1]})</div>
+              <div className="fw-bold fs-5 tabular-nums" style={{ color: 'var(--brand-forest)' }}>
+                ₹{selectedMonthAmount.toLocaleString()}
               </div>
+            </div>
+          </Col>
+          <Col xs={6} sm={3}>
+            <div className="ui-surface-subcard p-3 rounded-3 text-center">
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>All-Time Paid</div>
+              <div className="fw-bold fs-5 tabular-nums" style={{ color: 'var(--brand-navy)' }}>
+                ₹{totalPaid.toLocaleString()}
+              </div>
+            </div>
+          </Col>
+          <Col xs={6} sm={3}>
+            <div className="ui-surface-subcard p-3 rounded-3 text-center">
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Contribution Model</div>
+              <div className="fw-semibold small mt-1" style={{ color: 'var(--brand-navy)' }}>Self-Interest</div>
             </div>
           </Col>
           <Col xs={6} sm={3}>
@@ -583,53 +561,21 @@ export default function MemberDashboard() {
           </Col>
         </Row>
 
-        <ProgressBar
-          now={selectedMonthAmount}
-          max={MONTHLY_AMOUNT}
-          variant={selectedMonthFull ? 'success' : 'warning'}
-          style={{ height: 8, background: 'rgba(23, 43, 70, 0.08)' }}
-          className="mb-3"
-        />
-
-        {/* Weekly Status Breakdown & Single Pay Now Action */}
-        <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center justify-content-between gap-3">
-          <div className="weekly-chip-list">
-            {WEEKS_LIST.map((w) => {
-              const isWeekPaid = selectedMonthFull || Boolean(selectedMonthPay?.weeks?.[w.key]);
-              return (
-                <span
-                  key={w.key}
-                  className={`weekly-chip ${isWeekPaid ? 'weekly-chip--paid' : 'weekly-chip--pending'}`}
-                >
-                  {isWeekPaid ? <FaCheckCircle size={11} aria-hidden="true" /> : <FaClock size={11} aria-hidden="true" />}
-                  <span>{w.label}: {isWeekPaid ? `Paid (₹${WEEKLY_AMOUNT})` : 'Pending'}</span>
-                </span>
-              );
-            })}
+        <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center justify-content-between gap-3 pt-2 border-top">
+          <div className="small" style={{ color: 'var(--text-muted)' }}>
+            No mandatory dues or weekly schedule — contribute any amount only if interested via Razorpay (UPI, Cards, Netbanking).
           </div>
 
           <div className="d-flex align-items-center justify-content-lg-end gap-2">
-            {selectedMonthFull ? (
-              <span className="badge-paid px-3 py-2 text-center w-100 w-lg-auto">
-                <FaCheckCircle className="me-1" /> Cleared for {MONTHS[viewMonth - 1]} {viewYear}
-              </span>
-            ) : (
-              <Button
-                className="btn-academic-gold px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2 w-100 w-lg-auto"
-                onClick={() => openPayModal(viewMonth, viewYear, null)}
-              >
-                <FaCreditCard />
-                Pay Now (₹{selectedMonthRemaining})
-              </Button>
-            )}
+            <Button
+              className="btn-academic-gold px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2 w-100 w-lg-auto"
+              onClick={() => openPayModal(viewMonth, viewYear, null)}
+            >
+              <FaCreditCard />
+              {selectedMonthContributed ? 'Contribute Again' : 'Contribute Now'}
+            </Button>
           </div>
         </div>
-
-        {!selectedMonthFull && selectedUnpaidWeeks.length > 0 && (
-          <div className="small mt-2" style={{ color: 'var(--text-muted)' }}>
-            Enter custom amount or clear ₹{selectedMonthRemaining} via Razorpay Checkout (UPI, Cards, Netbanking).
-          </div>
-        )}
       </div>
     );
   }
@@ -697,11 +643,6 @@ export default function MemberDashboard() {
               {filteredTransactions.map((tx, idx) => {
                 const txStatus = String(tx.status || 'captured').toLowerCase();
                 const txTs = tx.captured_at || tx.created_at;
-                const weeksText = Array.isArray(tx.week_keys) && tx.week_keys.length === 4
-                  ? 'Full Month (W1–W4)'
-                  : Array.isArray(tx.week_keys) && tx.week_keys.length > 0
-                    ? tx.week_keys.map((k) => k.toUpperCase()).join(', ')
-                    : '—';
                 return (
                   <div
                     key={`mob-${tx.id || tx.razorpay_payment_id || idx}`}
@@ -728,9 +669,6 @@ export default function MemberDashboard() {
                       <Badge bg="light" text="dark" className="border" style={{ fontSize: '0.68rem' }}>
                         {tx.payment_method ? String(tx.payment_method).toUpperCase() : (tx.mode === 'live' ? 'RAZORPAY' : 'TEST')}
                       </Badge>
-                    </div>
-                    <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                      Weeks Covered: <strong style={{ color: 'var(--brand-navy)' }}>{weeksText}</strong>
                     </div>
                     <div className="small d-flex flex-column gap-1" style={{ color: 'var(--text-muted)' }}>
                       <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
@@ -767,21 +705,19 @@ export default function MemberDashboard() {
             <div className="table-responsive ui-table-scroll d-none d-md-block">
               <Table hover className="table-dark-custom table-tx-history mb-0 align-middle">
                 <colgroup>
-                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '18%' }} />
+                  <col style={{ width: '17%' }} />
                   <col style={{ width: '14%' }} />
                   <col style={{ width: '11%' }} />
-                  <col style={{ width: '14%' }} />
-                  <col style={{ width: '9%' }} />
+                  <col style={{ width: '12%' }} />
                   <col style={{ width: '11%' }} />
-                  <col style={{ width: '11%' }} />
-                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '17%' }} />
                 </colgroup>
                 <thead>
                   <tr>
                     <th className="ps-3">Payment ID</th>
                     <th>Order ID</th>
                     <th>Period</th>
-                    <th>Weeks Covered</th>
                     <th className="text-end">Amount</th>
                     <th>Method</th>
                     <th className="text-center">Status</th>
@@ -793,10 +729,6 @@ export default function MemberDashboard() {
                     const txStatus = String(tx.status || 'captured').toLowerCase();
                     const txTs = tx.captured_at || tx.created_at;
                     const monthShort = (MONTHS[(tx.month || 1) - 1] || '').slice(0, 3);
-                    const weeksFull = Array.isArray(tx.week_keys) && tx.week_keys.length === 4;
-                    const weeksListText = Array.isArray(tx.week_keys) && tx.week_keys.length > 0
-                      ? tx.week_keys.map((k) => k.toUpperCase()).join(', ')
-                      : '—';
 
                     return (
                       <tr key={tx.id || tx.razorpay_payment_id || `${tx.razorpay_order_id}-${idx}`}>
@@ -820,16 +752,6 @@ export default function MemberDashboard() {
                         </td>
                         <td className="small fw-semibold" style={{ color: 'var(--brand-navy)', whiteSpace: 'nowrap' }}>
                           {monthShort} {tx.year}
-                        </td>
-                        <td className="small" style={{ color: 'var(--text-muted)' }}>
-                          {weeksFull ? (
-                            <>
-                              <div className="fw-semibold" style={{ color: 'var(--brand-navy)' }}>Full Month</div>
-                              <div style={{ fontSize: '0.72rem' }}>W1–W4</div>
-                            </>
-                          ) : (
-                            <span>{weeksListText}</span>
-                          )}
                         </td>
                         <td className="text-end fw-bold tabular-nums" style={{ color: 'var(--brand-maroon)', whiteSpace: 'nowrap' }}>
                           {formatINR(tx.amount)}
@@ -883,24 +805,22 @@ export default function MemberDashboard() {
             <span>Contribution Records ({payments.length} Month{payments.length !== 1 ? 's' : ''})</span>
           </div>
           <small className="ui-table-header-meta">
-            Monthly expectation: {formatINR(MONTHLY_AMOUNT)} ({formatINR(WEEKLY_AMOUNT)}/week)
+            100% self-interest voluntary contributions
           </small>
         </div>
 
         {payments.length === 0 ? (
           <div className="ui-empty-state small">
-            No contribution records recorded yet for your account. Click <strong>Pay Now</strong> above to make your first contribution.
+            No contributions recorded yet for your account. Contribute anytime if interested using <strong>Contribute Now</strong> above.
           </div>
         ) : (
           <>
             {/* Mobile Card View */}
             <div className="d-md-none p-3 d-flex flex-column gap-2">
               {payments.map((p) => {
-                const isFull = Boolean(p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4);
-                const isPart = Boolean(p.isPartial);
-                const amountPaid = isFull ? MONTHLY_AMOUNT : (p.amount || 0);
-                const balanceDue = Math.max(0, MONTHLY_AMOUNT - amountPaid);
-                const paidDateText = amountPaid > 0 ? formatDate(p.paidDate) : '—';
+                const amountPaid = Number(p.amount || (p.isPaid ? 100 : 0));
+                const hasContributed = amountPaid > 0 || Boolean(p.isPaid);
+                const paidDateText = hasContributed ? formatDate(p.paidDate) : '—';
 
                 return (
                   <div
@@ -909,44 +829,24 @@ export default function MemberDashboard() {
                   >
                     <div className="d-flex justify-content-between align-items-center mb-2 gap-2">
                       <span className="fw-bold" style={{ color: 'var(--brand-navy)' }}>{MONTHS[p.month - 1]} {p.year}</span>
-                      {isFull ? (
-                        <span className="badge-paid">Paid</span>
-                      ) : isPart ? (
-                        <span className="badge-partial">Partially Paid</span>
+                      {hasContributed ? (
+                        <span className="badge-paid">Contributed</span>
                       ) : (
-                        <span className="badge-pending">Pending</span>
+                        <span className="badge-pending">Voluntary</span>
                       )}
                     </div>
-                    <div className="d-flex justify-content-between align-items-center mb-2 small flex-wrap gap-2">
+                    <div className="d-flex justify-content-between align-items-center mb-1 small flex-wrap gap-2">
                       <div className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                        Paid: <strong style={{ color: 'var(--brand-navy)' }}>{formatINR(amountPaid)}</strong>
-                        {' • '}Expected: {formatINR(MONTHLY_AMOUNT)}
-                        {' • '}Balance: <strong style={{ color: balanceDue > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)' }}>{formatINR(balanceDue)}</strong>
+                        Total Contributed: <strong style={{ color: 'var(--brand-navy)' }}>{formatINR(amountPaid)}</strong>
                       </div>
-                      {balanceDue > 0 && (
-                        <Button
-                          size="sm"
-                          className="btn-academic-gold py-1 px-3"
-                          style={{ minHeight: 34, fontSize: '0.78rem' }}
-                          onClick={() => openPayModal(p.month, p.year, null)}
-                        >
-                          Pay Now ({formatINR(balanceDue)})
-                        </Button>
-                      )}
-                    </div>
-                    <div className="weekly-chip-list mb-1">
-                      {WEEKS_LIST.map((w) => {
-                        const isWeekPaid = isFull || Boolean(p.weeks?.[w.key]);
-                        return (
-                          <span
-                            key={w.key}
-                            className={`weekly-chip ${isWeekPaid ? 'weekly-chip--paid' : 'weekly-chip--pending'}`}
-                          >
-                            {isWeekPaid ? <FaCheckCircle size={10} aria-hidden="true" /> : <FaTimesCircle size={10} aria-hidden="true" />}
-                            <span>{w.label}</span>
-                          </span>
-                        );
-                      })}
+                      <Button
+                        size="sm"
+                        className="btn-academic-gold py-1 px-3"
+                        style={{ minHeight: 34, fontSize: '0.78rem' }}
+                        onClick={() => openPayModal(p.month, p.year, null)}
+                      >
+                        {hasContributed ? 'Contribute More' : 'Contribute'}
+                      </Button>
                     </div>
                     {paidDateText !== '—' && (
                       <div className="small mt-1" style={{ color: 'var(--text-subtle)' }}>
@@ -964,80 +864,47 @@ export default function MemberDashboard() {
                 <thead>
                   <tr>
                     <th className="ps-3">Period</th>
-                    <th>Weekly Breakdown</th>
                     <th className="text-end">Amount Paid</th>
-                    <th className="text-end">Expected</th>
-                    <th className="text-end">Balance</th>
-                    <th className="text-center">Status</th>
+                    <th className="text-center">Contribution</th>
                     <th>Paid On</th>
                     <th className="text-center pe-3">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {payments.map(p => {
-                    const isFull = Boolean(p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4);
-                    const isPart = Boolean(p.isPartial);
-                    const amountPaid = isFull ? MONTHLY_AMOUNT : (p.amount || 0);
-                    const balanceDue = Math.max(0, MONTHLY_AMOUNT - amountPaid);
-                    const paidDate = amountPaid > 0 ? formatDate(p.paidDate) : '—';
+                    const amountPaid = Number(p.amount || (p.isPaid ? 100 : 0));
+                    const hasContributed = amountPaid > 0 || Boolean(p.isPaid);
+                    const paidDate = hasContributed ? formatDate(p.paidDate) : '—';
 
                     return (
                       <tr key={p.id}>
                         <td className="ps-3 fw-semibold" style={{ color: 'var(--brand-navy)', whiteSpace: 'nowrap' }}>
                           {MONTHS[p.month - 1]} {p.year}
                         </td>
-                        <td>
-                          <div className="weekly-chip-list">
-                            {WEEKS_LIST.map((w) => {
-                              const isWeekPaid = isFull || Boolean(p.weeks?.[w.key]);
-                              return (
-                                <span
-                                  key={w.key}
-                                  className={`weekly-chip ${isWeekPaid ? 'weekly-chip--paid' : 'weekly-chip--pending'}`}
-                                >
-                                  {isWeekPaid ? <FaCheckCircle size={10} aria-hidden="true" /> : <FaTimesCircle size={10} aria-hidden="true" />}
-                                  <span>{w.label}</span>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </td>
                         <td className="text-end" style={{ whiteSpace: 'nowrap' }}>
-                          <span className="fw-bold tabular-nums" style={{ color: isFull ? 'var(--brand-forest)' : isPart ? 'var(--brand-maroon)' : 'var(--text-muted)' }}>
+                          <span className="fw-bold tabular-nums" style={{ color: hasContributed ? 'var(--brand-forest)' : 'var(--text-muted)' }}>
                             {formatINR(amountPaid)}
                           </span>
                         </td>
-                        <td className="text-end small tabular-nums" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                          {formatINR(MONTHLY_AMOUNT)}
-                        </td>
-                        <td className="text-end fw-semibold tabular-nums" style={{ color: balanceDue > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)', whiteSpace: 'nowrap' }}>
-                          {formatINR(balanceDue)}
-                        </td>
                         <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
-                          {isFull ? (
-                            <span className="badge-paid">Paid</span>
-                          ) : isPart ? (
-                            <span className="badge-partial">Partially Paid</span>
+                          {hasContributed ? (
+                            <span className="badge-paid">Contributed</span>
                           ) : (
-                            <span className="badge-pending">Pending</span>
+                            <span className="badge-pending">Voluntary</span>
                           )}
                         </td>
                         <td className="small tabular-nums" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>
                           {paidDate}
                         </td>
                         <td className="text-center pe-3" style={{ whiteSpace: 'nowrap' }}>
-                          {isFull ? (
-                            <span className="small fw-semibold" style={{ color: 'var(--brand-forest)' }}>Cleared</span>
-                          ) : (
-                            <Button
-                              size="sm"
-                              className="btn-academic-gold py-1 px-2 d-inline-flex align-items-center gap-1"
-                              style={{ minHeight: 34, fontSize: '0.76rem' }}
-                              onClick={() => openPayModal(p.month, p.year, null)}
-                            >
-                              <FaCreditCard size={11} aria-hidden="true" /> Pay Now ({formatINR(balanceDue)})
-                            </Button>
-                          )}
+                          <Button
+                            size="sm"
+                            className="btn-academic-gold py-1 px-2 d-inline-flex align-items-center gap-1"
+                            style={{ minHeight: 34, fontSize: '0.76rem' }}
+                            onClick={() => openPayModal(p.month, p.year, null)}
+                          >
+                            <FaCreditCard size={11} aria-hidden="true" /> {hasContributed ? 'Contribute More' : 'Contribute'}
+                          </Button>
                         </td>
                       </tr>
                     );
@@ -1058,10 +925,7 @@ export default function MemberDashboard() {
         onSelectSection={handleSelectSection}
         memberProfile={memberProfile}
         badges={{
-          payments: selectedMonthRemaining > 0 && !isAdmin ? `₹${selectedMonthRemaining}` : null,
           history: transactions.length > 0 ? transactions.length : null,
-          notifications: notificationCount > 0 ? notificationCount : null,
-          notificationUrgent: dueStatus.showTwoDayPendingAlert,
         }}
         headerTitle={sectionHeadingMap[activeSection]}
         headerSubtitle={`Membership ID: ${memberProfile?.memberId} • Batch ${memberProfile?.batch || '23-24'} • ${memberProfile?.group || 'Alumni'}`}
@@ -1073,9 +937,7 @@ export default function MemberDashboard() {
               onClick={() => openPayModal(viewMonth, viewYear, null)}
             >
               <FaCreditCard />
-              {selectedMonthRemaining > 0
-                ? `Pay Now (₹${selectedMonthRemaining})`
-                : 'Pay Another Month'}
+              Send Voluntary Contribution
             </Button>
           ) : (
             <Button
@@ -1164,34 +1026,6 @@ export default function MemberDashboard() {
               </div>
             </section>
 
-            {/* Urgent / Open Due Alert */}
-            {!isAdmin && dueStatus.showTwoDayPendingAlert && (
-              <Alert
-                variant="danger"
-                className="p-3 rounded-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
-              >
-                <div className="d-flex align-items-start gap-3">
-                  <FaExclamationTriangle size={20} className="text-danger mt-1 flex-shrink-0" />
-                  <div>
-                    <div className="fw-bold mb-1" style={{ color: '#991B1B' }}>
-                      Payment Pending: {weekSchedule.currentWeek.label} ends {weekSchedule.daysRemaining === 0 ? 'TODAY' : `in ${weekSchedule.daysRemaining} day(s)`}
-                    </div>
-                    <div className="small">
-                      Due by <strong>{weekSchedule.dueDateLabel}</strong>. Pending open weeks: ₹{dueStatus.pendingOpenAmount}.
-                    </div>
-                  </div>
-                </div>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  className="fw-bold px-3 py-2 flex-shrink-0"
-                  onClick={() => openPayModal(currentMonth, currentYear, weekSchedule.currentWeek.key)}
-                >
-                  Pay {weekSchedule.currentWeek.label} (₹{WEEKLY_AMOUNT})
-                </Button>
-              </Alert>
-            )}
-
             {/* First: Member Details & Summary KPI Cards */}
             <Row className="g-3">
               <Col xs={6} md={4}>
@@ -1215,10 +1049,10 @@ export default function MemberDashboard() {
               <Col xs={6} md={4}>
                 <div className="kpi-card">
                   <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                    <FaRupeeSign className="me-1" style={{ color: 'var(--brand-gold-dark)' }} /> Current Month Plan
+                    <FaRupeeSign className="me-1" style={{ color: 'var(--brand-gold-dark)' }} /> Contribution Model
                   </div>
-                  <div className="fw-bold tabular-nums" style={{ color: 'var(--brand-navy)' }}>₹{MONTHLY_AMOUNT} / month</div>
-                  <div className="small" style={{ color: 'var(--text-muted)' }}>₹{WEEKLY_AMOUNT} weekly option</div>
+                  <div className="fw-bold" style={{ color: 'var(--brand-navy)' }}>Self-Interest</div>
+                  <div className="small" style={{ color: 'var(--text-muted)' }}>100% voluntary • Pay any amount</div>
                 </div>
               </Col>
               <Col xs={6} md={4}>
@@ -1226,31 +1060,31 @@ export default function MemberDashboard() {
                   <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
                     <FaCheckCircle className="me-1" style={{ color: 'var(--brand-forest)' }} /> Amount Paid ({MONTHS[viewMonth - 1]})
                   </div>
-                  <div className="fw-bold fs-4 tabular-nums" style={{ color: 'var(--brand-forest)' }}>₹{selectedMonthAmount}</div>
+                  <div className="fw-bold fs-4 tabular-nums" style={{ color: 'var(--brand-forest)' }}>₹{selectedMonthAmount.toLocaleString()}</div>
                   <div className="small tabular-nums" style={{ color: 'var(--text-muted)' }}>All-time paid: ₹{totalPaid.toLocaleString()}</div>
                 </div>
               </Col>
               <Col xs={6} md={4}>
                 <div className="kpi-card">
                   <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                    <FaClock className="me-1" style={{ color: 'var(--brand-maroon)' }} /> Outstanding Balance
+                    <FaClock className="me-1" style={{ color: 'var(--brand-gold-dark)' }} /> Voluntary Support
                   </div>
                   <div
                     className="fw-bold fs-4 tabular-nums"
-                    style={{ color: selectedMonthRemaining > 0 ? 'var(--brand-maroon)' : 'var(--brand-forest)' }}
+                    style={{ color: 'var(--brand-navy)' }}
                   >
-                    ₹{selectedMonthRemaining}
+                    Optional
                   </div>
-                  <div className="small" style={{ color: 'var(--text-muted)' }}>{MONTHS[viewMonth - 1]} {viewYear}</div>
+                  <div className="small" style={{ color: 'var(--text-muted)' }}>No pending fees • Pay if interested</div>
                 </div>
               </Col>
               <Col xs={6} md={4}>
                 <div className="kpi-card">
                   <div className="small mb-1" style={{ color: 'var(--text-muted)' }}>
-                    <FaHistory className="me-1" style={{ color: 'var(--brand-navy)' }} /> Full Months Cleared
+                    <FaHistory className="me-1" style={{ color: 'var(--brand-navy)' }} /> Months Contributed
                   </div>
-                  <div className="fw-bold fs-4 tabular-nums" style={{ color: 'var(--brand-navy)' }}>{fullPaidCount}</div>
-                  <div className="small tabular-nums" style={{ color: 'var(--text-muted)' }}>{partialCount} partial • ₹{pendingDues} logged pending</div>
+                  <div className="fw-bold fs-4 tabular-nums" style={{ color: 'var(--brand-navy)' }}>{contributedMonthsCount}</div>
+                  <div className="small tabular-nums" style={{ color: 'var(--text-muted)' }}>Self-interest • Voluntary record</div>
                 </div>
               </Col>
             </Row>
@@ -1480,65 +1314,6 @@ export default function MemberDashboard() {
             {!isAdmin && renderTransactionHistoryTable()}
             {!isAdmin && renderMonthlyLedgerTable()}
           </>
-        )}
-
-        {/* Active Section: NOTIFICATIONS */}
-        {activeSection === 'notifications' && (
-          <div className="surface-card mb-4">
-            <div className="ui-table-header">
-              <div className="ui-table-header-title">
-                <span className="ui-table-header-icon" aria-hidden="true">
-                  <FaBell />
-                </span>
-                <span>Weekly Schedule &amp; Payment Alerts</span>
-              </div>
-              <small className="ui-table-header-meta">
-                {MONTHS[currentMonth - 1]} {currentYear} collection window
-              </small>
-            </div>
-            <div className="p-3 p-sm-4">
-            {dueStatus.isFullMonthPaid ? (
-              <Alert variant="success" className="mb-3">
-                All 4 weeks for <strong>{MONTHS[currentMonth - 1]} {currentYear}</strong> (₹{MONTHLY_AMOUNT}) are paid. No action required.
-              </Alert>
-            ) : dueStatus.showTwoDayPendingAlert ? (
-              <Alert variant="danger" className="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span>
-                  <strong>Pending Payment Reminder:</strong> {weekSchedule.currentWeek.label} due ends on {weekSchedule.dueDateLabel}.
-                </span>
-                <Button size="sm" variant="danger" onClick={() => openPayModal(currentMonth, currentYear, weekSchedule.currentWeek.key)}>
-                  Pay ₹{WEEKLY_AMOUNT} Now
-                </Button>
-              </Alert>
-            ) : (
-              <Alert variant="info" className="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span>
-                  <strong>{weekSchedule.currentWeek.label} Open:</strong> Closes on {weekSchedule.dueDateLabel} ({weekSchedule.daysRemaining} days remaining).
-                </span>
-                <Button size="sm" className="btn-academic-gold" onClick={() => openPayModal(currentMonth, currentYear, weekSchedule.currentWeek.key)}>
-                  Pay ₹{WEEKLY_AMOUNT}
-                </Button>
-              </Alert>
-            )}
-
-            <Row className="g-2 mt-2">
-              {WEEKS_LIST.map((w) => {
-                const paid = dueStatus.isFullMonthPaid || Boolean(currentMonthPay?.weeks?.[w.key]);
-                return (
-                  <Col xs={6} md={3} key={w.key}>
-                    <div className="ui-surface-subcard p-3 rounded-3">
-                      <div className="fw-bold small" style={{ color: 'var(--brand-navy)' }}>{w.label}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>₹{w.amount} contribution</div>
-                      <div className="mt-2">
-                        {paid ? <span className="badge-paid">Paid</span> : <span className="badge-pending">Pending</span>}
-                      </div>
-                    </div>
-                  </Col>
-                );
-              })}
-            </Row>
-            </div>
-          </div>
         )}
       </MemberShell>
 

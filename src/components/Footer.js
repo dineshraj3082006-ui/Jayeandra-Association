@@ -56,6 +56,8 @@ export default function Footer() {
             <h5>Quick Links</h5>
             <ul className="list-unstyled mb-0">
               <li className="mb-2"><Link to="/">Home</Link></li>
+              <li className="mb-2"><Link to="/members">Alumni Directory</Link></li>
+              <li className="mb-2"><Link to="/events">Events &amp; Memories</Link></li>
               <li className="mb-2"><Link to="/#about">About</Link></li>
               <li className="mb-2"><Link to="/#contact">Contact</Link></li>
             </ul>

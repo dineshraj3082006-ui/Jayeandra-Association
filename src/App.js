@@ -22,6 +22,7 @@ import MemberProtectedRoute from './components/MemberProtectedRoute';
 
 // Lazy-loaded Member & Admin dashboards backed by shared routeLoaders for prefetching
 const MembersPage = lazy(routeLoaders['/members']);
+const EventsPage = lazy(routeLoaders['/events']);
 const PaymentStatusPage = lazy(routeLoaders['/payment-status']);
 const MemberDashboard = lazy(routeLoaders['/member/dashboard']);
 const Dashboard = lazy(routeLoaders['/admin/dashboard']);
@@ -75,7 +76,7 @@ function RouteMetaHead() {
     return (
       <PageMeta
         title="Jayeandra Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
-        description="Official Alumni Association portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Connect with batches, join as an alumnus, and track ₹25 weekly / ₹100 monthly contributions."
+        description="Official Alumni Association portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Connect with batches, join as an alumnus, and support voluntary welfare initiatives."
         canonicalPath="/"
         noindex={false}
         jsonLd={HOME_JSON_LD}
@@ -88,7 +89,9 @@ function RouteMetaHead() {
     '/member/login': 'Member Login | Jayeandra Association',
     '/member/dashboard': 'Member Dashboard | Jayeandra Association',
     '/members': 'Alumni Directory | Jayeandra Association',
-    '/payment-status': 'Payment Status & Weekly Ledger | Jayeandra Association',
+    '/events': 'Events & Memories | Jayeandra Association',
+    '/memories': 'Events & Memories | Jayeandra Association',
+    '/payment-status': 'Contribution Ledger | Jayeandra Association',
     '/admin/login': 'Administrator Sign In | Jayeandra Association',
     '/admin/dashboard': 'Admin Dashboard | Jayeandra Association',
     '/admin/members': 'Member Management | Jayeandra Association',
@@ -99,12 +102,20 @@ function RouteMetaHead() {
     '/admin/settings': 'Portal & Gateway Settings | Jayeandra Association',
   };
 
+  const isPublicPage = pathname === '/members' || pathname === '/events' || pathname === '/memories';
+
   return (
     <PageMeta
       title={routeTitles[pathname] || 'Jayeandra Association Portal'}
-      description="Authenticated member and administrative portal for Jayeandra Association."
+      description={
+        pathname === '/events' || pathname === '/memories'
+          ? 'Browse previous Jayeandra alumni meet photos, memories, and register teams for upcoming association events.'
+          : pathname === '/members'
+          ? 'Public alumni directory for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.'
+          : 'Authenticated member and administrative portal for Jayeandra Association.'
+      }
       canonicalPath={pathname}
-      noindex={true}
+      noindex={!isPublicPage}
     />
   );
 }
@@ -122,16 +133,11 @@ function App() {
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<HomePage />} />
+            <Route path="/members" element={<MembersPage />} />
+            <Route path="/events" element={<EventsPage />} />
+            <Route path="/memories" element={<Navigate to="/events" replace />} />
 
-            {/* Member-Authenticated Directory & Payment Status */}
-            <Route
-              path="/members"
-              element={
-                <MemberProtectedRoute>
-                  <MembersPage />
-                </MemberProtectedRoute>
-              }
-            />
+            {/* Member-Authenticated Payment Status */}
             <Route
               path="/payment-status"
               element={

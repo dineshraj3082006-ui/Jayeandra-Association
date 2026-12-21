@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Row, Col, Form, InputGroup
+  Row, Col, Form, InputGroup, Button, Alert
 } from 'react-bootstrap';
-import MemberShell from '../member/MemberShell';
-import AdminShell from '../admin/AdminShell';
+import { Link } from 'react-router-dom';
+import PortalOrPublicLayout from '../../components/PortalOrPublicLayout';
 import EmptyState from '../../components/EmptyState';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { useAuth } from '../../contexts/AuthContext';
 import { subscribeToDirectoryMembers } from '../../services/memberService';
-import { FaGraduationCap, FaLayerGroup, FaCalendarAlt, FaBriefcase, FaSearch, FaUsers } from 'react-icons/fa';
+import { FaGraduationCap, FaLayerGroup, FaCalendarAlt, FaBriefcase, FaSearch, FaUsers, FaUserPlus } from 'react-icons/fa';
 import { formatDate } from '../../utils/formatters';
 
 function getInitials(name) {
@@ -30,16 +30,18 @@ const SCHOOL_GROUPS = [
 ];
 
 export default function MembersPage() {
-  const { isAdmin } = useAuth();
+  const { isAuthenticated } = useAuth();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [selectedBatch, setSelectedBatch] = useState('all');
   const [selectedGroup, setSelectedGroup] = useState('all');
 
   useEffect(() => {
-    const unsub = subscribeToDirectoryMembers((data) => {
-      setMembers(data);
+    const unsub = subscribeToDirectoryMembers((data, err) => {
+      setMembers(Array.isArray(data) ? data : []);
+      setLoadError(err || '');
       setLoading(false);
     });
     return unsub;
@@ -69,24 +71,35 @@ export default function MembersPage() {
       );
     });
 
-  const ShellComponent = isAdmin ? AdminShell : MemberShell;
-
   return (
-    <ShellComponent
-      activeKey={isAdmin ? 'members' : 'dir'}
+    <PortalOrPublicLayout
+      memberActiveKey="dir"
+      adminActiveKey="members"
       headerTitle="Alumni Directory"
       headerSubtitle="Connect with enrolled alumni of Sri Jayeandra Saraswathy Vidyaalayaa"
       headerActions={
-        <span
-          className="badge px-3 py-2 rounded-pill fw-semibold tabular-nums"
-          style={{
-            backgroundColor: 'var(--brand-navy)',
-            color: '#FFFFFF',
-            fontSize: '0.82rem',
-          }}
-        >
-          {filtered.length} Alumni Member{filtered.length !== 1 ? 's' : ''}
-        </span>
+        <div className="d-flex align-items-center gap-2 flex-wrap">
+          <span
+            className="badge px-3 py-2 rounded-pill fw-semibold tabular-nums"
+            style={{
+              backgroundColor: 'var(--brand-navy)',
+              color: '#FFFFFF',
+              fontSize: '0.82rem',
+            }}
+          >
+            {filtered.length} Alumni Member{filtered.length !== 1 ? 's' : ''}
+          </span>
+          {!isAuthenticated && (
+            <Button
+              as={Link}
+              to="/member/register"
+              size="sm"
+              className="btn-heritage-maroon py-1 px-3 d-inline-flex align-items-center gap-1"
+            >
+              <FaUserPlus size={12} aria-hidden="true" /> Join Directory
+            </Button>
+          )}
+        </div>
       }
     >
         {/* Filters Card */}
@@ -147,6 +160,15 @@ export default function MembersPage() {
         {/* Member Directory Grid */}
         {loading ? (
           <LoadingSpinner variant="inline" message="Loading alumni directory…" />
+        ) : loadError ? (
+          <Alert variant="warning" className="d-flex align-items-center justify-content-between gap-2 small">
+            <span>{loadError}</span>
+            {!isAuthenticated && (
+              <Button as={Link} to="/member/login" size="sm" variant="outline-dark" className="flex-shrink-0">
+                Sign In
+              </Button>
+            )}
+          </Alert>
         ) : filtered.length === 0 ? (
           <div className="surface-card">
             <EmptyState
@@ -271,6 +293,6 @@ export default function MembersPage() {
             ))}
           </Row>
         )}
-    </ShellComponent>
+    </PortalOrPublicLayout>
   );
 }

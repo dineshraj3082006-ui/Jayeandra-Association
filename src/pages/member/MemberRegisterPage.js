@@ -995,7 +995,7 @@ export default function MemberRegisterPage() {
               </div>
 
               <div className="mt-auto pt-1">
-                {/* Monthly Contribution Notice */}
+                {/* Voluntary Contribution Notice */}
                 <div
                   className="rounded-3 p-3 mb-3 small"
                   style={{
@@ -1004,8 +1004,8 @@ export default function MemberRegisterPage() {
                     color: 'var(--text-primary)',
                   }}
                 >
-                  <strong style={{ color: 'var(--brand-navy)' }}>Monthly Contribution:</strong> ₹100 per member every month
-                  (₹25/week option), audited and dedicated towards alumni welfare initiatives.
+                  <strong style={{ color: 'var(--brand-navy)' }}>Voluntary Contribution (Optional):</strong> Interested alumni
+                  may contribute any amount they wish towards welfare initiatives—100% self-interest with no pending fees or reminders.
                 </div>
 
                 {/* Error Box */}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Row, Col, Form, InputGroup,
-  Badge, Button, Alert
+  Button, Alert
 } from 'react-bootstrap';
 import MemberShell from '../member/MemberShell';
 import AdminShell from '../admin/AdminShell';
@@ -12,19 +12,12 @@ import { useAuth } from '../../contexts/AuthContext';
 import { subscribeToMembers, subscribeToDirectoryMembers } from '../../services/memberService';
 import {
   subscribeToMonthPayments,
-  getPaymentStatusOverview,
-  WEEKS_LIST,
-  MONTHLY_AMOUNT
+  getPaymentStatusOverview
 } from '../../services/paymentService';
 import {
-  evaluateMemberDueStatus,
-  getCurrentWeekSchedule,
-} from '../../services/dueScheduleService';
-import {
   FaSearch, FaCheckCircle,
-  FaClock, FaTimesCircle,
-  FaCalendarAlt, FaInfoCircle, FaQrcode,
-  FaExclamationTriangle, FaBell
+  FaClock,
+  FaCalendarAlt, FaInfoCircle, FaQrcode
 } from 'react-icons/fa';
 import { formatDate, formatINR } from '../../utils/formatters';
 
@@ -122,22 +115,18 @@ export default function PaymentStatusPage() {
 
   const getStatusBucket = (memberId) => {
     if (!isAdmin && overviewData?.restrictedOverview && statusMap[memberId]) {
-      return statusMap[memberId];
+      const s = statusMap[memberId];
+      return s === 'paid' || s === 'partial' ? 'paid' : 'unpaid';
     }
     const p = paymentMap[memberId];
-    if (p && (p.isPaid || p.amount >= MONTHLY_AMOUNT || p.paidWeeksCount === 4)) return 'paid';
-    if (p && (p.isPartial || p.amount > 0)) return 'partial';
+    if (p && (p.isPaid || Number(p.amount || 0) > 0)) return 'paid';
     return 'unpaid';
   };
 
   // Aggregate metrics (uses Aggregate Overview RPC for non-admins, full rows for admins)
-  const fullPaidCount = overviewData?.restrictedOverview
-    ? Number(overviewData.summary?.fullPaidCount || 0)
+  const contributedCount = overviewData?.restrictedOverview
+    ? Number(overviewData.summary?.fullPaidCount || 0) + Number(overviewData.summary?.partialPaidCount || 0)
     : members.filter((m) => getStatusBucket(m.memberId) === 'paid').length;
-
-  const partialPaidCount = overviewData?.restrictedOverview
-    ? Number(overviewData.summary?.partialPaidCount || 0)
-    : members.filter((m) => getStatusBucket(m.memberId) === 'partial').length;
 
   const unpaidCount = overviewData?.restrictedOverview
     ? Number(overviewData.summary?.unpaidCount || 0)
@@ -150,22 +139,12 @@ export default function PaymentStatusPage() {
         return sum + (p ? (p.amount || 0) : 0);
       }, 0);
 
-  const totalTarget = overviewData?.restrictedOverview
-    ? Number(overviewData.summary?.totalTarget || members.length * MONTHLY_AMOUNT)
-    : members.length * MONTHLY_AMOUNT;
-
   // Logged-in member's own status for the selected month
   const myPayment = loggedMember
     ? (overviewData?.restrictedOverview ? overviewData.myPayment : paymentMap[loggedMember.memberId])
     : null;
-  const myIsFullPaid = Boolean(
-    myPayment && (myPayment.isPaid || myPayment.amount >= MONTHLY_AMOUNT || myPayment.paidWeeksCount === 4)
-  );
-  const myAmountPaid = myIsFullPaid ? MONTHLY_AMOUNT : (myPayment?.amount || 0);
-  const myBalanceDue = Math.max(0, MONTHLY_AMOUNT - myAmountPaid);
-  const weekSchedule = getCurrentWeekSchedule();
-  const isViewingCurrentMonth = selectedMonth === weekSchedule.month && selectedYear === weekSchedule.year;
-  const myDueStatus = loggedMember && isViewingCurrentMonth ? evaluateMemberDueStatus(myPayment) : null;
+  const myAmountPaid = Number(myPayment?.amount || (myPayment?.isPaid ? 100 : 0));
+  const myHasContributed = myAmountPaid > 0 || Boolean(myPayment?.isPaid);
 
   // Filtered rows
   const rows = members
@@ -184,17 +163,12 @@ export default function PaymentStatusPage() {
   return (
     <ShellComponent
       activeKey={isAdmin ? 'payments' : 'status'}
-      headerTitle="Payment Status & Weekly Collections"
-      headerSubtitle={`Contribution breakdown for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear} • Weekly ₹25 / Monthly ₹100`}
+      headerTitle="Contribution Ledger"
+      headerSubtitle={`Voluntary member contributions for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear} • 100% self-interest`}
       headerActions={
-        <div className="d-flex align-items-center gap-2 flex-wrap">
-          <span className="badge-partial" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
-            ₹25 / Week (4 Wks)
-          </span>
-          <span className="badge-paid" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
-            ₹100 / Month
-          </span>
-        </div>
+        <span className="badge-paid" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
+          100% Voluntary • Any Amount
+        </span>
       }
     >
         {upiSuccessMsg && (
@@ -204,66 +178,47 @@ export default function PaymentStatusPage() {
           </Alert>
         )}
 
-        {/* ── Logged-In Member Quick UPI Payment Banner ── */}
+        {/* ── Logged-In Member Voluntary Contribution Banner ── */}
         {loggedMember && (
           <div
             className="surface-card p-3 p-sm-4 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
             style={{
-              borderLeft: myIsFullPaid
+              borderLeft: myHasContributed
                 ? '4px solid var(--brand-forest)'
-                : myDueStatus?.showTwoDayPendingAlert
-                  ? '4px solid var(--danger)'
-                  : '4px solid var(--brand-maroon)',
+                : '4px solid var(--brand-gold)',
             }}
           >
             <div>
               <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
                 <span className="fw-bold" style={{ color: 'var(--brand-navy)' }}>
-                  Your {MONTH_NAMES[selectedMonth - 1]} {selectedYear} Status:
+                  Your {MONTH_NAMES[selectedMonth - 1]} {selectedYear} Contribution:
                 </span>
                 <span className="badge tabular-nums" style={{ backgroundColor: 'var(--brand-ivory)', color: 'var(--brand-maroon)', border: '1px solid var(--border-stone)', fontSize: '0.78rem' }}>
                   {loggedMember.memberId}
                 </span>
-                {myIsFullPaid ? (
-                  <span className="badge-paid">✓ Fully Paid (₹100)</span>
-                ) : myAmountPaid > 0 ? (
-                  <span className="badge-partial">Partial: ₹{myAmountPaid} of ₹100</span>
+                {myHasContributed ? (
+                  <span className="badge-paid">✓ Contributed ({formatINR(myAmountPaid)})</span>
                 ) : (
-                  <span className="badge-unpaid">Unpaid (₹0 of ₹100)</span>
-                )}
-                {myDueStatus?.showTwoDayPendingAlert && (
-                  <Badge bg="danger" className="d-inline-flex align-items-center gap-1">
-                    <FaExclamationTriangle size={10} aria-hidden="true" /> Pending: {weekSchedule.currentWeek.label} ends{' '}
-                    {weekSchedule.daysRemaining === 0 ? 'today!' : `in ${weekSchedule.daysRemaining}d`}
-                  </Badge>
-                )}
-                {myDueStatus?.showWeekOpenNotice && (
-                  <span className="badge-pending d-inline-flex align-items-center gap-1">
-                    <FaBell size={10} aria-hidden="true" /> {weekSchedule.currentWeek.label} Open ({weekSchedule.daysRemaining}d left)
-                  </span>
+                  <span className="badge-pending">Voluntary (No Pending Fee)</span>
                 )}
               </div>
               <div className="small text-muted">
-                {myIsFullPaid
-                  ? 'Thank you. Your contribution for this month is completely cleared.'
-                  : myDueStatus?.showTwoDayPendingAlert
-                    ? `Reminder: ${weekSchedule.currentWeek.label} due ends on ${weekSchedule.dueDateLabel}. Please clear ₹25 (${weekSchedule.currentWeek.label}) or ₹${myBalanceDue} online.`
-                    : `Pay weekly (₹25/wk) or clear the full ₹${myBalanceDue} balance online — updates automatically to Paid.`}
+                {myHasContributed
+                  ? 'Thank you for your voluntary support! Interested members may contribute any additional amount anytime.'
+                  : 'Contributions are 100% self-interest — interested members can contribute any amount online anytime.'}
               </div>
             </div>
 
-            {!myIsFullPaid && (
-              <Button
-                className="btn-heritage-maroon px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0"
-                onClick={() => setShowPayModal(true)}
-              >
-                <FaQrcode aria-hidden="true" /> Pay Now (₹{myBalanceDue})
-              </Button>
-            )}
+            <Button
+              className="btn-heritage-maroon px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0"
+              onClick={() => setShowPayModal(true)}
+            >
+              <FaQrcode aria-hidden="true" /> {myHasContributed ? 'Contribute More' : 'Contribute Online'}
+            </Button>
           </div>
         )}
 
-        {/* ── Rule & Weekly Window Callout ── */}
+        {/* ── Voluntary Contribution Callout ── */}
         <div
           className="ui-surface-subcard p-3 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2"
           style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}
@@ -271,18 +226,9 @@ export default function PaymentStatusPage() {
           <div className="d-flex align-items-start gap-2">
             <FaInfoCircle className="flex-shrink-0 mt-1" size={16} style={{ color: 'var(--brand-navy)' }} aria-hidden="true" />
             <div>
-              <strong style={{ color: 'var(--brand-navy)' }}>Payment Policy:</strong> When a member pays the full monthly contribution (<strong>₹100</strong> directly), all 4 weeks (Week 1 to Week 4) are marked as <strong>Paid</strong>. Members paying weekly (<strong>₹25/week</strong>) have their paid and unpaid weeks displayed individually.
+              <strong style={{ color: 'var(--brand-navy)' }}>Voluntary Support Policy:</strong> Alumni contributions are strictly self-interest based with no weekly schedules, fixed targets, or due reminders. Only interested members contribute what they wish.
             </div>
           </div>
-          {isViewingCurrentMonth && (
-            <span
-              className={weekSchedule.isEndingSoon ? 'badge-unpaid flex-shrink-0' : 'badge-partial flex-shrink-0'}
-              style={{ fontSize: '0.76rem', padding: '6px 10px' }}
-            >
-              {weekSchedule.currentWeek.label} ({weekSchedule.currentWeek.rangeLabel}) •{' '}
-              {weekSchedule.daysRemaining === 0 ? 'Ends Today' : `${weekSchedule.daysRemaining}d left`}
-            </span>
-          )}
         </div>
 
         {/* ── Filters Card ── */}
@@ -325,23 +271,22 @@ export default function PaymentStatusPage() {
               </Form.Select>
             </Col>
             <Col xs={12} md={3}>
-              <Form.Label htmlFor="ps-status" className="fw-semibold small">Status Filter</Form.Label>
+              <Form.Label htmlFor="ps-status" className="fw-semibold small">Filter</Form.Label>
               <Form.Select
                 id="ps-status"
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
               >
                 <option value="all">All ({members.length})</option>
-                <option value="paid">Fully Paid ₹100 ({fullPaidCount})</option>
-                <option value="partial">Weekly / Partial ({partialPaidCount})</option>
-                <option value="unpaid">Unpaid ({unpaidCount})</option>
+                <option value="paid">Contributed ({contributedCount})</option>
+                <option value="unpaid">Optional / Not Sent ({unpaidCount})</option>
               </Form.Select>
             </Col>
           </Row>
         </div>
 
-        {/* ── Summary Cards (Balanced 5-grid) ── */}
-        <Row className="row-cols-2 row-cols-md-3 row-cols-xl-5 g-2 g-sm-3 mb-4">
+        {/* ── Summary Cards (Balanced 4-grid) ── */}
+        <Row className="row-cols-2 row-cols-md-4 g-2 g-sm-3 mb-4">
           <Col>
             <div className="kpi-card text-center p-3">
               <div className="fw-bold fs-4 mb-1" style={{ color: 'var(--brand-navy)' }}>{members.length}</div>
@@ -350,29 +295,23 @@ export default function PaymentStatusPage() {
           </Col>
           <Col>
             <div className="kpi-card text-center p-3">
-              <div className="fw-bold fs-4 mb-1" style={{ color: 'var(--brand-forest)' }}>{fullPaidCount}</div>
-              <div className="small fw-semibold text-muted" style={{ fontSize: '0.78rem' }}>Fully Paid (₹100)</div>
+              <div className="fw-bold fs-4 mb-1" style={{ color: 'var(--brand-forest)' }}>{contributedCount}</div>
+              <div className="small fw-semibold text-muted" style={{ fontSize: '0.78rem' }}>Contributed</div>
             </div>
           </Col>
           <Col>
             <div className="kpi-card text-center p-3">
-              <div className="fw-bold fs-4 mb-1" style={{ color: 'var(--warning)' }}>{partialPaidCount}</div>
-              <div className="small fw-semibold text-muted" style={{ fontSize: '0.78rem' }}>Weekly / Partial</div>
+              <div className="fw-bold fs-4 mb-1" style={{ color: 'var(--text-muted)' }}>{unpaidCount}</div>
+              <div className="small fw-semibold text-muted" style={{ fontSize: '0.78rem' }}>Not Contributed</div>
             </div>
           </Col>
           <Col>
-            <div className="kpi-card text-center p-3">
-              <div className="fw-bold fs-4 mb-1" style={{ color: 'var(--danger)' }}>{unpaidCount}</div>
-              <div className="small fw-semibold text-muted" style={{ fontSize: '0.78rem' }}>Unpaid Members</div>
-            </div>
-          </Col>
-          <Col xs={12}>
             <div className="kpi-card text-center p-3">
               <div className="fw-bold fs-4 mb-1 tabular-nums" style={{ color: 'var(--brand-navy)' }}>
-                {formatINR(totalCollected)} <span className="small text-muted fw-normal">of {formatINR(totalTarget)}</span>
+                {formatINR(totalCollected)}
               </div>
               <div className="small fw-semibold text-muted" style={{ fontSize: '0.78rem' }}>
-                Collected ({totalTarget > 0 ? Math.round((totalCollected / totalTarget) * 100) : 0}% of target)
+                Total Collected ({contributedCount} contributor{contributedCount === 1 ? '' : 's'})
               </div>
             </div>
           </Col>
@@ -388,7 +327,7 @@ export default function PaymentStatusPage() {
                 <span className="ui-table-header-icon" aria-hidden="true">
                   <FaCalendarAlt />
                 </span>
-                <span>Payment Ledger — {MONTH_NAMES[selectedMonth - 1]} {selectedYear}</span>
+                <span>Contribution Ledger — {MONTH_NAMES[selectedMonth - 1]} {selectedYear}</span>
               </div>
               <small className="ui-table-header-meta">Showing {rows.length} of {members.length} members</small>
             </div>
@@ -396,7 +335,7 @@ export default function PaymentStatusPage() {
               <EmptyState
                 icon={<FaCalendarAlt size={22} />}
                 title="No Matching Records"
-                description="No members match the selected month or status filters."
+                description="No members match the selected month or filters."
               />
             ) : (
               <>
@@ -407,17 +346,11 @@ export default function PaymentStatusPage() {
                     const canViewRowFinancials = isAdmin || isOwnRow;
                     const payment = canViewRowFinancials ? (isOwnRow && myPayment ? myPayment : paymentMap[member.memberId]) : null;
                     const bucket = canViewRowFinancials
-                      ? (payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4)
-                          ? 'paid'
-                          : payment && (payment.isPartial || payment.amount > 0)
-                          ? 'partial'
-                          : 'unpaid')
+                      ? (payment && (payment.isPaid || Number(payment.amount || 0) > 0) ? 'paid' : 'unpaid')
                       : getStatusBucket(member.memberId);
 
-                    const isFullPaid = bucket === 'paid';
-                    const isPartial = bucket === 'partial';
-                    const paidWeeksCount = isFullPaid ? 4 : (payment?.paidWeeksCount || 0);
-                    const amountPaid = isFullPaid ? 100 : (payment?.amount || 0);
+                    const hasContributed = bucket === 'paid';
+                    const amountPaid = Number(payment?.amount || (payment?.isPaid ? 100 : 0));
 
                     return (
                       <div
@@ -446,35 +379,33 @@ export default function PaymentStatusPage() {
                             )}
                           </div>
                           <div>
-                            {isFullPaid ? (
-                              <span className="badge-paid" style={{ fontSize: '0.72rem' }}>Paid</span>
-                            ) : isPartial ? (
-                              <span className="badge-partial" style={{ fontSize: '0.72rem' }}>Partial</span>
+                            {hasContributed ? (
+                              <span className="badge-paid" style={{ fontSize: '0.72rem' }}>Contributed</span>
                             ) : (
-                              <span className="badge-unpaid" style={{ fontSize: '0.72rem' }}>Unpaid</span>
+                              <span className="badge-pending" style={{ fontSize: '0.72rem' }}>Voluntary</span>
                             )}
                           </div>
                         </div>
 
                         {canViewRowFinancials ? (
-                          <div className="d-flex justify-content-between align-items-center small text-muted mb-2 flex-wrap gap-2">
+                          <div className="d-flex justify-content-between align-items-center small text-muted mb-1 flex-wrap gap-2">
                             <span>
-                              Paid: <strong style={{ color: 'var(--brand-navy)' }}>{formatINR(amountPaid)}</strong> of {formatINR(MONTHLY_AMOUNT)} ({paidWeeksCount}/4 wks)
+                              Amount Paid: <strong style={{ color: 'var(--brand-navy)' }}>{formatINR(amountPaid)}</strong>
                             </span>
-                            {isOwnRow && !isFullPaid && (
+                            {isOwnRow && (
                               <Button
                                 size="sm"
                                 className="btn-heritage-maroon py-1 px-3"
                                 style={{ minHeight: 38 }}
                                 onClick={() => setShowPayModal(true)}
                               >
-                                <FaQrcode className="me-1" aria-hidden="true" /> Pay Now
+                                <FaQrcode className="me-1" aria-hidden="true" /> {hasContributed ? 'Contribute More' : 'Contribute'}
                               </Button>
                             )}
                           </div>
                         ) : (
                           <div className="small text-muted">
-                            {isFullPaid ? 'Monthly contribution cleared' : isPartial ? 'Weekly installments active' : 'Contribution pending'}
+                            {hasContributed ? 'Voluntary contribution recorded' : 'Voluntary — optional'}
                           </div>
                         )}
                       </div>
@@ -489,18 +420,17 @@ export default function PaymentStatusPage() {
                   <tr>
                     <th style={{ width: 44 }} className="text-center">#</th>
                     <th style={{ minWidth: 110 }}>Member ID</th>
-                    <th style={{ minWidth: 170 }}>Name &amp; Batch</th>
-                    <th style={{ minWidth: 260 }}>Weekly Breakdown (₹25/Wk)</th>
-                    <th style={{ minWidth: 110 }}>Amount Paid</th>
-                    <th className="text-center" style={{ minWidth: 130 }}>Month Status</th>
-                    <th style={{ minWidth: 110 }}>Paid On</th>
+                    <th style={{ minWidth: 180 }}>Name &amp; Batch</th>
+                    <th style={{ minWidth: 140 }}>Amount Paid</th>
+                    <th className="text-center" style={{ minWidth: 140 }}>Contribution</th>
+                    <th style={{ minWidth: 120 }}>Paid On</th>
                     {loggedMember && <th className="text-center">Action</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.length === 0 ? (
                     <tr>
-                      <td colSpan={loggedMember ? 8 : 7} className="text-center py-5 text-muted">
+                      <td colSpan={loggedMember ? 7 : 6} className="text-center py-5 text-muted">
                         No members found matching the selected filters.
                       </td>
                     </tr>
@@ -510,17 +440,11 @@ export default function PaymentStatusPage() {
                       const canViewRowFinancials = isAdmin || isOwnRow;
                       const payment = canViewRowFinancials ? (isOwnRow && myPayment ? myPayment : paymentMap[member.memberId]) : null;
                       const bucket = canViewRowFinancials
-                        ? (payment && (payment.isPaid || payment.amount >= MONTHLY_AMOUNT || payment.paidWeeksCount === 4)
-                            ? 'paid'
-                            : payment && (payment.isPartial || payment.amount > 0)
-                            ? 'partial'
-                            : 'unpaid')
+                        ? (payment && (payment.isPaid || Number(payment.amount || 0) > 0) ? 'paid' : 'unpaid')
                         : getStatusBucket(member.memberId);
 
-                      const isFullPaid = bucket === 'paid';
-                      const isPartial = bucket === 'partial';
-                      const paidWeeksCount = isFullPaid ? 4 : (payment?.paidWeeksCount || 0);
-                      const amountPaid = isFullPaid ? 100 : (payment?.amount || 0);
+                      const hasContributed = bucket === 'paid';
+                      const amountPaid = Number(payment?.amount || (payment?.isPaid ? 100 : 0));
 
                       return (
                         <tr
@@ -561,80 +485,26 @@ export default function PaymentStatusPage() {
                             </div>
                           </td>
 
-                          {/* ── Weekly Breakdown Column ── */}
-                          <td>
-                            {!canViewRowFinancials ? (
-                              <span className="text-muted small">
-                                {isFullPaid ? 'Full Month Cleared' : isPartial ? 'Weekly Installments Active' : 'Pending'}
-                              </span>
-                            ) : isFullPaid ? (
-                              <div className="weekly-chip-list">
-                                {WEEKS_LIST.map((w) => (
-                                  <span
-                                    key={w.key}
-                                    className="weekly-chip weekly-chip--paid"
-                                    title="Paid as part of direct ₹100 monthly contribution"
-                                  >
-                                    <FaCheckCircle size={10} aria-hidden="true" /> {w.label}: Paid (₹25)
-                                  </span>
-                                ))}
-                              </div>
-                            ) : (
-                              <div className="weekly-chip-list">
-                                {WEEKS_LIST.map((w) => {
-                                  const isWeekPaid = Boolean(payment?.weeks?.[w.key]);
-                                  return isWeekPaid ? (
-                                    <span
-                                      key={w.key}
-                                      className="weekly-chip weekly-chip--paid"
-                                    >
-                                      <FaCheckCircle size={10} aria-hidden="true" /> {w.label}: Paid (₹25)
-                                    </span>
-                                  ) : (
-                                    <span
-                                      key={w.key}
-                                      className="weekly-chip weekly-chip--pending"
-                                    >
-                                      <FaTimesCircle size={10} aria-hidden="true" /> {w.label}: Unpaid
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </td>
-
                           {/* ── Amount Paid ── */}
                           <td style={{ whiteSpace: 'nowrap' }}>
                             {!canViewRowFinancials ? (
                               <span className="text-muted small">Private</span>
                             ) : (
-                              <>
-                                <span className="fw-bold tabular-nums" style={{ color: isFullPaid ? 'var(--brand-forest)' : isPartial ? 'var(--warning)' : 'var(--text-muted)' }}>
-                                  {formatINR(amountPaid)}
-                                </span>
-                                <span className="text-muted small"> of {formatINR(MONTHLY_AMOUNT)}</span>
-                                {isPartial && (
-                                  <div className="text-muted" style={{ fontSize: '0.72rem' }}>
-                                    {paidWeeksCount}/4 wks cleared
-                                  </div>
-                                )}
-                              </>
+                              <span className="fw-bold tabular-nums" style={{ color: hasContributed ? 'var(--brand-forest)' : 'var(--text-muted)' }}>
+                                {formatINR(amountPaid)}
+                              </span>
                             )}
                           </td>
 
-                          {/* ── Overall Status Badge ── */}
+                          {/* ── Contribution Status Badge ── */}
                           <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
-                            {isFullPaid ? (
+                            {hasContributed ? (
                               <span className="badge-paid">
-                                <FaCheckCircle size={11} aria-hidden="true" /> Paid{canViewRowFinancials ? ' (₹100)' : ''}
-                              </span>
-                            ) : isPartial ? (
-                              <span className="badge-partial">
-                                <FaClock size={11} aria-hidden="true" /> Partial{canViewRowFinancials ? ` (${paidWeeksCount}/4 Wks)` : ''}
+                                <FaCheckCircle size={11} aria-hidden="true" /> Contributed
                               </span>
                             ) : (
-                              <span className="badge-unpaid">
-                                <FaTimesCircle size={11} aria-hidden="true" /> Unpaid
+                              <span className="badge-pending">
+                                <FaClock size={11} aria-hidden="true" /> Voluntary
                               </span>
                             )}
                           </td>
@@ -652,18 +522,14 @@ export default function PaymentStatusPage() {
                           {loggedMember && (
                             <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
                               {isOwnRow ? (
-                                isFullPaid ? (
-                                  <span className="small fw-semibold" style={{ color: 'var(--brand-forest)' }}>Cleared</span>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    className="btn-heritage-maroon py-1 px-2 d-inline-flex align-items-center gap-1"
-                                    style={{ minHeight: 34, fontSize: '0.78rem' }}
-                                    onClick={() => setShowPayModal(true)}
-                                  >
-                                    <FaQrcode size={11} aria-hidden="true" /> Pay Now
-                                  </Button>
-                                )
+                                <Button
+                                  size="sm"
+                                  className="btn-heritage-maroon py-1 px-2 d-inline-flex align-items-center gap-1"
+                                  style={{ minHeight: 34, fontSize: '0.78rem' }}
+                                  onClick={() => setShowPayModal(true)}
+                                >
+                                  <FaQrcode size={11} aria-hidden="true" /> {hasContributed ? 'Contribute More' : 'Contribute'}
+                                </Button>
                               ) : (
                                 <span className="text-muted small">—</span>
                               )}

@@ -7,6 +7,7 @@ let transactionsTableUnavailable = false;
 
 export const MONTHLY_AMOUNT = 100;
 export const WEEKLY_AMOUNT = 25;
+export const MAX_VOLUNTARY_AMOUNT = 100000;
 export const WEEKS_LIST = [
   { key: 'w1', label: 'Week 1', amount: 25 },
   { key: 'w2', label: 'Week 2', amount: 25 },
@@ -17,34 +18,19 @@ export const WEEKS_LIST = [
 export function toAppPayment(row) {
   if (!row) return null;
 
-  const isPaid = Boolean(row.is_paid);
-  const rawAmount = row.amount !== undefined && row.amount !== null ? Number(row.amount) : (isPaid ? MONTHLY_AMOUNT : 0);
-
-  // 1. Resolve weekly breakdown
-  let weeks = { w1: false, w2: false, w3: false, w4: false };
-
-  if (row.weeks && typeof row.weeks === 'object') {
-    weeks = {
-      w1: Boolean(row.weeks.w1),
-      w2: Boolean(row.weeks.w2),
-      w3: Boolean(row.weeks.w3),
-      w4: Boolean(row.weeks.w4),
-    };
-  } else if (isPaid || rawAmount >= 100) {
-    // If totally paid 100 directly, all weeks in that month are paid
-    weeks = { w1: true, w2: true, w3: true, w4: true };
-  } else if (rawAmount >= 75) {
-    weeks = { w1: true, w2: true, w3: true, w4: false };
-  } else if (rawAmount >= 50) {
-    weeks = { w1: true, w2: true, w3: false, w4: false };
-  } else if (rawAmount >= 25) {
-    weeks = { w1: true, w2: false, w3: false, w4: false };
-  }
-
+  const hasFlagPaid = Boolean(row.is_paid);
+  const rawAmount = row.amount !== undefined && row.amount !== null ? Number(row.amount) : (hasFlagPaid ? MONTHLY_AMOUNT : 0);
+  const weeks = row.weeks && typeof row.weeks === 'object'
+    ? {
+        w1: Boolean(row.weeks.w1),
+        w2: Boolean(row.weeks.w2),
+        w3: Boolean(row.weeks.w3),
+        w4: Boolean(row.weeks.w4),
+      }
+    : { w1: false, w2: false, w3: false, w4: false };
   const paidWeeksCount = [weeks.w1, weeks.w2, weeks.w3, weeks.w4].filter(Boolean).length;
-  const isFullMonthPaid = isPaid || paidWeeksCount === 4 || rawAmount >= 100;
-  const isPartial = paidWeeksCount > 0 && paidWeeksCount < 4;
-  const finalAmount = rawAmount > 0 ? rawAmount : (paidWeeksCount * WEEKLY_AMOUNT);
+  const finalAmount = rawAmount > 0 ? rawAmount : (hasFlagPaid ? MONTHLY_AMOUNT : paidWeeksCount * WEEKLY_AMOUNT);
+  const isPaid = hasFlagPaid || finalAmount > 0;
 
   return {
     id: row.id,
@@ -52,8 +38,8 @@ export function toAppPayment(row) {
     memberName: row.member_name,
     month: row.month,
     year: row.year,
-    isPaid: isFullMonthPaid,
-    isPartial,
+    isPaid,
+    isPartial: false,
     paidWeeksCount,
     weeks,
     paidDate: row.paid_date,
@@ -108,7 +94,35 @@ async function safeSavePayment(payload, existingId = null) {
   throw new Error('Failed to save payment record after schema fallbacks.');
 }
 
-// ── Mark Full Month Paid (₹100 directly -> all 4 weeks paid) ─────────────────
+// ── Record any voluntary cash contribution amount (add or set) ─────────────────
+export async function recordVoluntaryContribution(memberId, memberName, month, year, amountInr, mode = 'add') {
+  const cleanAmount = Math.round(Number(amountInr || 0));
+  if (!Number.isFinite(cleanAmount) || cleanAmount < 0 || cleanAmount > MAX_VOLUNTARY_AMOUNT) {
+    throw new Error(`Please enter a valid contribution amount between ₹0 and ₹${MAX_VOLUNTARY_AMOUNT.toLocaleString()}.`);
+  }
+
+  const existing = await findPaymentDoc(memberId, month, year);
+  const currentTotal = Number(existing?.amount || 0);
+  const nextTotal = mode === 'set' ? cleanAmount : currentTotal + cleanAmount;
+  const hasPaid = nextTotal > 0;
+  const nowIso = new Date().toISOString();
+
+  const payload = {
+    member_id: memberId,
+    member_name: memberName,
+    month,
+    year,
+    is_paid: hasPaid,
+    paid_date: hasPaid ? (existing?.paidDate || nowIso) : null,
+    amount: nextTotal,
+    weeks: { w1: hasPaid, w2: hasPaid, w3: hasPaid, w4: hasPaid },
+    payment_method: hasPaid ? (existing?.paymentMethod || 'manual') : 'manual',
+  };
+
+  return safeSavePayment(payload, existing?.id);
+}
+
+// ── Mark Full Month Paid (₹100 directly) ─────────────────────────────────────
 export async function markPaid(memberId, memberName, month, year) {
   const existing = await findPaymentDoc(memberId, month, year);
   const now = new Date().toISOString();

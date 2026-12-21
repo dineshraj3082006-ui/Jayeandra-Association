@@ -8,9 +8,9 @@ import {
   FaUserGraduate,
   FaCreditCard,
   FaHistory,
-  FaBell,
   FaUsers,
   FaCalendarCheck,
+  FaImages,
 } from 'react-icons/fa';
 
 /**
@@ -99,20 +99,18 @@ export default function MemberShell({
       badgeBg: 'info',
     },
     {
-      key: 'notifications',
-      group: 'Member Portal',
-      label: 'Notifications',
-      icon: <FaBell />,
-      badge: badges.notifications ?? null,
-      badgeBg: badges.notificationUrgent ? 'danger' : 'warning',
-      badgeText: badges.notificationUrgent ? 'white' : 'dark',
-    },
-    {
       key: 'dir',
       group: 'Association',
       label: 'Alumni Directory',
       icon: <FaUsers />,
       to: '/members',
+    },
+    {
+      key: 'events',
+      group: 'Association',
+      label: 'Events & Memories',
+      icon: <FaImages />,
+      to: '/events',
     },
     {
       key: 'status',

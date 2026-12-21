@@ -1,17 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Row, Col, Form, Button, Badge, Alert, Spinner } from 'react-bootstrap';
+import { Row, Col, Form, Button, Badge, Alert, Spinner, Table } from 'react-bootstrap';
 import {
   fetchEvents,
   createEvent,
   updateEvent,
   deleteEvent,
+  fetchAdminRegistrations,
+  deleteAdminRegistration,
   compressEventImageFile,
 } from '../services/communityService';
 import { formatDate } from '../utils/formatters';
 import {
   FaCamera, FaUpload, FaLink, FaStar, FaRegStar,
   FaTrash, FaCalendarAlt, FaMapMarkerAlt, FaCheckCircle,
-  FaExclamationTriangle, FaTimes
+  FaExclamationTriangle, FaTimes, FaUsers, FaTrophy
 } from 'react-icons/fa';
 
 export default function AdminEventManager() {
@@ -22,6 +24,7 @@ export default function AdminEventManager() {
   const [migrationRequired, setMigrationRequired] = useState(false);
 
   const [sourceMode, setSourceMode] = useState('upload');
+  const [category, setCategory] = useState('memory');
   const [title, setTitle] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [location, setLocation] = useState('');
@@ -30,6 +33,13 @@ export default function AdminEventManager() {
   const [imageDataUrl, setImageDataUrl] = useState('');
   const [fileName, setFileName] = useState('');
   const [isFeatured, setIsFeatured] = useState(true);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
+  const [maxTeamSize, setMaxTeamSize] = useState(5);
+  const [registrationDeadline, setRegistrationDeadline] = useState('');
+
+  const [registrations, setRegistrations] = useState([]);
+  const [regLoading, setRegLoading] = useState(false);
+  const [selectedEventFilter, setSelectedEventFilter] = useState('all');
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -54,8 +64,21 @@ export default function AdminEventManager() {
     }
   }
 
+  async function loadRegistrations() {
+    setRegLoading(true);
+    try {
+      const list = await fetchAdminRegistrations();
+      setRegistrations(list);
+    } catch {
+      setRegistrations([]);
+    } finally {
+      setRegLoading(false);
+    }
+  }
+
   useEffect(() => {
     loadEvents();
+    loadRegistrations();
   }, []);
 
   async function handleFileSelect(e) {
@@ -112,6 +135,10 @@ export default function AdminEventManager() {
         imageDataUrl: sourceMode === 'upload' ? imageDataUrl : undefined,
         imageUrl: sourceMode === 'url' ? imageUrl.trim() : undefined,
         isFeatured,
+        category,
+        registrationOpen: category === 'event' ? registrationOpen : false,
+        maxTeamSize: Number(maxTeamSize || 5),
+        registrationDeadline: category === 'event' ? (registrationDeadline || null) : null,
       });
 
       setEvents((prev) => {
@@ -128,8 +155,11 @@ export default function AdminEventManager() {
       setImageUrl('');
       clearSelectedFile();
       setIsFeatured(false);
+      setRegistrationOpen(false);
+      setMaxTeamSize(5);
+      setRegistrationDeadline('');
       setMigrationRequired(false);
-      setSuccessMsg(`"${created.title}" is now published on the Member Dashboard.`);
+      setSuccessMsg(`"${created.title}" is now published on the Events & Memories page and Member Dashboard.`);
     } catch (err) {
       if (err.code === 'MIGRATION_REQUIRED') {
         setMigrationRequired(true);
@@ -161,6 +191,41 @@ export default function AdminEventManager() {
       );
     } catch (err) {
       setFormError(err.message || 'Could not update spotlight status.');
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  async function handleToggleRegistration(eventItem) {
+    setBusyId(eventItem.id);
+    setFormError('');
+    setSuccessMsg('');
+    try {
+      const updated = await updateEvent(eventItem.id, {
+        category: 'event',
+        registrationOpen: !eventItem.registrationOpen,
+      });
+      setEvents((prev) => prev.map((ev) => (ev.id === updated.id ? { ...ev, ...updated } : ev)));
+      setSuccessMsg(
+        updated.registrationOpen
+          ? `Team registration opened for "${updated.title}".`
+          : `Team registration closed for "${updated.title}".`
+      );
+    } catch (err) {
+      setFormError(err.message || 'Could not toggle team registration.');
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  async function handleDeleteRegistration(regId) {
+    setBusyId(regId);
+    try {
+      await deleteAdminRegistration(regId);
+      setRegistrations((prev) => prev.filter((r) => r.id !== regId));
+      setSuccessMsg('Team registration removed.');
+    } catch (err) {
+      setFormError(err.message || 'Could not delete registration.');
     } finally {
       setBusyId('');
     }
@@ -205,7 +270,8 @@ export default function AdminEventManager() {
           <FaExclamationTriangle className="mt-1 flex-shrink-0" />
           <div className="small">
             <strong>Database migration pending:</strong> Apply{' '}
-            <code>supabase/migrations/20261220140000_events_and_group_chat.sql</code> in Supabase SQL Editor to enable durable event photo uploads and alumni group chat.
+            <code>supabase/migrations/20261220210000_public_directory_and_events_registration.sql</code> (and{' '}
+            <code>20261220140000_events_and_group_chat.sql</code>) in Supabase SQL Editor to enable public events, team registration, and uploads.
           </div>
         </Alert>
       )}
@@ -231,10 +297,37 @@ export default function AdminEventManager() {
             style={{ background: 'var(--bg-surface-subtle)', border: '1px solid var(--border-stone)' }}
           >
             <h6 className="fw-bold mb-3" style={{ color: 'var(--brand-navy)' }}>
-              Add New Event Photo
+              Add New Event or Alumni Memory
             </h6>
 
             <Form onSubmit={handleSubmit}>
+              <div className="d-flex gap-2 mb-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={category === 'memory' ? 'dark' : 'outline-secondary'}
+                  className="flex-fill d-inline-flex align-items-center justify-content-center gap-1"
+                  onClick={() => {
+                    setCategory('memory');
+                    setRegistrationOpen(false);
+                  }}
+                >
+                  <FaCamera size={12} /> Past Memory
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={category === 'event' ? 'dark' : 'outline-secondary'}
+                  className="flex-fill d-inline-flex align-items-center justify-content-center gap-1"
+                  onClick={() => {
+                    setCategory('event');
+                    setRegistrationOpen(true);
+                  }}
+                >
+                  <FaTrophy size={12} /> Upcoming Event
+                </Button>
+              </div>
+
               <div className="d-flex gap-2 mb-3">
                 <Button
                   type="button"
@@ -361,11 +454,48 @@ export default function AdminEventManager() {
               <Form.Check
                 type="checkbox"
                 id="feature-spotlight-check"
-                className="mb-3 small fw-semibold"
+                className="mb-2 small fw-semibold"
                 label="Feature as primary Spotlight on Member Dashboard"
                 checked={isFeatured}
                 onChange={(e) => setIsFeatured(e.target.checked)}
               />
+
+              {category === 'event' && (
+                <div className="p-2 rounded-3 mb-3" style={{ background: '#FFFFFF', border: '1px solid var(--border-stone)' }}>
+                  <Form.Check
+                    type="checkbox"
+                    id="open-team-reg-check"
+                    className="mb-2 small fw-semibold"
+                    label="Allow Alumni Teams to Register Online"
+                    checked={registrationOpen}
+                    onChange={(e) => setRegistrationOpen(e.target.checked)}
+                  />
+                  {registrationOpen && (
+                    <Row className="g-2">
+                      <Col xs={6}>
+                        <Form.Label className="small fw-semibold mb-1">Max Team Size</Form.Label>
+                        <Form.Control
+                          type="number"
+                          size="sm"
+                          min={1}
+                          max={50}
+                          value={maxTeamSize}
+                          onChange={(e) => setMaxTeamSize(e.target.value)}
+                        />
+                      </Col>
+                      <Col xs={6}>
+                        <Form.Label className="small fw-semibold mb-1">Reg. Deadline</Form.Label>
+                        <Form.Control
+                          type="date"
+                          size="sm"
+                          value={registrationDeadline}
+                          onChange={(e) => setRegistrationDeadline(e.target.value)}
+                        />
+                      </Col>
+                    </Row>
+                  )}
+                </div>
+              )}
 
               <Button
                 type="submit"
@@ -468,7 +598,17 @@ export default function AdminEventManager() {
                         </p>
                       )}
 
-                      <div className="d-flex align-items-center gap-2 mt-auto pt-2 border-top">
+                      <div className="d-flex flex-wrap gap-1 mb-2">
+                        <Badge bg={ev.category === 'event' ? 'primary' : 'secondary'} style={{ fontSize: '0.68rem' }}>
+                          {ev.category === 'event' ? 'Event' : 'Memory'}
+                        </Badge>
+                        {ev.registrationOpen && (
+                          <Badge bg="success" style={{ fontSize: '0.68rem' }}>
+                            Teams Open ({ev.teamCount || 0})
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="d-flex align-items-center gap-2 mt-auto pt-2 border-top flex-wrap">
                         <Button
                           size="sm"
                           variant={ev.isFeatured ? 'warning' : 'outline-secondary'}
@@ -479,6 +619,16 @@ export default function AdminEventManager() {
                         >
                           {ev.isFeatured ? <FaStar size={11} /> : <FaRegStar size={11} />}
                           {ev.isFeatured ? 'Spotlighted' : 'Set Spotlight'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={ev.registrationOpen ? 'outline-success' : 'outline-dark'}
+                          style={{ fontSize: '0.74rem' }}
+                          disabled={busyId === ev.id}
+                          onClick={() => handleToggleRegistration(ev)}
+                          title="Toggle team registration"
+                        >
+                          {ev.registrationOpen ? 'Close Teams' : 'Open Teams'}
                         </Button>
 
                         {confirmDeleteId === ev.id ? (
@@ -521,6 +671,97 @@ export default function AdminEventManager() {
           )}
         </Col>
       </Row>
+
+      {/* ── Registered Event Teams Roster (Admin Management) ────────────── */}
+      <div className="mt-4 pt-4 border-top">
+        <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3">
+          <div>
+            <h6 className="fw-bold mb-0 d-inline-flex align-items-center gap-2" style={{ color: 'var(--brand-navy)' }}>
+              <FaUsers style={{ color: 'var(--brand-maroon)' }} /> Registered Event Teams ({registrations.length})
+            </h6>
+            <p className="small mb-0 text-muted">
+              Teams registered through the public Events &amp; Memories portal.
+            </p>
+          </div>
+          <div className="d-flex align-items-center gap-2">
+            <Form.Select
+              size="sm"
+              aria-label="Filter registrations by event"
+              value={selectedEventFilter}
+              onChange={(e) => setSelectedEventFilter(e.target.value)}
+              style={{ minWidth: 200 }}
+            >
+              <option value="all">All Events</option>
+              {events.map((ev) => (
+                <option key={ev.id} value={ev.id}>{ev.title}</option>
+              ))}
+            </Form.Select>
+            <Button size="sm" variant="outline-dark" onClick={loadRegistrations} disabled={regLoading}>
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        {regLoading ? (
+          <div className="small text-muted py-3">Loading registered teams…</div>
+        ) : registrations.length === 0 ? (
+          <div className="small text-muted p-3 rounded-3" style={{ background: 'var(--bg-surface-subtle)', border: '1px dashed var(--border-stone)' }}>
+            No teams have registered yet.
+          </div>
+        ) : (
+          <div className="table-responsive">
+            <Table hover size="sm" className="align-middle mb-0 small">
+              <thead>
+                <tr>
+                  <th>Team</th>
+                  <th>Event</th>
+                  <th>Captain &amp; Contact</th>
+                  <th>Size</th>
+                  <th>Members / Notes</th>
+                  <th className="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {registrations
+                  .filter((r) => selectedEventFilter === 'all' || r.eventId === selectedEventFilter)
+                  .map((r) => {
+                    const evTitle = events.find((e) => e.id === r.eventId)?.title || 'Event';
+                    return (
+                      <tr key={r.id}>
+                        <td>
+                          <div className="fw-bold" style={{ color: 'var(--brand-navy)' }}>{r.teamName}</div>
+                          {r.batch && <small className="text-muted">Batch {r.batch}</small>}
+                        </td>
+                        <td>{evTitle}</td>
+                        <td>
+                          <div className="fw-semibold">{r.captainName}</div>
+                          <div className="text-muted">{r.captainEmail}</div>
+                          <div className="text-muted">{r.captainPhone}</div>
+                        </td>
+                        <td><Badge bg="dark">{r.teamSize}</Badge></td>
+                        <td>
+                          {r.memberNames && <div>{r.memberNames}</div>}
+                          {r.notes && <small className="text-muted d-block">{r.notes}</small>}
+                        </td>
+                        <td className="text-end">
+                          <Button
+                            size="sm"
+                            variant="outline-danger"
+                            aria-label={`Remove team ${r.teamName}`}
+                            disabled={busyId === r.id}
+                            onClick={() => handleDeleteRegistration(r.id)}
+                          >
+                            <FaTrash size={11} />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </Table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

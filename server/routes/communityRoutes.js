@@ -27,8 +27,19 @@ function isMissingTableError(err) {
   return (
     code === '42P01' ||
     code === 'PGRST205' ||
-    /relation ['"]?(?:public\.)?(?:alumni_events|alumni_chat_messages)['"]? does not exist/i.test(msg) ||
+    /relation ['"]?(?:public\.)?(?:alumni_events|alumni_chat_messages|alumni_event_registrations)['"]? does not exist/i.test(msg) ||
     /could not find the table/i.test(msg)
+  );
+}
+
+function isMissingEventColumnError(err) {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const msg = String(err.message || '');
+  return (
+    code === '42703' ||
+    code === 'PGRST204' ||
+    /column .*?(category|registration_open|max_team_size|registration_deadline)/i.test(msg)
   );
 }
 
@@ -40,11 +51,12 @@ function isPermissionDeniedError(err) {
   );
 }
 
-function migrationErrorResponse(res) {
+function migrationErrorResponse(res, phase4 = false) {
   return res.status(503).json({
     code: 'MIGRATION_REQUIRED',
-    error:
-      'Community tables are not initialized yet. Apply supabase/migrations/20261220140000_events_and_group_chat.sql in Supabase SQL Editor.',
+    error: phase4
+      ? 'Events & team registration tables/columns are not initialized yet. Apply supabase/migrations/20261220210000_public_directory_and_events_registration.sql in Supabase SQL Editor.'
+      : 'Community tables are not initialized yet. Apply supabase/migrations/20261220140000_events_and_group_chat.sql in Supabase SQL Editor.',
   });
 }
 
@@ -98,6 +110,70 @@ function sanitizeEventDate(raw) {
   const val = String(raw).trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return null;
   return val;
+}
+
+function sanitizeEventCategory(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  if (val === 'event' || val === 'memory') return val;
+  return null;
+}
+
+function sanitizeTeamSize(raw, fallback = 5) {
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 50) return null;
+  return parsed;
+}
+
+function sanitizeEmail(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  if (!val || val.length > 160) return '';
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) ? val : '';
+}
+
+function sanitizePhone(raw) {
+  const val = String(raw || '').trim();
+  const digits = val.replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15 || val.length > 25) return '';
+  return val;
+}
+
+async function attachTeamCounts(db, eventRows) {
+  const list = Array.isArray(eventRows) ? eventRows : [];
+  if (!list.length || !db) return list;
+
+  const countsMap = new Map();
+  try {
+    let rpcRows = null;
+    let rpcErr = { message: 'rpc unavailable' };
+    if (typeof db.rpc === 'function') {
+      ({ data: rpcRows, error: rpcErr } = await db.rpc('get_event_registration_counts'));
+    }
+    if (!rpcErr && Array.isArray(rpcRows)) {
+      rpcRows.forEach((r) => {
+        if (r?.event_id) countsMap.set(r.event_id, Number(r.team_count || 0));
+      });
+    } else {
+      const { data: regRows, error: regErr } = await db
+        .from('alumni_event_registrations')
+        .select('event_id');
+      if (!regErr && Array.isArray(regRows)) {
+        regRows.forEach((r) => {
+          if (r?.event_id) countsMap.set(r.event_id, (countsMap.get(r.event_id) || 0) + 1);
+        });
+      }
+    }
+  } catch {
+    // Graceful when team registration migration has not yet run
+  }
+
+  return list.map((row) => ({
+    ...row,
+    category: row.category || 'memory',
+    registration_open: Boolean(row.registration_open),
+    max_team_size: Number(row.max_team_size || 5),
+    team_count: countsMap.get(row.id) || 0,
+  }));
 }
 
 function requireActiveCommunityMember(req, res, next) {
@@ -164,6 +240,139 @@ function createCommunityRouter({
     return result;
   }
 
+  // ── GET /api/community/public/events (Public non-PII Events & Memories) ────
+  router.get('/public/events', async (_req, res) => {
+    try {
+      if (!supabase) {
+        return res.status(503).json({ error: 'Database configuration is missing on backend.' });
+      }
+      const { data, error } = await supabase
+        .from('alumni_events')
+        .select('*')
+        .order('is_featured', { ascending: false })
+        .order('event_date', { ascending: false, nullsFirst: false })
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        if (isMissingTableError(error)) return migrationErrorResponse(res);
+        return res.status(500).json({ error: error.message || 'Failed to load events.' });
+      }
+
+      const enriched = await attachTeamCounts(supabase, data || []);
+      return res.json({ events: enriched });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Failed to load events.' });
+    }
+  });
+
+  // ── POST /api/community/public/events/:id/register (Public/Member Team Registration)
+  router.post('/public/events/:id/register', async (req, res) => {
+    try {
+      if (!supabase) {
+        return res.status(503).json({ error: 'Database configuration is missing on backend.' });
+      }
+      const eventId = String(req.params.id || '').trim();
+      if (!isValidUuid(eventId)) {
+        return res.status(400).json({ error: 'Invalid event ID.' });
+      }
+
+      const body = req.body || {};
+      const teamName = String(body.teamName || body.team_name || '').trim();
+      const captainName = String(body.captainName || body.captain_name || '').trim();
+      const captainEmail = sanitizeEmail(body.captainEmail || body.captain_email);
+      const captainPhone = sanitizePhone(body.captainPhone || body.captain_phone);
+      const batch = body.batch ? String(body.batch).trim().slice(0, 40) : '';
+      const teamSize = sanitizeTeamSize(body.teamSize ?? body.team_size, 1);
+      const memberNames = body.memberNames || body.member_names
+        ? String(body.memberNames || body.member_names).trim()
+        : '';
+      const notes = body.notes ? String(body.notes).trim() : '';
+
+      if (teamName.length < 2 || teamName.length > 100) {
+        return res.status(400).json({ error: 'Team name must be between 2 and 100 characters.' });
+      }
+      if (captainName.length < 2 || captainName.length > 120) {
+        return res.status(400).json({ error: 'Team lead / captain name is required (2-120 characters).' });
+      }
+      if (!captainEmail) {
+        return res.status(400).json({ error: 'Please provide a valid captain email address.' });
+      }
+      if (!captainPhone) {
+        return res.status(400).json({ error: 'Please provide a valid captain contact number.' });
+      }
+      if (!teamSize) {
+        return res.status(400).json({ error: 'Team size must be a valid whole number.' });
+      }
+      if (memberNames.length > 600) {
+        return res.status(400).json({ error: 'Team member names cannot exceed 600 characters.' });
+      }
+      if (notes.length > 400) {
+        return res.status(400).json({ error: 'Notes cannot exceed 400 characters.' });
+      }
+
+      const { data: ev, error: evErr } = await supabase
+        .from('alumni_events')
+        .select('*')
+        .eq('id', eventId)
+        .maybeSingle();
+
+      if (evErr) {
+        if (isMissingTableError(evErr)) return migrationErrorResponse(res, true);
+        return res.status(500).json({ error: evErr.message || 'Unable to inspect event.' });
+      }
+      if (!ev) {
+        return res.status(404).json({ error: 'Event not found.' });
+      }
+      if (!ev.registration_open) {
+        return res.status(400).json({ error: 'Team registration is closed for this event.' });
+      }
+      if (ev.registration_deadline) {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        if (String(ev.registration_deadline) < todayStr) {
+          return res.status(400).json({ error: 'Registration deadline for this event has passed.' });
+        }
+      }
+      const maxSize = Number(ev.max_team_size || 5);
+      if (teamSize > maxSize) {
+        return res.status(400).json({
+          error: `Maximum allowed team size for this event is ${maxSize} member${maxSize === 1 ? '' : 's'}.`,
+        });
+      }
+
+      const { data: inserted, error: insertErr } = await supabase
+        .from('alumni_event_registrations')
+        .insert([
+          {
+            event_id: eventId,
+            team_name: teamName,
+            captain_name: captainName,
+            captain_email: captainEmail,
+            captain_phone: captainPhone,
+            batch: batch || null,
+            team_size: teamSize,
+            member_names: memberNames || null,
+            notes: notes || null,
+          },
+        ])
+        .select('id, event_id, team_name, captain_name, batch, team_size, created_at')
+        .single();
+
+      if (insertErr) {
+        if (isMissingTableError(insertErr)) return migrationErrorResponse(res, true);
+        if (String(insertErr.code || '') === '23505' || /duplicate key/i.test(String(insertErr.message || ''))) {
+          return res.status(409).json({
+            error: `A team named "${teamName}" is already registered for this event.`,
+          });
+        }
+        return res.status(500).json({ error: insertErr.message || 'Unable to register team.' });
+      }
+
+      return res.status(201).json({ registration: inserted });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Failed to submit team registration.' });
+    }
+  });
+
   // ── GET /api/community/events ─────────────────────────────────────────────
   router.get('/events', requireAuth, requireActiveCommunityMember, async (req, res) => {
     try {
@@ -184,7 +393,8 @@ function createCommunityRouter({
         return res.status(500).json({ error: error.message || 'Failed to load events.' });
       }
 
-      return res.json({ events: data || [] });
+      const enriched = await attachTeamCounts(supabase, data || []);
+      return res.json({ events: enriched });
     } catch (err) {
       return res.status(500).json({ error: err.message || 'Failed to load events.' });
     }
@@ -204,6 +414,11 @@ function createCommunityRouter({
       const rawDate = body.eventDate ?? body.event_date;
       const eventDate = sanitizeEventDate(rawDate);
       const isFeatured = Boolean(body.isFeatured ?? body.is_featured);
+      const category = body.category !== undefined ? sanitizeEventCategory(body.category) : 'memory';
+      const registrationOpen = Boolean(body.registrationOpen ?? body.registration_open);
+      const maxTeamSize = sanitizeTeamSize(body.maxTeamSize ?? body.max_team_size, 5);
+      const rawDeadline = body.registrationDeadline ?? body.registration_deadline;
+      const registrationDeadline = sanitizeEventDate(rawDeadline);
 
       if (title.length < 2 || title.length > 140) {
         return res.status(400).json({ error: 'Event title must be between 2 and 140 characters.' });
@@ -216,6 +431,15 @@ function createCommunityRouter({
       }
       if (rawDate && !eventDate) {
         return res.status(400).json({ error: 'Event date must be formatted as YYYY-MM-DD.' });
+      }
+      if (!category) {
+        return res.status(400).json({ error: 'Category must be either "event" or "memory".' });
+      }
+      if (!maxTeamSize) {
+        return res.status(400).json({ error: 'Max team size must be between 1 and 50.' });
+      }
+      if (rawDeadline && !registrationDeadline) {
+        return res.status(400).json({ error: 'Registration deadline must be formatted as YYYY-MM-DD.' });
       }
 
       let finalImageUrl = '';
@@ -301,25 +525,42 @@ function createCommunityRouter({
         req.auth.user?.user_metadata?.name ||
         'Administrator';
 
-      const { data, error } = await runDbWithRlsFallback(req, (db) =>
-        db
-          .from('alumni_events')
-          .insert([
-            {
-              title,
-              description: description || null,
-              event_date: eventDate,
-              location: location || null,
-              image_url: finalImageUrl,
-              storage_path: storagePath,
-              is_featured: isFeatured,
-              created_by: req.auth.user?.id || null,
-              created_by_name: createdByName,
-            },
-          ])
-          .select()
-          .single()
+      const baseRecord = {
+        title,
+        description: description || null,
+        event_date: eventDate,
+        location: location || null,
+        image_url: finalImageUrl,
+        storage_path: storagePath,
+        is_featured: isFeatured,
+        created_by: req.auth.user?.id || null,
+        created_by_name: createdByName,
+      };
+
+      const extendedRecord = {
+        ...baseRecord,
+        category,
+        registration_open: registrationOpen,
+        max_team_size: maxTeamSize,
+        registration_deadline: registrationDeadline,
+      };
+
+      let { data, error } = await runDbWithRlsFallback(req, (db) =>
+        db.from('alumni_events').insert([extendedRecord]).select().single()
       );
+
+      // Compatibility fallback if phase 4 columns haven't been migrated yet & post doesn't require team registration
+      if (error && isMissingEventColumnError(error)) {
+        if (registrationOpen || category === 'event') {
+          if (storagePath && uploadDb?.storage) {
+            await uploadDb.storage.from(EVENT_BUCKET).remove([storagePath]).catch(() => {});
+          }
+          return migrationErrorResponse(res, true);
+        }
+        ({ data, error } = await runDbWithRlsFallback(req, (db) =>
+          db.from('alumni_events').insert([baseRecord]).select().single()
+        ));
+      }
 
       if (error) {
         if (storagePath && uploadDb?.storage) {
@@ -392,6 +633,32 @@ function createCommunityRouter({
         updates.is_featured = nextFeatured;
       }
 
+      if (body.category !== undefined) {
+        const nextCat = sanitizeEventCategory(body.category);
+        if (!nextCat) {
+          return res.status(400).json({ error: 'Category must be either "event" or "memory".' });
+        }
+        updates.category = nextCat;
+      }
+      if (typeof body.registrationOpen === 'boolean' || typeof body.registration_open === 'boolean') {
+        updates.registration_open = Boolean(body.registrationOpen ?? body.registration_open);
+      }
+      if (body.maxTeamSize !== undefined || body.max_team_size !== undefined) {
+        const parsedMax = sanitizeTeamSize(body.maxTeamSize ?? body.max_team_size, null);
+        if (!parsedMax) {
+          return res.status(400).json({ error: 'Max team size must be between 1 and 50.' });
+        }
+        updates.max_team_size = parsedMax;
+      }
+      if (body.registrationDeadline !== undefined || body.registration_deadline !== undefined) {
+        const rawDeadline = body.registrationDeadline ?? body.registration_deadline;
+        const parsedDeadline = sanitizeEventDate(rawDeadline);
+        if (rawDeadline && !parsedDeadline) {
+          return res.status(400).json({ error: 'Registration deadline must be YYYY-MM-DD.' });
+        }
+        updates.registration_deadline = parsedDeadline;
+      }
+
       const { data, error } = await runDbWithRlsFallback(req, (db) =>
         db
           .from('alumni_events')
@@ -402,6 +669,7 @@ function createCommunityRouter({
       );
 
       if (error) {
+        if (isMissingEventColumnError(error)) return migrationErrorResponse(res, true);
         if (isMissingTableError(error)) return migrationErrorResponse(res);
         return res.status(500).json({ error: error.message || 'Failed to update event.' });
       }
@@ -553,6 +821,63 @@ function createCommunityRouter({
       return res.status(201).json({ message: data });
     } catch (err) {
       return res.status(500).json({ error: err.message || 'Failed to send chat message.' });
+    }
+  });
+
+  // ── GET /api/community/registrations (Admin only: view team registrations)
+  router.get('/registrations', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      if (!supabase) {
+        return res.status(503).json({ error: 'Database configuration is missing on backend.' });
+      }
+      const eventId = req.query?.eventId ? String(req.query.eventId).trim() : '';
+      if (eventId && !isValidUuid(eventId)) {
+        return res.status(400).json({ error: 'Invalid event ID filter.' });
+      }
+
+      const { data, error } = await runDbWithRlsFallback(req, (db) => {
+        let q = db
+          .from('alumni_event_registrations')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (eventId) q = q.eq('event_id', eventId);
+        return q;
+      });
+
+      if (error) {
+        if (isMissingTableError(error)) return migrationErrorResponse(res, true);
+        return res.status(500).json({ error: error.message || 'Failed to load team registrations.' });
+      }
+
+      return res.json({ registrations: data || [] });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Failed to load team registrations.' });
+    }
+  });
+
+  // ── DELETE /api/community/registrations/:id (Admin only) ──────────────────
+  router.delete('/registrations/:id', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      if (!supabase) {
+        return res.status(503).json({ error: 'Database configuration is missing on backend.' });
+      }
+      const regId = String(req.params.id || '').trim();
+      if (!isValidUuid(regId)) {
+        return res.status(400).json({ error: 'Invalid registration ID.' });
+      }
+
+      const { error } = await runDbWithRlsFallback(req, (db) =>
+        db.from('alumni_event_registrations').delete().eq('id', regId)
+      );
+
+      if (error) {
+        if (isMissingTableError(error)) return migrationErrorResponse(res, true);
+        return res.status(500).json({ error: error.message || 'Failed to delete team registration.' });
+      }
+
+      return res.json({ deleted: true, id: regId });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Failed to delete team registration.' });
     }
   });
 

@@ -254,7 +254,8 @@ describe('PaymentStatusPage Overview Privacy Compatibility', () => {
     // Aggregate total collected renders while other member's row marks amount as Private
     expect(screen.getAllByText(/₹75/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Private').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Weekly Installments Active').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Voluntary contribution recorded').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Week 1/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/₹50/)).not.toBeInTheDocument();
   });
 });

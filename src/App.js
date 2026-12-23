@@ -45,20 +45,47 @@ function ScrollToTop() {
   return null;
 }
 
+const BASE_SEO_KEYWORDS =
+  'Jayeandra Alumni Association, Jayendra Association, Jayeandra Alumini Association, Jayeandra Alumini, Jayeandra Association, Jayeandra Alumni, Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram Alumni';
+
 const HOME_JSON_LD = {
   '@context': 'https://schema.org',
-  '@type': 'Organization',
-  name: 'Jayeandra Alumni Association — Sri Jayeandra Saraswathy Vidyaalayaa',
-  url: 'https://sjsv.in',
-  telephone: '+91-99447-59759',
-  email: 'office@sjsv.in',
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: 'Sri Jayeandra Saraswathy Road, Jayeandrapuri',
-    addressLocality: 'Villupuram',
-    postalCode: '605601',
-    addressCountry: 'IN',
-  },
+  '@graph': [
+    {
+      '@type': 'Organization',
+      name: 'Jayeandra Alumni Association',
+      alternateName: [
+        'Jayendra Association',
+        'Jayeandra Alumini Association',
+        'Jayeandra Alumini',
+        'Jayeandra Association',
+        'Jayeandra Alumni',
+        'SJSV Alumni Association',
+      ],
+      url: 'https://jayeandra-association.vercel.app/',
+      logo: 'https://jayeandra-association.vercel.app/icons/icon-512.png',
+      telephone: '+91-99447-59759',
+      email: 'office@sjsv.in',
+      sameAs: ['https://sjsv.in'],
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: 'Sri Jayeandra Saraswathy Road, Jayeandrapuri',
+        addressLocality: 'Villupuram',
+        postalCode: '605601',
+        addressCountry: 'IN',
+      },
+    },
+    {
+      '@type': 'WebSite',
+      name: 'Jayeandra Alumni Association',
+      alternateName: [
+        'Jayendra Association',
+        'Jayeandra Alumini Association',
+        'Jayeandra Alumini',
+      ],
+      url: 'https://jayeandra-association.vercel.app/',
+    },
+  ],
 };
 
 function RouteMetaHead() {
@@ -75,8 +102,9 @@ function RouteMetaHead() {
   if (pathname === '/') {
     return (
       <PageMeta
-        title="Jayeandra Alumni Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
-        description="Official Jayeandra Alumni Association portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Connect with batches, join as an alumnus, and support voluntary welfare initiatives."
+        title="Jayeandra Alumni Association (Jayendra Association) — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
+        description="Official Jayeandra Alumni Association (Jayendra Association) portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Browse alumni directory, alumni meet memories &amp; videos, and upcoming events."
+        keywords={BASE_SEO_KEYWORDS}
         canonicalPath="/"
         noindex={false}
         jsonLd={HOME_JSON_LD}
@@ -90,7 +118,7 @@ function RouteMetaHead() {
     '/member/dashboard': 'Member Dashboard | Jayeandra Alumni Association',
     '/members': 'Alumni Directory | Jayeandra Alumni Association',
     '/events': 'Events & Memories | Jayeandra Alumni Association',
-    '/memories': 'Events & Memories | Jayeandra Alumni Association',
+    '/memories': 'Alumni Meet Memories & Videos | Jayeandra Alumni Association',
     '/payment-status': 'Contribution Ledger | Jayeandra Alumni Association',
     '/admin/login': 'Administrator Sign In | Jayeandra Alumni Association',
     '/admin/dashboard': 'Admin Dashboard | Jayeandra Alumni Association',
@@ -109,11 +137,12 @@ function RouteMetaHead() {
       title={routeTitles[pathname] || 'Jayeandra Alumni Association Portal'}
       description={
         pathname === '/events' || pathname === '/memories'
-          ? 'Browse previous Jayeandra alumni meet photos, memories, and register teams for upcoming association events.'
+          ? 'Browse Jayeandra Alumni Association meet photos, YouTube video memories, and register teams for upcoming alumni events.'
           : pathname === '/members'
-          ? 'Public alumni directory for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.'
+          ? 'Public alumni directory for Jayeandra Alumni Association (Jayendra Association), Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.'
           : 'Authenticated member and administrative portal for Jayeandra Alumni Association.'
       }
+      keywords={isPublicPage ? BASE_SEO_KEYWORDS : undefined}
       canonicalPath={pathname}
       noindex={!isPublicPage}
     />

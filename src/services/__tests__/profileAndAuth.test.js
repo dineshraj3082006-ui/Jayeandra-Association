@@ -9,6 +9,7 @@ import {
 } from '../profileSchema';
 import { toDirectoryMember } from '../memberService';
 import { getCanonicalUrl } from '../../config/siteConfig';
+import PageMeta from '../../components/PageMeta';
 import MemberRegisterPage from '../../pages/member/MemberRegisterPage';
 import LoginPage from '../../pages/admin/LoginPage';
 import HomePage from '../../pages/public/HomePage';
@@ -448,4 +449,86 @@ describe('Frontend Supabase Initialization & Placeholder Guard', () => {
       else process.env.REACT_APP_SUPABASE_ANON_KEY = prevKey;
     }
   });
+});
+
+describe('SEO Metadata Hardening', () => {
+  /* eslint-disable testing-library/no-node-access */
+  test('PageMeta sets keywords, OG/Twitter tags, canonical URL, and JSON-LD alternateName', () => {
+    const prevSiteUrl = process.env.REACT_APP_SITE_URL;
+    process.env.REACT_APP_SITE_URL = 'https://jayeandra-association.vercel.app';
+
+    try {
+      const sampleJsonLd = {
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        name: 'Jayeandra Alumni Association',
+        alternateName: [
+          'Jayendra Association',
+          'Jayeandra Alumini Association',
+          'Jayeandra Alumini',
+        ],
+      };
+
+      render(
+        <PageMeta
+          title="Jayeandra Alumni Association | Sri Jayeandra Saraswathy Vidyaalayaa"
+          description="Official alumni portal for Jayendra Association and Jayeandra Alumini."
+          keywords="jayendra association, jayeandra alumini association, jayeandra alumini"
+          canonicalPath="/events"
+          jsonLd={sampleJsonLd}
+        />
+      );
+
+      expect(document.title).toBe(
+        'Jayeandra Alumni Association | Sri Jayeandra Saraswathy Vidyaalayaa'
+      );
+      expect(document.querySelector('meta[name="keywords"]')?.getAttribute('content')).toContain(
+        'jayeandra alumini association'
+      );
+      expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe(
+        'Jayeandra Alumni Association'
+      );
+      expect(document.querySelector('meta[property="og:title"]')?.getAttribute('content')).toBe(
+        'Jayeandra Alumni Association | Sri Jayeandra Saraswathy Vidyaalayaa'
+      );
+      expect(document.querySelector('meta[name="twitter:title"]')?.getAttribute('content')).toBe(
+        'Jayeandra Alumni Association | Sri Jayeandra Saraswathy Vidyaalayaa'
+      );
+      expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+        'https://jayeandra-association.vercel.app/events'
+      );
+
+      const scriptEl = document.getElementById('jayeandra-structured-data');
+      expect(scriptEl).not.toBeNull();
+      const parsed = JSON.parse(scriptEl.textContent);
+      expect(parsed.alternateName).toEqual(
+        expect.arrayContaining([
+          'Jayendra Association',
+          'Jayeandra Alumini Association',
+          'Jayeandra Alumini',
+        ])
+      );
+    } finally {
+      if (prevSiteUrl === undefined) delete process.env.REACT_APP_SITE_URL;
+      else process.env.REACT_APP_SITE_URL = prevSiteUrl;
+    }
+  });
+
+  test('PageMeta enforces noindex and removes canonical/structured data for private routes', () => {
+    render(
+      <PageMeta
+        title="Member Dashboard"
+        description="Private portal"
+        canonicalPath="/member/dashboard"
+        noindex
+      />
+    );
+
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
+      'noindex, nofollow'
+    );
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(document.getElementById('jayeandra-structured-data')).toBeNull();
+  });
+  /* eslint-enable testing-library/no-node-access */
 });

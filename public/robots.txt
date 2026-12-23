@@ -1,6 +1,10 @@
 User-agent: *
 Allow: /
+Allow: /events
+Allow: /memories
+Allow: /members
 Disallow: /admin/
 Disallow: /member/
-Disallow: /members
 Disallow: /payment-status
+
+Sitemap: https://jayeandra-association.vercel.app/sitemap.xml

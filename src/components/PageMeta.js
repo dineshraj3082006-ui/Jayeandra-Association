@@ -8,6 +8,7 @@ import { getCanonicalUrl } from '../config/siteConfig';
 export default function PageMeta({
   title,
   description,
+  keywords,
   canonicalPath = '/',
   noindex = false,
   jsonLd = null,
@@ -30,12 +31,19 @@ export default function PageMeta({
     if (description) {
       upsertMeta('name', 'description', description);
       upsertMeta('property', 'og:description', description);
+      upsertMeta('name', 'twitter:description', description);
+    }
+
+    if (keywords) {
+      upsertMeta('name', 'keywords', keywords);
     }
 
     if (title) {
       upsertMeta('property', 'og:title', title);
+      upsertMeta('name', 'twitter:title', title);
     }
 
+    upsertMeta('property', 'og:site_name', 'Jayeandra Alumni Association');
     upsertMeta('name', 'robots', noindex ? 'noindex, nofollow' : 'index, follow');
 
     const existingCanonical = document.querySelector('link[rel="canonical"]');
@@ -65,7 +73,7 @@ export default function PageMeta({
     } else if (existingScript) {
       existingScript.remove();
     }
-  }, [title, description, canonicalPath, noindex, jsonLd]);
+  }, [title, description, keywords, canonicalPath, noindex, jsonLd]);
 
   return null;
 }

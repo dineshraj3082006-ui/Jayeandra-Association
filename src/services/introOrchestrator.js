@@ -21,9 +21,19 @@ export function markHomepageIntroConsumed() {
   homepageIntroConsumedThisLoad = true;
 }
 
+export function isSearchCrawler() {
+  if (typeof navigator === 'undefined' || !navigator.userAgent) {
+    return false;
+  }
+  return /googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot|applebot|petalbot|crawler|spider/i.test(
+    navigator.userAgent
+  );
+}
+
 export function shouldPlayHomepageIntro() {
   if (typeof window === 'undefined') return false;
   if (isReducedMotionPreferred()) return false;
+  if (isSearchCrawler()) return false;
 
   // Keep unrelated unit tests fast unless an intro test explicitly enables playback
   if (

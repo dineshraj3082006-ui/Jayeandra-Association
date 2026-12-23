@@ -10,6 +10,7 @@ import {
 import { toDirectoryMember } from '../memberService';
 import { getCanonicalUrl } from '../../config/siteConfig';
 import PageMeta from '../../components/PageMeta';
+import { shouldPlayHomepageIntro, resetHomepageIntroForTest } from '../introOrchestrator';
 import MemberRegisterPage from '../../pages/member/MemberRegisterPage';
 import LoginPage from '../../pages/admin/LoginPage';
 import HomePage from '../../pages/public/HomePage';
@@ -531,4 +532,27 @@ describe('SEO Metadata Hardening', () => {
     expect(document.getElementById('jayeandra-structured-data')).toBeNull();
   });
   /* eslint-enable testing-library/no-node-access */
+
+  test('skips homepage intro splash curtain for search engine crawlers', () => {
+    const prevUA = navigator.userAgent;
+    const prevForce = window.__FORCE_HOME_INTRO_FOR_TEST__;
+    resetHomepageIntroForTest();
+    window.__FORCE_HOME_INTRO_FOR_TEST__ = true;
+    Object.defineProperty(window.navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+      configurable: true,
+    });
+
+    try {
+      expect(shouldPlayHomepageIntro()).toBe(false);
+    } finally {
+      Object.defineProperty(window.navigator, 'userAgent', {
+        value: prevUA,
+        configurable: true,
+      });
+      if (prevForce === undefined) delete window.__FORCE_HOME_INTRO_FOR_TEST__;
+      else window.__FORCE_HOME_INTRO_FOR_TEST__ = prevForce;
+      resetHomepageIntroForTest();
+    }
+  });
 });

@@ -103,7 +103,7 @@ function RouteMetaHead() {
     return (
       <PageMeta
         title="Jayeandra Alumni Association (Jayendra Association) — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
-        description="Official Jayeandra Alumni Association (Jayendra Association) portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Browse alumni directory, alumni meet memories &amp; videos, and upcoming events."
+        description="Official Jayeandra Alumni Association (Jayendra Association) portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Browse alumni directory, alumni meet memories & videos, and upcoming events."
         keywords={BASE_SEO_KEYWORDS}
         canonicalPath="/"
         noindex={false}

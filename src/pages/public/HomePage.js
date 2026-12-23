@@ -352,25 +352,23 @@ export default function HomePage() {
                   className={`d-flex flex-wrap justify-content-center justify-content-lg-start gap-3 pt-1 small ${heroStepClass}`.trim()}
                   style={{ '--intro-delay': '480ms' }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleActionClick('/members', 'view the alumni directory')}
+                  <Link
+                    to="/members"
                     className="btn btn-link p-0 text-decoration-none fw-semibold d-inline-flex align-items-center gap-1"
                     style={{ color: 'var(--brand-navy)', minHeight: 36 }}
                   >
                     <FaUsers size={13} aria-hidden="true" />
                     <span>Alumni Directory</span>
-                  </button>
+                  </Link>
                   <span className="d-none d-sm-inline" style={{ color: 'var(--border-stone-strong)' }} aria-hidden="true">|</span>
-                  <button
-                    type="button"
-                    onClick={() => handleActionClick('/events', 'explore alumni events & memories')}
+                  <Link
+                    to="/events"
                     className="btn btn-link p-0 text-decoration-none fw-semibold d-inline-flex align-items-center gap-1"
                     style={{ color: 'var(--brand-navy)', minHeight: 36 }}
                   >
                     <FaImages size={13} aria-hidden="true" />
                     <span>Events &amp; Memories</span>
-                  </button>
+                  </Link>
                   <span className="d-none d-sm-inline" style={{ color: 'var(--border-stone-strong)' }} aria-hidden="true">|</span>
                   <button
                     type="button"
@@ -813,7 +811,8 @@ export default function HomePage() {
                     </p>
                   </div>
                   <Button
-                    onClick={() => handleActionClick('/events', 'explore alumni events & memories')}
+                    as={Link}
+                    to="/events"
                     className="btn-heritage-navy btn-sm w-100"
                   >
                     <span>Explore Events &amp; Memories</span>
@@ -895,6 +894,65 @@ export default function HomePage() {
           </Container>
         </section>
 
+        {/* ── Frequently Asked Questions (SEO & Alumni Guide) ──────────────── */}
+        <section id="faq" className="py-4 py-md-5">
+          <Container>
+            <div className="text-center mb-4">
+              <div className="section-kicker justify-content-center mb-1">Quick Guide</div>
+              <h2 className="display-heading" style={{ fontSize: 'clamp(1.45rem, 3vw, 1.95rem)' }}>
+                Frequently Asked Questions
+              </h2>
+              <p className="mx-auto text-muted mb-0" style={{ maxWidth: 640, fontSize: '0.94rem' }}>
+                Essential details about Jayeandra Alumni Association for students and graduates.
+              </p>
+            </div>
+            <Row className="g-3 g-md-4">
+              <Col md={4}>
+                <div className="surface-card p-4 h-100">
+                  <h3 className="display-heading h6 fw-bold mb-2" style={{ color: 'var(--brand-navy)' }}>
+                    What do Jayendra Association and Jayeandra Alumini refer to?
+                  </h3>
+                  <p className="small mb-0" style={{ color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                    The <strong>Jayeandra Alumni Association</strong> — also searched as <strong>Jayendra Association</strong> or <strong>Jayeandra Alumini Association</strong> (<em>Jayeandra Alumini</em>) — is the official alumni fraternity of <strong>Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School</strong>, Villupuram.
+                  </p>
+                </div>
+              </Col>
+              <Col md={4}>
+                <div className="surface-card p-4 h-100">
+                  <h3 className="display-heading h6 fw-bold mb-2" style={{ color: 'var(--brand-navy)' }}>
+                    How can alumni explore members, events, and memories?
+                  </h3>
+                  <p className="small mb-0" style={{ color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                    Browse the public{' '}
+                    <Link to="/members" className="fw-semibold" style={{ color: 'var(--brand-maroon)' }}>
+                      Alumni Directory
+                    </Link>
+                    , watch past meet highlights in{' '}
+                    <Link to="/memories" className="fw-semibold" style={{ color: 'var(--brand-maroon)' }}>
+                      Memories
+                    </Link>
+                    , or register your batch team under{' '}
+                    <Link to="/events" className="fw-semibold" style={{ color: 'var(--brand-maroon)' }}>
+                      Events
+                    </Link>
+                    .
+                  </p>
+                </div>
+              </Col>
+              <Col md={4}>
+                <div className="surface-card p-4 h-100">
+                  <h3 className="display-heading h6 fw-bold mb-2" style={{ color: 'var(--brand-navy)' }}>
+                    Are alumni contributions mandatory?
+                  </h3>
+                  <p className="small mb-0" style={{ color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                    No. Contributions are strictly voluntary and self-interest based — alumni may support association welfare anytime with ₹25/week, ₹100/month, or any preferred amount via Razorpay Checkout.
+                  </p>
+                </div>
+              </Col>
+            </Row>
+          </Container>
+        </section>
+
         {/* ── Closing Call ────────────────────────────────────────────────── */}
         <section className="py-4 py-md-5">
           <Container>
@@ -917,7 +975,8 @@ export default function HomePage() {
                   {loggedInUser ? 'Open Portal Dashboard' : 'Register as a Member'}
                 </Button>
                 <Button
-                  onClick={() => handleActionClick('/members', 'meet active members')}
+                  as={Link}
+                  to="/members"
                   className="btn-academic-outline"
                 >
                   Meet Active Members

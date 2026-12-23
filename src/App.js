@@ -90,6 +90,35 @@ const HOME_JSON_LD = {
       ],
       url: 'https://jayeandra-association.vercel.app/',
     },
+    {
+      '@type': 'FAQPage',
+      mainEntity: [
+        {
+          '@type': 'Question',
+          name: 'What do Jayendra Association and Jayeandra Alumini refer to?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'The Jayeandra Alumni Association, also searched as Jayendra Association or Jayeandra Alumini Association, is the official alumni fraternity of Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram (605 601).',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'How can alumni view the Alumni Directory, Events, and Meet Memories?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Former students and visitors can open the public Alumni Directory, browse past alumni meet photos and YouTube videos on the Memories page, and register teams for upcoming events directly.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'Are alumni contributions mandatory?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'No. Contributions are strictly voluntary and self-interest based — alumni may contribute ₹25/week, ₹100/month, or any amount anytime through Razorpay Checkout.',
+          },
+        },
+      ],
+    },
   ],
 };
 
@@ -107,8 +136,8 @@ function RouteMetaHead() {
   if (pathname === '/') {
     return (
       <PageMeta
-        title="Jayeandra Alumni Association (Jayendra Association) — Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram"
-        description="Official Jayeandra Alumni Association (Jayendra Association) portal for Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram. Browse alumni directory, alumni meet memories & videos, and upcoming events."
+        title="Jayeandra Alumni Association | Jayendra Association — Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram"
+        description="Official Jayeandra Alumni Association (Jayendra Association / Jayeandra Alumini) portal for Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram. Browse alumni directory, meet memories, videos & events."
         keywords={BASE_SEO_KEYWORDS}
         canonicalPath="/"
         noindex={false}

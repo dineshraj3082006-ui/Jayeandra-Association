@@ -315,7 +315,7 @@ export default function HomePage() {
                     '--intro-delay': '240ms',
                   }}
                 >
-                  The official alumni fraternity of Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matriculation Higher Secondary School, Villupuram — uniting former students in lifelong fellowship, mentorship, and transparent welfare stewardship.
+                  The official alumni fraternity of Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram — uniting former students in lifelong fellowship, mentorship, and transparent welfare stewardship.
                 </p>
 
                 <p
@@ -394,7 +394,7 @@ export default function HomePage() {
                   <div className="hero-photo-frame-inner">
                     <img
                       src={schoolPhotoUrl}
-                      alt="Entrance archway of Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
+                      alt="Entrance archway of Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram"
                       width="447"
                       height="447"
                       fetchpriority="high"
@@ -522,7 +522,7 @@ export default function HomePage() {
                   </h2>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '0.98rem', lineHeight: 1.78, maxWidth: '64ch' }}>
                     Time may change our paths, careers, and destinations, yet the bond forged at Sri Jayeandra Saraswathy
-                    Vidyaalayaa endures. Our association provides a dignified forum to rekindle friendships,
+                    Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School endures. Our association provides a dignified forum to rekindle friendships,
                     extend mentorship across graduating batches, and sustain a transparent welfare fund.
                   </p>
                   <p className="fw-semibold mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.96rem' }}>
@@ -567,7 +567,7 @@ export default function HomePage() {
                   Campus Through the Years
                 </h2>
                 <p className="mb-0" style={{ color: 'rgba(245, 243, 237, 0.78)', fontSize: '0.92rem', maxWidth: 620 }}>
-                  Drag, scroll, or tap any frame to explore Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.
+                  Drag, scroll, or tap any frame to explore Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram.
                 </p>
               </div>
               <div className="campus-carousel-mode-group" role="group" aria-label="Gallery view mode">
@@ -906,7 +906,7 @@ export default function HomePage() {
                 Our Members. Our Strength.
               </h2>
               <p className="mx-auto mb-3" style={{ maxWidth: 680, color: 'var(--text-secondary)', fontSize: '1rem', lineHeight: 1.78 }}>
-                Every alumnus brings lasting value to our fraternity. Join the directory, keep your career profile current, and participate in building an enduring support network for Sri Jayeandra Saraswathy Vidyaalayaa.
+                Every alumnus brings lasting value to our fraternity. Join the directory, keep your career profile current, and participate in building an enduring support network for Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School.
               </p>
               <p className="fw-semibold mb-4" style={{ color: 'var(--brand-maroon)' }}>
                 Together, We Are Stronger
@@ -938,7 +938,7 @@ export default function HomePage() {
                   </div>
                   <div>
                     <h3 className="display-heading mb-0" style={{ fontSize: 'clamp(0.95rem, 2.4vw, 1.08rem)' }}>
-                      Sri Jayeandra Saraswathy Vidyaalayaa
+                      Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School
                     </h3>
                     <small className="text-muted">
                       Sri Jayeandra Saraswathy Road, Jayeandrapuri, Villupuram — 605 601

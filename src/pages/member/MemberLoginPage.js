@@ -162,7 +162,7 @@ export default function MemberLoginPage() {
             </div>
             <h2 className="display-heading mb-1" style={{ fontSize: 'clamp(1.4rem, 4vw, 1.8rem)', color: 'var(--brand-navy)' }}>Member Login</h2>
             <p className="mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.84rem', fontWeight: 600 }}>
-              Jayeandra Alumni Association • Sri Jayeandra Saraswathy Vidyaalayaa
+              Jayeandra Alumni Association • Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School
             </p>
           </div>
 
@@ -234,7 +234,7 @@ export default function MemberLoginPage() {
           </div>
           <h2 className="display-heading mb-1" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.85rem)', color: 'var(--brand-navy)' }}>Member Login</h2>
           <p className="mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.84rem', fontWeight: 600 }}>
-            Jayeandra Alumni Association • Sri Jayeandra Saraswathy Vidyaalayaa
+            Jayeandra Alumni Association • Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School
           </p>
         </div>
 

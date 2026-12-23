@@ -76,7 +76,7 @@ export default function MembersPage() {
       memberActiveKey="dir"
       adminActiveKey="members"
       headerTitle="Alumni Directory"
-      headerSubtitle="Connect with enrolled alumni of Sri Jayeandra Saraswathy Vidyaalayaa"
+      headerSubtitle="Connect with enrolled alumni of Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School"
       headerActions={
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <span

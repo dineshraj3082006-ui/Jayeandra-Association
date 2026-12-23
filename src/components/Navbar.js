@@ -255,16 +255,17 @@ export default function PublicNavbar({
               </div>
               <div
                 className="text-truncate tamil-text navbar-intro-brand-subtitle"
+                title="Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School • Villupuram"
                 style={{
                   fontSize: 'clamp(0.66rem, 2.2vw, 0.74rem)',
                   fontWeight: 500,
                   color: '#E5CF97',
                   lineHeight: 1.25,
                   marginTop: 2,
-                  maxWidth: 'calc(100vw - 120px)',
+                  maxWidth: 'min(calc(100vw - 120px), 380px)',
                 }}
               >
-                Sri Jayeandra Saraswathy Vidyaalayaa <span className="opacity-50 mx-1 d-none d-xl-inline">•</span>{' '}
+                Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School <span className="opacity-50 mx-1 d-none d-xl-inline">•</span>{' '}
                 <span className="d-none d-xl-inline">Villupuram</span>
               </div>
             </div>

@@ -46,7 +46,7 @@ function ScrollToTop() {
 }
 
 const BASE_SEO_KEYWORDS =
-  'Jayeandra Alumni Association, Jayendra Association, Jayeandra Alumini Association, Jayeandra Alumini, Jayeandra Association, Jayeandra Alumni, Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram Alumni';
+  'Jayeandra Alumni Association, Jayendra Association, Jayeandra Alumini Association, Jayeandra Alumini, Jayeandra Association, Jayeandra Alumni, Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram Alumni';
 
 const HOME_JSON_LD = {
   '@context': 'https://schema.org',
@@ -67,6 +67,11 @@ const HOME_JSON_LD = {
       telephone: '+91-99447-59759',
       email: 'office@sjsv.in',
       sameAs: ['https://sjsv.in'],
+      parentOrganization: {
+        '@type': 'EducationalOrganization',
+        name: 'Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School',
+        url: 'https://sjsv.in',
+      },
       address: {
         '@type': 'PostalAddress',
         streetAddress: 'Sri Jayeandra Saraswathy Road, Jayeandrapuri',
@@ -102,8 +107,8 @@ function RouteMetaHead() {
   if (pathname === '/') {
     return (
       <PageMeta
-        title="Jayeandra Alumni Association (Jayendra Association) — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
-        description="Official Jayeandra Alumni Association (Jayendra Association) portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Browse alumni directory, alumni meet memories & videos, and upcoming events."
+        title="Jayeandra Alumni Association (Jayendra Association) — Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram"
+        description="Official Jayeandra Alumni Association (Jayendra Association) portal for Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram. Browse alumni directory, alumni meet memories & videos, and upcoming events."
         keywords={BASE_SEO_KEYWORDS}
         canonicalPath="/"
         noindex={false}
@@ -139,7 +144,7 @@ function RouteMetaHead() {
         pathname === '/events' || pathname === '/memories'
           ? 'Browse Jayeandra Alumni Association meet photos, YouTube video memories, and register teams for upcoming alumni events.'
           : pathname === '/members'
-          ? 'Public alumni directory for Jayeandra Alumni Association (Jayendra Association), Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.'
+          ? 'Public alumni directory for Jayeandra Alumni Association (Jayendra Association), Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram.'
           : 'Authenticated member and administrative portal for Jayeandra Alumni Association.'
       }
       keywords={isPublicPage ? BASE_SEO_KEYWORDS : undefined}

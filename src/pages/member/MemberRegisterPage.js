@@ -344,7 +344,7 @@ export default function MemberRegisterPage() {
             Member Registration
           </h1>
           <p className="mb-0" style={{ color: 'var(--brand-maroon)', fontSize: '0.88rem', fontWeight: 600 }}>
-            Sri Jayeandra Saraswathy Vidyaalayaa • Alumni Association
+            Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School • Alumni Association
           </p>
         </div>
 

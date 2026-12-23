@@ -7,13 +7,13 @@ const campusPhoto = (file) => `${process.env.PUBLIC_URL || ''}/images/campus/${f
 const DEFAULT_ITEMS = [
   {
     src: campusPhoto('entrance-arch.jpg'),
-    alt: 'Main Entrance Arch of Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram',
+    alt: 'Main Entrance Arch of Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram',
     title: 'Main Entrance Arch',
     subtitle: 'Diamond Jubilee Campus • Villupuram'
   },
   {
     src: campusPhoto('academic-portico.jpg'),
-    alt: 'Front portico displaying the Sri Jayeandra Saraswathy Vidyaalayaa crest',
+    alt: 'Front portico displaying the Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School crest',
     title: 'Heritage Portico',
     subtitle: 'Administration & Main Assembly'
   },
@@ -63,7 +63,7 @@ const DEFAULT_ITEMS = [
     src: campusPhoto('campus-front-wing.jpg'),
     alt: 'Main matriculation school academic building front wing',
     title: 'Academic Block',
-    subtitle: 'Sri Jayeandra Saraswathy Vidyaalayaa'
+    subtitle: 'Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School'
   }
 ];
 

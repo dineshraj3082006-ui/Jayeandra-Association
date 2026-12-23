@@ -124,7 +124,7 @@ export default function MemberShell({
   return (
     <PortalShell
       portalTitle="Jayeandra Member"
-      portalSubtitle="Sri Jayeandra Saraswathy Vidyaalayaa"
+      portalSubtitle="Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School"
       roleLabel={isAdmin ? 'ADMIN PREVIEW' : 'ALUMNI MEMBER'}
       isAdminShell={false}
       userName={userName}

@@ -32,12 +32,12 @@ export default function Footer() {
                   Jayeandra Alumni Association
                 </div>
                 <small className="tamil-text d-block" style={{ color: 'var(--brand-gold)', fontWeight: 500, fontSize: '0.8rem' }}>
-                  Sri Jayeandra Saraswathy Vidyaalayaa • ஸ்ரீ ஜெயேந்திர சரஸ்வதி வித்யாலயா
+                  Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School • ஸ்ரீ ஜெயேந்திர சரஸ்வதி வித்யாலயா
                 </small>
               </div>
             </div>
             <p style={{ color: '#E2DFD6', fontSize: '0.89rem', lineHeight: 1.7 }}>
-              Connecting alumni across generations. Diamond Jubilee Matric. Hr. Sec. School, Villupuram.
+              Connecting alumni across generations at Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram.
               Fostering fellowship, empowering students, and strengthening our alumni community.
             </p>
             <a
@@ -115,7 +115,7 @@ export default function Footer() {
 
         <div className="footer-bottom">
           <p className="mb-0" style={{ color: '#CBD5E1' }}>
-            &copy; {year} Jayeandra Alumni Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.
+            &copy; {year} Jayeandra Alumni Association — Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram.
             <span className="d-block d-sm-inline"> | Built with pride for our alumni fraternity.</span>
           </p>
         </div>

@@ -12,7 +12,7 @@ import { prefetchRoute } from '../utils/routePrefetch';
  */
 export default function PortalShell({
   portalTitle = 'Member Portal',
-  portalSubtitle = 'Sri Jayeandra Saraswathy Vidyaalayaa',
+  portalSubtitle = 'Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School',
   roleLabel = 'MEMBER',
   isAdminShell = false,
   userName = 'Member',
@@ -132,7 +132,7 @@ export default function PortalShell({
             >
               {portalTitle}
             </div>
-            <div className="text-truncate" style={{ fontSize: '0.72rem', color: 'var(--brand-gold)' }}>
+            <div className="text-truncate" title={portalSubtitle} style={{ fontSize: '0.72rem', color: 'var(--brand-gold)' }}>
               {portalSubtitle}
             </div>
           </div>

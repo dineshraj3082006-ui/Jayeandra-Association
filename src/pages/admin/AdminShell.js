@@ -42,7 +42,7 @@ export default function AdminShell({
   return (
     <PortalShell
       portalTitle="Jayeandra Admin"
-      portalSubtitle="Sri Jayeandra Saraswathy Vidyaalayaa"
+      portalSubtitle="Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School"
       roleLabel="ADMINISTRATOR"
       isAdminShell={true}
       userName={currentUser?.displayName || 'Administrator'}

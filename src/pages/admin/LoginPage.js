@@ -185,7 +185,7 @@ export default function LoginPage() {
           <p className="fw-semibold mb-1" style={{ fontSize: '0.96rem', color: 'var(--brand-maroon)' }}>
             Jayeandra Alumni Association
           </p>
-          <p className="text-muted small">Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram</p>
+          <p className="text-muted small">Sri Jayeandra Saraswathy Vidyaalayaa Diamond Jubilee Matric Hr. Sec. School, Villupuram</p>
         </div>
 
         <Card className="surface-card border shadow-sm p-1 p-sm-3">

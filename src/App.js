@@ -48,7 +48,7 @@ function ScrollToTop() {
 const HOME_JSON_LD = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
-  name: 'Jayeandra Association — Sri Jayeandra Saraswathy Vidyaalayaa',
+  name: 'Jayeandra Alumni Association — Sri Jayeandra Saraswathy Vidyaalayaa',
   url: 'https://sjsv.in',
   telephone: '+91-99447-59759',
   email: 'office@sjsv.in',
@@ -75,8 +75,8 @@ function RouteMetaHead() {
   if (pathname === '/') {
     return (
       <PageMeta
-        title="Jayeandra Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
-        description="Official Alumni Association portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Connect with batches, join as an alumnus, and support voluntary welfare initiatives."
+        title="Jayeandra Alumni Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram"
+        description="Official Jayeandra Alumni Association portal for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram. Connect with batches, join as an alumnus, and support voluntary welfare initiatives."
         canonicalPath="/"
         noindex={false}
         jsonLd={HOME_JSON_LD}
@@ -85,34 +85,34 @@ function RouteMetaHead() {
   }
 
   const routeTitles = {
-    '/member/register': 'Register as a Member | Jayeandra Association',
-    '/member/login': 'Member Login | Jayeandra Association',
-    '/member/dashboard': 'Member Dashboard | Jayeandra Association',
-    '/members': 'Alumni Directory | Jayeandra Association',
-    '/events': 'Events & Memories | Jayeandra Association',
-    '/memories': 'Events & Memories | Jayeandra Association',
-    '/payment-status': 'Contribution Ledger | Jayeandra Association',
-    '/admin/login': 'Administrator Sign In | Jayeandra Association',
-    '/admin/dashboard': 'Admin Dashboard | Jayeandra Association',
-    '/admin/members': 'Member Management | Jayeandra Association',
-    '/admin/payments': 'Payment Management | Jayeandra Association',
-    '/admin/transactions': 'Transaction History | Jayeandra Association',
-    '/admin/reports': 'Financial Audit & Reports | Jayeandra Association',
-    '/admin/website': 'Website Management | Jayeandra Association',
-    '/admin/settings': 'Portal & Gateway Settings | Jayeandra Association',
+    '/member/register': 'Register as a Member | Jayeandra Alumni Association',
+    '/member/login': 'Member Login | Jayeandra Alumni Association',
+    '/member/dashboard': 'Member Dashboard | Jayeandra Alumni Association',
+    '/members': 'Alumni Directory | Jayeandra Alumni Association',
+    '/events': 'Events & Memories | Jayeandra Alumni Association',
+    '/memories': 'Events & Memories | Jayeandra Alumni Association',
+    '/payment-status': 'Contribution Ledger | Jayeandra Alumni Association',
+    '/admin/login': 'Administrator Sign In | Jayeandra Alumni Association',
+    '/admin/dashboard': 'Admin Dashboard | Jayeandra Alumni Association',
+    '/admin/members': 'Member Management | Jayeandra Alumni Association',
+    '/admin/payments': 'Payment Management | Jayeandra Alumni Association',
+    '/admin/transactions': 'Transaction History | Jayeandra Alumni Association',
+    '/admin/reports': 'Financial Audit & Reports | Jayeandra Alumni Association',
+    '/admin/website': 'Website Management | Jayeandra Alumni Association',
+    '/admin/settings': 'Portal & Gateway Settings | Jayeandra Alumni Association',
   };
 
   const isPublicPage = pathname === '/members' || pathname === '/events' || pathname === '/memories';
 
   return (
     <PageMeta
-      title={routeTitles[pathname] || 'Jayeandra Association Portal'}
+      title={routeTitles[pathname] || 'Jayeandra Alumni Association Portal'}
       description={
         pathname === '/events' || pathname === '/memories'
           ? 'Browse previous Jayeandra alumni meet photos, memories, and register teams for upcoming association events.'
           : pathname === '/members'
           ? 'Public alumni directory for Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.'
-          : 'Authenticated member and administrative portal for Jayeandra Association.'
+          : 'Authenticated member and administrative portal for Jayeandra Alumni Association.'
       }
       canonicalPath={pathname}
       noindex={!isPublicPage}

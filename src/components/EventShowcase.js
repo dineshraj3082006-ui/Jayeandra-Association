@@ -4,8 +4,11 @@ import { formatDate } from '../utils/formatters';
 import {
   FaCamera, FaCalendarAlt, FaMapMarkerAlt,
   FaStar, FaExpand, FaChevronLeft, FaChevronRight,
-  FaSyncAlt
+  FaSyncAlt, FaYoutube, FaPlay, FaExternalLinkAlt
 } from 'react-icons/fa';
+import { resolveEventMedia } from '../utils/youtube';
+
+const FALLBACK_MEDIA_IMAGE = `${process.env.PUBLIC_URL || ''}/images/sjsv.jpeg`;
 
 /**
  * Editorial showcase of campus event photographs managed by administrators.
@@ -28,6 +31,8 @@ export default function EventShowcase({
   }, [events.length, selectedIndex]);
 
   const activeEvent = events[selectedIndex] || events[0] || null;
+  const activeMedia = activeEvent ? resolveEventMedia(activeEvent) : { video: null, displayImageUrl: '' };
+  const activeSafeYt = activeMedia.video;
 
   function stepEvent(delta) {
     if (!events.length) return;
@@ -89,27 +94,67 @@ export default function EventShowcase({
       ) : (
         <>
           <div className="hub-spotlight-frame">
-            <button
-              type="button"
-              className="hub-spotlight-img-btn"
-              onClick={() => setLightboxOpen(true)}
-              aria-label={`Open full view of ${activeEvent.title}`}
-            >
-              <img
-                src={activeEvent.imageUrl}
-                alt={activeEvent.title}
-                className="hub-spotlight-img"
-                loading="lazy"
-              />
-              {activeEvent.isFeatured && (
-                <span className="hub-spotlight-badge">
-                  <FaStar size={10} /> Featured Event
+            {activeSafeYt ? (
+              <a
+                href={activeSafeYt.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hub-spotlight-img-btn text-decoration-none"
+                aria-label={`Watch ${activeEvent.title} on YouTube`}
+              >
+                <img
+                  src={activeMedia.displayImageUrl || FALLBACK_MEDIA_IMAGE}
+                  alt={activeEvent.title}
+                  onError={(e) => {
+                    if (e.currentTarget.src !== FALLBACK_MEDIA_IMAGE) {
+                      e.currentTarget.src = FALLBACK_MEDIA_IMAGE;
+                    }
+                  }}
+                  className="hub-spotlight-img"
+                  loading="lazy"
+                />
+                <div className="video-play-overlay" aria-hidden="true">
+                  <span className="video-play-btn">
+                    <FaPlay size={18} style={{ marginLeft: 3 }} />
+                  </span>
+                </div>
+                {activeEvent.isFeatured && (
+                  <span className="hub-spotlight-badge">
+                    <FaStar size={10} /> Featured Highlight
+                  </span>
+                )}
+                <span className="hub-expand-hint" style={{ background: 'rgba(196, 22, 28, 0.92)' }} aria-hidden="true">
+                  <FaYoutube size={13} /> Watch on YouTube <FaExternalLinkAlt size={9} />
                 </span>
-              )}
-              <span className="hub-expand-hint" aria-hidden="true">
-                <FaExpand size={12} /> View Photo
-              </span>
-            </button>
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="hub-spotlight-img-btn"
+                onClick={() => setLightboxOpen(true)}
+                aria-label={`Open full view of ${activeEvent.title}`}
+              >
+                <img
+                  src={activeMedia.displayImageUrl || FALLBACK_MEDIA_IMAGE}
+                  alt={activeEvent.title}
+                  onError={(e) => {
+                    if (e.currentTarget.src !== FALLBACK_MEDIA_IMAGE) {
+                      e.currentTarget.src = FALLBACK_MEDIA_IMAGE;
+                    }
+                  }}
+                  className="hub-spotlight-img"
+                  loading="lazy"
+                />
+                {activeEvent.isFeatured && (
+                  <span className="hub-spotlight-badge">
+                    <FaStar size={10} /> Featured Event
+                  </span>
+                )}
+                <span className="hub-expand-hint" aria-hidden="true">
+                  <FaExpand size={12} /> View Photo
+                </span>
+              </button>
+            )}
 
             <div className="hub-spotlight-caption">
               <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
@@ -141,6 +186,7 @@ export default function EventShowcase({
             <div className="hub-thumb-strip" aria-label="More event photos">
               {events.map((ev, idx) => {
                 const isSelected = idx === selectedIndex;
+                const { displayImageUrl } = resolveEventMedia(ev);
                 return (
                   <button
                     key={ev.id}
@@ -150,7 +196,16 @@ export default function EventShowcase({
                     aria-pressed={isSelected ? 'true' : 'false'}
                     aria-label={`Preview ${ev.title}`}
                   >
-                    <img src={ev.imageUrl} alt={ev.title} loading="lazy" />
+                    <img
+                      src={displayImageUrl || FALLBACK_MEDIA_IMAGE}
+                      alt={ev.title}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== FALLBACK_MEDIA_IMAGE) {
+                          e.currentTarget.src = FALLBACK_MEDIA_IMAGE;
+                        }
+                      }}
+                      loading="lazy"
+                    />
                     <span className="hub-thumb-title">{ev.title}</span>
                   </button>
                 );

@@ -101,7 +101,7 @@ export default function HomeIntroCurtain({
           <div className="intro-wordmark-wrap">
             <svg
               className="intro-wordmark-svg"
-              viewBox="0 0 470 46"
+              viewBox="0 0 600 46"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
               preserveAspectRatio="xMinYMid meet"
@@ -111,7 +111,7 @@ export default function HomeIntroCurtain({
                 y="32"
                 className="intro-wordmark-svg-text"
               >
-                JAYEANDRA ASSOCIATION
+                JAYEANDRA ALUMNI ASSOCIATION
               </text>
             </svg>
           </div>

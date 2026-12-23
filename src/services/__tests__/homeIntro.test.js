@@ -127,7 +127,7 @@ describe('Homepage 5-Stage Intro Orchestrator & Choreography', () => {
       jest.advanceTimersByTime(1050);
     });
     expect(screen.queryByTestId('hero-title-word-1')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Jayeandra Association/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Jayeandra Alumni Association/i })).toBeInTheDocument();
 
     await act(async () => {
       await Promise.resolve();

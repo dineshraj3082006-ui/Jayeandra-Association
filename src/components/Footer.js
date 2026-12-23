@@ -29,7 +29,7 @@ export default function Footer() {
               </div>
               <div>
                 <div className="display-heading mb-0 fw-bold text-white" style={{ fontSize: '1.15rem' }}>
-                  Jayeandra Association
+                  Jayeandra Alumni Association
                 </div>
                 <small className="tamil-text d-block" style={{ color: 'var(--brand-gold)', fontWeight: 500, fontSize: '0.8rem' }}>
                   Sri Jayeandra Saraswathy Vidyaalayaa • ஸ்ரீ ஜெயேந்திர சரஸ்வதி வித்யாலயா
@@ -115,7 +115,7 @@ export default function Footer() {
 
         <div className="footer-bottom">
           <p className="mb-0" style={{ color: '#CBD5E1' }}>
-            &copy; {year} Jayeandra Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.
+            &copy; {year} Jayeandra Alumni Association — Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram.
             <span className="d-block d-sm-inline"> | Built with pride for our alumni fraternity.</span>
           </p>
         </div>

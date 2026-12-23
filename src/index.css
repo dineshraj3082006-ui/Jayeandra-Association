@@ -1865,8 +1865,8 @@ body[data-home-intro-curtain="true"] .pwa-floating-bar {
 }
 
 .intro-wordmark-wrap {
-  width: clamp(200px, 64vw, 470px);
-  max-width: 80vw;
+  width: clamp(220px, 68vw, 560px);
+  max-width: 82vw;
   display: flex;
   align-items: center;
 }
@@ -2736,6 +2736,41 @@ body[data-home-intro-curtain="true"] .pwa-floating-bar {
   background: rgba(16, 32, 53, 0.84);
   padding: 4px 10px;
   border-radius: 999px;
+}
+
+.video-play-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(16, 32, 53, 0.28) 0%, rgba(16, 32, 53, 0.08) 70%);
+  pointer-events: none;
+}
+
+.video-play-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(196, 22, 28, 0.92);
+  color: #FFFFFF;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.video-play-btn--sm {
+  width: 46px;
+  height: 46px;
+}
+
+a:hover .video-play-btn,
+a:focus-visible .video-play-btn {
+  transform: scale(1.08);
+  background: #D91E26;
 }
 
 .hub-spotlight-caption {

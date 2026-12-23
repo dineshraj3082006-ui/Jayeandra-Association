@@ -1,4 +1,6 @@
 import { supabase } from '../supabase';
+import { parseSafeYouTubeUrl } from '../utils/youtube';
+import { isPastEventDate, resolveEffectiveCategory } from '../utils/eventClassification';
 
 const EVENT_BUCKET = 'event-photos';
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -139,17 +141,22 @@ async function callCommunityWithFallback(path, init, supabaseFallback) {
 
 export function toAppEvent(row) {
   if (!row) return null;
+  const rawImage = row.image_url || row.imageUrl || '';
+  const ytFromImage = parseSafeYouTubeUrl(rawImage);
+  const resolvedVideo = parseSafeYouTubeUrl(row.video_url || row.videoUrl) || ytFromImage;
+  const resolvedCategory = resolveEffectiveCategory(row);
   return {
     id: row.id,
     title: row.title || '',
     description: row.description || '',
     eventDate: row.event_date || row.eventDate || '',
     location: row.location || '',
-    imageUrl: row.image_url || row.imageUrl || '',
+    imageUrl: ytFromImage ? ytFromImage.thumbnailUrl : rawImage,
+    videoUrl: resolvedVideo ? resolvedVideo.url : '',
     storagePath: row.storage_path || row.storagePath || null,
     isFeatured: Boolean(row.is_featured ?? row.isFeatured),
-    category: row.category || 'memory',
-    registrationOpen: Boolean(row.registration_open ?? row.registrationOpen),
+    category: resolvedCategory,
+    registrationOpen: resolvedCategory === 'event' && Boolean(row.registration_open ?? row.registrationOpen),
     maxTeamSize: Number(row.max_team_size ?? row.maxTeamSize ?? 5),
     registrationDeadline: row.registration_deadline || row.registrationDeadline || '',
     teamCount: Number(row.team_count ?? row.teamCount ?? 0),
@@ -335,6 +342,18 @@ export async function createEvent(payload) {
 
       let finalImageUrl = '';
       let storagePath = null;
+      let cleanVideoUrl = null;
+
+      if (payload.videoUrl) {
+        const parsedYt = parseSafeYouTubeUrl(String(payload.videoUrl));
+        if (!parsedYt) {
+          throw new Error('Video link must be a valid YouTube URL (youtube.com or youtu.be).');
+        }
+        cleanVideoUrl = parsedYt.url;
+        if (!payload.imageDataUrl && !payload.imageUrl) {
+          finalImageUrl = parsedYt.thumbnailUrl;
+        }
+      }
 
       if (payload.imageDataUrl) {
         const { mimeType, ext, blob } = dataUrlToBlob(payload.imageDataUrl);
@@ -354,7 +373,14 @@ export async function createEvent(payload) {
         finalImageUrl = pub?.publicUrl || '';
         storagePath = fileKey;
       } else if (payload.imageUrl) {
-        finalImageUrl = String(payload.imageUrl).trim();
+        const candidate = String(payload.imageUrl).trim();
+        const ytFromImage = parseSafeYouTubeUrl(candidate);
+        if (ytFromImage) {
+          finalImageUrl = ytFromImage.thumbnailUrl;
+          if (!cleanVideoUrl) cleanVideoUrl = ytFromImage.url;
+        } else {
+          finalImageUrl = candidate;
+        }
       }
 
       if (payload.isFeatured) {
@@ -380,12 +406,14 @@ export async function createEvent(payload) {
         created_by: user.id,
         created_by_name: createdByName,
       };
+      const isUpcomingEvent = payload.category === 'event' && !isPastEventDate(payload.eventDate);
       const extendedInsert = {
         ...baseInsert,
-        category: payload.category === 'event' ? 'event' : 'memory',
-        registration_open: Boolean(payload.registrationOpen),
+        category: isUpcomingEvent ? 'event' : 'memory',
+        registration_open: isUpcomingEvent ? Boolean(payload.registrationOpen) : false,
         max_team_size: Number(payload.maxTeamSize || 5),
-        registration_deadline: payload.registrationDeadline || null,
+        registration_deadline: isUpcomingEvent ? (payload.registrationDeadline || null) : null,
+        ...(cleanVideoUrl ? { video_url: cleanVideoUrl } : {}),
       };
 
       let { data: row, error } = await supabase
@@ -394,8 +422,8 @@ export async function createEvent(payload) {
         .select()
         .single();
 
-      if (error && /column .*?(category|registration_open|max_team_size|registration_deadline)/i.test(String(error.message || ''))) {
-        if (!payload.registrationOpen && payload.category !== 'event') {
+      if (error && /column .*?(category|registration_open|max_team_size|registration_deadline|video_url)/i.test(String(error.message || ''))) {
+        if (!payload.registrationOpen && payload.category !== 'event' && !cleanVideoUrl) {
           ({ data: row, error } = await supabase
             .from('alumni_events')
             .insert([baseInsert])
@@ -429,11 +457,37 @@ export async function updateEvent(id, payload) {
       if (payload.title !== undefined) updates.title = String(payload.title).trim();
       if (payload.description !== undefined) updates.description = payload.description || null;
       if (payload.location !== undefined) updates.location = payload.location || null;
-      if (payload.eventDate !== undefined) updates.event_date = payload.eventDate || null;
-      if (payload.category !== undefined) updates.category = payload.category === 'event' ? 'event' : 'memory';
-      if (typeof payload.registrationOpen === 'boolean') updates.registration_open = payload.registrationOpen;
+      if (payload.eventDate !== undefined) {
+        updates.event_date = payload.eventDate || null;
+        if (isPastEventDate(payload.eventDate)) {
+          updates.category = 'memory';
+          updates.registration_open = false;
+          updates.registration_deadline = null;
+        }
+      }
+      if (payload.category !== undefined && updates.category !== 'memory') {
+        updates.category = payload.category === 'event' ? 'event' : 'memory';
+        if (updates.category === 'memory') {
+          updates.registration_open = false;
+          updates.registration_deadline = null;
+        }
+      }
+      if (typeof payload.registrationOpen === 'boolean' && updates.category !== 'memory') {
+        updates.registration_open = payload.registrationOpen;
+      }
       if (payload.maxTeamSize !== undefined) updates.max_team_size = Number(payload.maxTeamSize || 5);
       if (payload.registrationDeadline !== undefined) updates.registration_deadline = payload.registrationDeadline || null;
+      if (payload.videoUrl !== undefined) {
+        if (!payload.videoUrl) {
+          updates.video_url = null;
+        } else {
+          const parsedYt = parseSafeYouTubeUrl(String(payload.videoUrl));
+          if (!parsedYt) {
+            throw new Error('Video link must be a valid YouTube URL.');
+          }
+          updates.video_url = parsedYt.url;
+        }
+      }
       if (typeof payload.isFeatured === 'boolean') {
         if (payload.isFeatured) {
           await supabase

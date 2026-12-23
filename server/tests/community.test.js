@@ -8,6 +8,7 @@ const { requireAdmin } = require('../middleware/auth');
 const {
   createCommunityRouter,
   isSafeHttpsUrl,
+  parseSafeYouTubeUrl,
   parseImageDataUrl,
   sanitizeEventDate,
 } = require('../routes/communityRoutes');
@@ -533,5 +534,61 @@ describe('Community Events & Alumni Group Chat Routes', () => {
 
     const delRegRes = await requestJson(app, 'DELETE', `/api/community/registrations/${adminRosterRes.json.registrations[0].id}`);
     assert.equal(delRegRes.status, 200);
+  });
+
+  it('validates YouTube video URLs, auto-populates thumbnail, and rejects unsafe video links', async () => {
+    const validWatch = parseSafeYouTubeUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s');
+    assert.equal(validWatch.videoId, 'dQw4w9WgXcQ');
+    assert.equal(validWatch.url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s');
+    assert.equal(validWatch.thumbnailUrl, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+
+    const validShort = parseSafeYouTubeUrl('https://youtu.be/abc123XYZ_9');
+    assert.equal(validShort.url, 'https://www.youtube.com/watch?v=abc123XYZ_9');
+    assert.equal(parseSafeYouTubeUrl('https://evil.com/watch?v=dQw4w9WgXcQ'), null);
+    assert.equal(parseSafeYouTubeUrl(['javascript', ':alert(1)'].join('')), null);
+
+    activeAuth = {
+      user: { id: 'user-admin-1', email: 'admin@sjsv.in' },
+      email: 'admin@sjsv.in',
+      isAdmin: true,
+      member: null,
+    };
+
+    const badVidRes = await requestJson(app, 'POST', '/api/community/events', {
+      title: 'Invalid External Video',
+      category: 'memory',
+      videoUrl: 'https://evil.example.com/video.mp4',
+    });
+    assert.equal(badVidRes.status, 400);
+
+    const ytCreateRes = await requestJson(app, 'POST', '/api/community/events', {
+      title: '2025 Alumni Meet Highlights',
+      description: 'Full alumni meet video recap.',
+      category: 'memory',
+      registrationOpen: true,
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      isFeatured: true,
+    });
+    assert.equal(ytCreateRes.status, 201);
+    assert.equal(ytCreateRes.json.event.video_url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    assert.equal(ytCreateRes.json.event.image_url, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+    assert.equal(ytCreateRes.json.event.registration_open, false);
+
+    const pubRes = await requestJson(app, 'GET', '/api/community/public/events');
+    assert.equal(pubRes.status, 200);
+    assert.equal(pubRes.json.events[0].video_url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    assert.equal(pubRes.json.events[0].registration_open, false);
+
+    // Past-dated post (e.g. 2022-07-02) is automatically classified as Memory with no registration
+    const pastEventRes = await requestJson(app, 'POST', '/api/community/events', {
+      title: 'Alumini Meet (2022)',
+      eventDate: '2022-07-02',
+      category: 'event',
+      registrationOpen: true,
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+    });
+    assert.equal(pastEventRes.status, 201);
+    assert.equal(pastEventRes.json.event.category, 'memory');
+    assert.equal(pastEventRes.json.event.registration_open, false);
   });
 });

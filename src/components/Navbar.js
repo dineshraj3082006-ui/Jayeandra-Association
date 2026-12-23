@@ -251,7 +251,7 @@ export default function PublicNavbar({
                   color: '#ffffff',
                 }}
               >
-                JAYEANDRA ASSOCIATION
+                JAYEANDRA ALUMNI ASSOCIATION
               </div>
               <div
                 className="text-truncate tamil-text navbar-intro-brand-subtitle"

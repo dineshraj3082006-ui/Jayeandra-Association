@@ -13,8 +13,13 @@ import { formatDate } from '../utils/formatters';
 import {
   FaCamera, FaUpload, FaLink, FaStar, FaRegStar,
   FaTrash, FaCalendarAlt, FaMapMarkerAlt, FaCheckCircle,
-  FaExclamationTriangle, FaTimes, FaUsers, FaTrophy
+  FaExclamationTriangle, FaTimes, FaUsers, FaTrophy,
+  FaYoutube, FaExternalLinkAlt
 } from 'react-icons/fa';
+import { parseSafeYouTubeUrl, resolveEventMedia } from '../utils/youtube';
+import { isPastEventDate, isEffectiveUpcomingEvent } from '../utils/eventClassification';
+
+const FALLBACK_MEDIA_IMAGE = `${process.env.PUBLIC_URL || ''}/images/sjsv.jpeg`;
 
 export default function AdminEventManager() {
   const fileInputRef = useRef(null);
@@ -30,6 +35,7 @@ export default function AdminEventManager() {
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
   const [imageDataUrl, setImageDataUrl] = useState('');
   const [fileName, setFileName] = useState('');
   const [isFeatured, setIsFeatured] = useState(true);
@@ -115,6 +121,17 @@ export default function AdminEventManager() {
       return;
     }
 
+    const parsedVideo = videoUrl.trim() ? parseSafeYouTubeUrl(videoUrl) : null;
+    if (videoUrl.trim() && !parsedVideo) {
+      setFormError('Please enter a valid YouTube video URL (youtube.com or youtu.be).');
+      return;
+    }
+
+    if (sourceMode === 'youtube' && !parsedVideo) {
+      setFormError('Please enter a valid YouTube video URL (e.g. https://www.youtube.com/watch?v=... or https://youtu.be/...).');
+      return;
+    }
+
     if (sourceMode === 'upload' && !imageDataUrl) {
       setFormError('Please upload an event photo (JPG, PNG, or WebP).');
       return;
@@ -132,8 +149,9 @@ export default function AdminEventManager() {
         description: description.trim(),
         eventDate: eventDate || null,
         location: location.trim(),
-        imageDataUrl: sourceMode === 'upload' ? imageDataUrl : undefined,
+        imageDataUrl: (sourceMode === 'upload' || (sourceMode === 'youtube' && imageDataUrl)) ? imageDataUrl : undefined,
         imageUrl: sourceMode === 'url' ? imageUrl.trim() : undefined,
+        videoUrl: parsedVideo ? parsedVideo.url : undefined,
         isFeatured,
         category,
         registrationOpen: category === 'event' ? registrationOpen : false,
@@ -153,8 +171,10 @@ export default function AdminEventManager() {
       setLocation('');
       setDescription('');
       setImageUrl('');
+      setVideoUrl('');
       clearSelectedFile();
       setIsFeatured(false);
+      setCategory('memory');
       setRegistrationOpen(false);
       setMaxTeamSize(5);
       setRegistrationDeadline('');
@@ -191,6 +211,29 @@ export default function AdminEventManager() {
       );
     } catch (err) {
       setFormError(err.message || 'Could not update spotlight status.');
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  async function handleToggleCategory(eventItem) {
+    const nextCat = eventItem.category === 'event' ? 'memory' : 'event';
+    setBusyId(eventItem.id);
+    setFormError('');
+    setSuccessMsg('');
+    try {
+      const updated = await updateEvent(eventItem.id, {
+        category: nextCat,
+        registrationOpen: nextCat === 'event' ? true : false,
+      });
+      setEvents((prev) => prev.map((ev) => (ev.id === updated.id ? { ...ev, ...updated } : ev)));
+      setSuccessMsg(
+        nextCat === 'memory'
+          ? `"${updated.title}" moved to Past Memories (registration disabled).`
+          : `"${updated.title}" moved to Upcoming Events (team registration opened).`
+      );
+    } catch (err) {
+      setFormError(err.message || 'Could not change post type.');
     } finally {
       setBusyId('');
     }
@@ -247,7 +290,14 @@ export default function AdminEventManager() {
     }
   }
 
-  const previewSrc = sourceMode === 'upload' ? imageDataUrl : imageUrl.trim().startsWith('https://') ? imageUrl.trim() : '';
+  const parsedFormYt = videoUrl.trim() ? parseSafeYouTubeUrl(videoUrl) : null;
+  const previewSrc = imageDataUrl
+    ? imageDataUrl
+    : sourceMode === 'url' && imageUrl.trim().startsWith('https://')
+      ? imageUrl.trim()
+      : sourceMode === 'youtube' && parsedFormYt
+        ? parsedFormYt.thumbnailUrl
+        : '';
 
   return (
     <div id="events" className="surface-card p-3 p-sm-4 mb-4">
@@ -270,8 +320,9 @@ export default function AdminEventManager() {
           <FaExclamationTriangle className="mt-1 flex-shrink-0" />
           <div className="small">
             <strong>Database migration pending:</strong> Apply{' '}
-            <code>supabase/migrations/20261220210000_public_directory_and_events_registration.sql</code> (and{' '}
-            <code>20261220140000_events_and_group_chat.sql</code>) in Supabase SQL Editor to enable public events, team registration, and uploads.
+            <code>supabase/migrations/20261223190000_event_video_url.sql</code> (and{' '}
+            <code>20261220210000_public_directory_and_events_registration.sql</code> /{' '}
+            <code>20261220140000_events_and_group_chat.sql</code>) in Supabase SQL Editor to enable YouTube video links, public events, team registration, and uploads.
           </div>
         </Alert>
       )}
@@ -319,6 +370,7 @@ export default function AdminEventManager() {
                   size="sm"
                   variant={category === 'event' ? 'dark' : 'outline-secondary'}
                   className="flex-fill d-inline-flex align-items-center justify-content-center gap-1"
+                  disabled={isPastEventDate(eventDate)}
                   onClick={() => {
                     setCategory('event');
                     setRegistrationOpen(true);
@@ -327,8 +379,13 @@ export default function AdminEventManager() {
                   <FaTrophy size={12} /> Upcoming Event
                 </Button>
               </div>
+              {isPastEventDate(eventDate) && (
+                <div className="small mb-2 px-2 py-1 rounded-2" style={{ background: 'rgba(195, 161, 92, 0.16)', color: 'var(--brand-navy)', fontSize: '0.74rem' }}>
+                  Event date is in the past — automatically shown as a Past Memory (no registration).
+                </div>
+              )}
 
-              <div className="d-flex gap-2 mb-3">
+              <div className="d-flex gap-2 mb-3 flex-wrap">
                 <Button
                   type="button"
                   size="sm"
@@ -336,7 +393,16 @@ export default function AdminEventManager() {
                   className="flex-fill d-inline-flex align-items-center justify-content-center gap-1"
                   onClick={() => setSourceMode('upload')}
                 >
-                  <FaUpload size={12} /> Upload Photo
+                  <FaUpload size={12} /> Photo
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={sourceMode === 'youtube' ? 'danger' : 'outline-secondary'}
+                  className="flex-fill d-inline-flex align-items-center justify-content-center gap-1"
+                  onClick={() => setSourceMode('youtube')}
+                >
+                  <FaYoutube size={13} /> YouTube Video
                 </Button>
                 <Button
                   type="button"
@@ -349,10 +415,28 @@ export default function AdminEventManager() {
                 </Button>
               </div>
 
-              {sourceMode === 'upload' ? (
+              {sourceMode === 'youtube' && (
+                <Form.Group className="mb-3">
+                  <Form.Label className="small fw-semibold mb-1">YouTube Video Link *</Form.Label>
+                  <Form.Control
+                    type="url"
+                    size="sm"
+                    value={videoUrl}
+                    onChange={(e) => setVideoUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                  />
+                  <div className="small mt-1" style={{ color: 'var(--text-muted)', fontSize: '0.74rem' }}>
+                    Thumbnail is captured automatically from YouTube. Clicking this memory redirects directly to YouTube.
+                  </div>
+                </Form.Group>
+              )}
+
+              {(sourceMode === 'upload' || sourceMode === 'youtube') && (
                 <Form.Group className="mb-3">
                   <Form.Label className="small fw-semibold mb-1">
-                    Event Photo File (JPG, PNG, WebP)
+                    {sourceMode === 'youtube'
+                      ? 'Custom Cover Photo (Optional — defaults to YouTube thumbnail)'
+                      : 'Event Photo File (JPG, PNG, WebP)'}
                   </Form.Label>
                   <Form.Control
                     ref={fileInputRef}
@@ -375,7 +459,9 @@ export default function AdminEventManager() {
                     </div>
                   )}
                 </Form.Group>
-              ) : (
+              )}
+
+              {sourceMode === 'url' && (
                 <Form.Group className="mb-3">
                   <Form.Label className="small fw-semibold mb-1">HTTPS Photo URL</Form.Label>
                   <Form.Control
@@ -388,13 +474,33 @@ export default function AdminEventManager() {
                 </Form.Group>
               )}
 
+              {sourceMode !== 'youtube' && (
+                <Form.Group className="mb-3">
+                  <Form.Label className="small fw-semibold mb-1">YouTube Video Redirect Link (Optional)</Form.Label>
+                  <Form.Control
+                    type="url"
+                    size="sm"
+                    value={videoUrl}
+                    onChange={(e) => setVideoUrl(e.target.value)}
+                    placeholder="https://youtu.be/... (redirects to YouTube on click)"
+                  />
+                </Form.Group>
+              )}
+
               {previewSrc && (
-                <div className="mb-3 rounded-3 overflow-hidden border" style={{ background: '#102035' }}>
+                <div className="position-relative mb-3 rounded-3 overflow-hidden border" style={{ background: '#102035' }}>
                   <img
                     src={previewSrc}
                     alt="Selected event preview"
                     style={{ width: '100%', height: 150, objectFit: 'cover', display: 'block' }}
                   />
+                  {parsedFormYt && (
+                    <div className="video-play-overlay" aria-hidden="true">
+                      <span className="video-play-btn video-play-btn--sm">
+                        <FaYoutube size={22} />
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -419,7 +525,14 @@ export default function AdminEventManager() {
                       type="date"
                       size="sm"
                       value={eventDate}
-                      onChange={(e) => setEventDate(e.target.value)}
+                      onChange={(e) => {
+                        const nextDate = e.target.value;
+                        setEventDate(nextDate);
+                        if (isPastEventDate(nextDate)) {
+                          setCategory('memory');
+                          setRegistrationOpen(false);
+                        }
+                      }}
                     />
                   </Form.Group>
                 </Col>
@@ -544,7 +657,11 @@ export default function AdminEventManager() {
             </div>
           ) : (
             <Row className="g-3">
-              {events.map((ev) => (
+              {events.map((ev) => {
+                const { video: evVideo, displayImageUrl } = resolveEventMedia(ev);
+                const isPast = isPastEventDate(ev.eventDate);
+                const isUpcoming = isEffectiveUpcomingEvent(ev);
+                return (
                 <Col sm={6} key={ev.id}>
                   <div
                     className="rounded-3 overflow-hidden h-100 d-flex flex-column"
@@ -557,8 +674,13 @@ export default function AdminEventManager() {
                   >
                     <div className="position-relative" style={{ height: 140, background: '#172B46' }}>
                       <img
-                        src={ev.imageUrl}
+                        src={displayImageUrl || FALLBACK_MEDIA_IMAGE}
                         alt={ev.title}
+                        onError={(e) => {
+                          if (e.currentTarget.src !== FALLBACK_MEDIA_IMAGE) {
+                            e.currentTarget.src = FALLBACK_MEDIA_IMAGE;
+                          }
+                        }}
                         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                       />
                       {ev.isFeatured && (
@@ -599,10 +721,21 @@ export default function AdminEventManager() {
                       )}
 
                       <div className="d-flex flex-wrap gap-1 mb-2">
-                        <Badge bg={ev.category === 'event' ? 'primary' : 'secondary'} style={{ fontSize: '0.68rem' }}>
-                          {ev.category === 'event' ? 'Event' : 'Memory'}
+                        <Badge bg={isUpcoming ? 'primary' : 'secondary'} style={{ fontSize: '0.68rem' }}>
+                          {isUpcoming ? 'Upcoming Event' : 'Memory'}
                         </Badge>
-                        {ev.registrationOpen && (
+                        {evVideo && (
+                          <a
+                            href={evVideo.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="badge bg-danger text-decoration-none d-inline-flex align-items-center gap-1"
+                            style={{ fontSize: '0.68rem' }}
+                          >
+                            <FaYoutube size={10} /> YouTube <FaExternalLinkAlt size={8} />
+                          </a>
+                        )}
+                        {isUpcoming && ev.registrationOpen && (
                           <Badge bg="success" style={{ fontSize: '0.68rem' }}>
                             Teams Open ({ev.teamCount || 0})
                           </Badge>
@@ -620,16 +753,30 @@ export default function AdminEventManager() {
                           {ev.isFeatured ? <FaStar size={11} /> : <FaRegStar size={11} />}
                           {ev.isFeatured ? 'Spotlighted' : 'Set Spotlight'}
                         </Button>
-                        <Button
-                          size="sm"
-                          variant={ev.registrationOpen ? 'outline-success' : 'outline-dark'}
-                          style={{ fontSize: '0.74rem' }}
-                          disabled={busyId === ev.id}
-                          onClick={() => handleToggleRegistration(ev)}
-                          title="Toggle team registration"
-                        >
-                          {ev.registrationOpen ? 'Close Teams' : 'Open Teams'}
-                        </Button>
+                        {isUpcoming && (
+                          <Button
+                            size="sm"
+                            variant={ev.registrationOpen ? 'outline-success' : 'outline-dark'}
+                            style={{ fontSize: '0.74rem' }}
+                            disabled={busyId === ev.id}
+                            onClick={() => handleToggleRegistration(ev)}
+                            title="Toggle team registration"
+                          >
+                            {ev.registrationOpen ? 'Close Teams' : 'Open Teams'}
+                          </Button>
+                        )}
+                        {!isPast && (
+                          <Button
+                            size="sm"
+                            variant="outline-secondary"
+                            style={{ fontSize: '0.74rem' }}
+                            disabled={busyId === ev.id}
+                            onClick={() => handleToggleCategory(ev)}
+                            title={isUpcoming ? 'Move to Past Memories (removes registration)' : 'Convert to Upcoming Event'}
+                          >
+                            {isUpcoming ? 'Move to Memory' : 'Make Event'}
+                          </Button>
+                        )}
 
                         {confirmDeleteId === ev.id ? (
                           <div className="d-flex gap-1">
@@ -666,7 +813,8 @@ export default function AdminEventManager() {
                     </div>
                   </div>
                 </Col>
-              ))}
+              );
+              })}
             </Row>
           )}
         </Col>

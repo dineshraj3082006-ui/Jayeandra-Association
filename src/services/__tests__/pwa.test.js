@@ -10,12 +10,12 @@ import { applyServiceWorkerUpdate } from '../swRegistration';
 describe('PWA Manifest, Icons & Service Worker Policy', () => {
   const rootDir = path.resolve(__dirname, '../../..');
 
-  test('manifest.json defines valid Jayeandra Association identity and real PNG icons', () => {
+  test('manifest.json defines valid Jayeandra Alumni Association identity and real PNG icons', () => {
     const manifestPath = path.join(rootDir, 'public', 'manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
-    expect(manifest.name).toBe('Jayeandra Association');
-    expect(manifest.short_name).toBe('Jayeandra');
+    expect(manifest.name).toBe('Jayeandra Alumni Association');
+    expect(manifest.short_name).toBe('Jayeandra Alumni');
     expect(manifest.display).toBe('standalone');
     expect(manifest.scope).toBe('/');
     expect(manifest.start_url).toMatch(/^\//);
@@ -66,7 +66,7 @@ describe('PWA Install Experience, Offline Indicator & Update Guard', () => {
       </PwaProvider>
     );
 
-    expect(screen.queryByRole('complementary', { name: /Install Jayeandra Association App/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: /Install Jayeandra Alumni Association App/i })).not.toBeInTheDocument();
 
     const promptMock = jest.fn(() => Promise.resolve());
     const bipEvent = new Event('beforeinstallprompt');
@@ -77,10 +77,10 @@ describe('PWA Install Experience, Offline Indicator & Update Guard', () => {
       window.dispatchEvent(bipEvent);
     });
 
-    expect(screen.getByText('Install Jayeandra App')).toBeInTheDocument();
+    expect(screen.getByText('Install Jayeandra Alumni App')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Dismiss install banner/i }));
-    expect(screen.queryByText('Install Jayeandra App')).not.toBeInTheDocument();
+    expect(screen.queryByText('Install Jayeandra Alumni App')).not.toBeInTheDocument();
   });
 
   test('renders honest offline banner when navigator loses connectivity', () => {

@@ -39,7 +39,7 @@ function isMissingEventColumnError(err) {
   return (
     code === '42703' ||
     code === 'PGRST204' ||
-    /column .*?(category|registration_open|max_team_size|registration_deadline)/i.test(msg)
+    /column .*?(category|registration_open|max_team_size|registration_deadline|video_url)/i.test(msg)
   );
 }
 
@@ -55,7 +55,7 @@ function migrationErrorResponse(res, phase4 = false) {
   return res.status(503).json({
     code: 'MIGRATION_REQUIRED',
     error: phase4
-      ? 'Events & team registration tables/columns are not initialized yet. Apply supabase/migrations/20261220210000_public_directory_and_events_registration.sql in Supabase SQL Editor.'
+      ? 'Events & video/team registration columns are not initialized yet. Apply supabase/migrations/20261220210000_public_directory_and_events_registration.sql and 20261223190000_event_video_url.sql in Supabase SQL Editor.'
       : 'Community tables are not initialized yet. Apply supabase/migrations/20261220140000_events_and_group_chat.sql in Supabase SQL Editor.',
   });
 }
@@ -81,6 +81,64 @@ function isSafeHttpsUrl(rawUrl) {
   } catch {
     return false;
   }
+}
+
+const ALLOWED_YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtu.be',
+  'music.youtube.com',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com',
+]);
+
+function parseSafeYouTubeUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 1000) return null;
+
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!ALLOWED_YOUTUBE_HOSTS.has(host)) {
+    return null;
+  }
+
+  let videoId = '';
+  const pathParts = parsed.pathname.split('/').filter(Boolean);
+
+  if (host === 'youtu.be') {
+    videoId = pathParts[0] || '';
+  } else if (parsed.pathname === '/watch' || parsed.pathname === '/watch/') {
+    videoId = parsed.searchParams.get('v') || '';
+  } else if (pathParts.length >= 2 && ['shorts', 'live', 'embed', 'v'].includes(pathParts[0])) {
+    videoId = pathParts[1] || '';
+  }
+
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+    return null;
+  }
+
+  const startParam = parsed.searchParams.get('t') || parsed.searchParams.get('start');
+  const cleanCanonicalUrl = startParam && /^\d+[smh]?$/i.test(startParam)
+    ? `https://www.youtube.com/watch?v=${videoId}&t=${encodeURIComponent(startParam)}`
+    : `https://www.youtube.com/watch?v=${videoId}`;
+
+  return {
+    videoId,
+    url: cleanCanonicalUrl,
+    thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+  };
 }
 
 function parseImageDataUrl(dataUrl) {
@@ -110,6 +168,32 @@ function sanitizeEventDate(raw) {
   const val = String(raw).trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return null;
   return val;
+}
+
+function getTodayIsoDate(now = new Date()) {
+  try {
+    const formatted = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) {
+      return formatted;
+    }
+  } catch {
+    // Fallback below
+  }
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function isPastEventDate(eventDate) {
+  const clean = sanitizeEventDate(eventDate);
+  if (!clean) return false;
+  return clean < getTodayIsoDate();
 }
 
 function sanitizeEventCategory(raw) {
@@ -167,13 +251,17 @@ async function attachTeamCounts(db, eventRows) {
     // Graceful when team registration migration has not yet run
   }
 
-  return list.map((row) => ({
-    ...row,
-    category: row.category || 'memory',
-    registration_open: Boolean(row.registration_open),
-    max_team_size: Number(row.max_team_size || 5),
-    team_count: countsMap.get(row.id) || 0,
-  }));
+  return list.map((row) => {
+    const isPast = isPastEventDate(row.event_date);
+    const effectiveCategory = (row.category || 'memory') === 'event' && !isPast ? 'event' : 'memory';
+    return {
+      ...row,
+      category: effectiveCategory,
+      registration_open: effectiveCategory === 'event' && Boolean(row.registration_open),
+      max_team_size: Number(row.max_team_size || 5),
+      team_count: countsMap.get(row.id) || 0,
+    };
+  });
 }
 
 function requireActiveCommunityMember(req, res, next) {
@@ -326,8 +414,11 @@ function createCommunityRouter({
       if (!ev.registration_open) {
         return res.status(400).json({ error: 'Team registration is closed for this event.' });
       }
+      if (isPastEventDate(ev.event_date)) {
+        return res.status(400).json({ error: 'This event has already concluded and registration is closed.' });
+      }
       if (ev.registration_deadline) {
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = getTodayIsoDate();
         if (String(ev.registration_deadline) < todayStr) {
           return res.status(400).json({ error: 'Registration deadline for this event has passed.' });
         }
@@ -414,11 +505,26 @@ function createCommunityRouter({
       const rawDate = body.eventDate ?? body.event_date;
       const eventDate = sanitizeEventDate(rawDate);
       const isFeatured = Boolean(body.isFeatured ?? body.is_featured);
-      const category = body.category !== undefined ? sanitizeEventCategory(body.category) : 'memory';
-      const registrationOpen = Boolean(body.registrationOpen ?? body.registration_open);
+      const requestedCategory = body.category !== undefined ? sanitizeEventCategory(body.category) : 'memory';
+      const category = requestedCategory && !isPastEventDate(eventDate) ? requestedCategory : (requestedCategory ? 'memory' : null);
+      const registrationOpen = category === 'event' ? Boolean(body.registrationOpen ?? body.registration_open) : false;
       const maxTeamSize = sanitizeTeamSize(body.maxTeamSize ?? body.max_team_size, 5);
       const rawDeadline = body.registrationDeadline ?? body.registration_deadline;
-      const registrationDeadline = sanitizeEventDate(rawDeadline);
+      const registrationDeadline = category === 'event' ? sanitizeEventDate(rawDeadline) : null;
+      const rawVideoUrl = body.videoUrl ?? body.video_url;
+      let cleanVideoUrl = null;
+      let autoYoutubeThumb = '';
+
+      if (rawVideoUrl !== undefined && rawVideoUrl !== null && String(rawVideoUrl).trim() !== '') {
+        const parsedYt = parseSafeYouTubeUrl(String(rawVideoUrl));
+        if (!parsedYt) {
+          return res.status(400).json({
+            error: 'Video link must be a valid YouTube URL (e.g., https://www.youtube.com/watch?v=... or https://youtu.be/...).',
+          });
+        }
+        cleanVideoUrl = parsedYt.url;
+        autoYoutubeThumb = parsedYt.thumbnailUrl;
+      }
 
       if (title.length < 2 || title.length > 140) {
         return res.status(400).json({ error: 'Event title must be between 2 and 140 characters.' });
@@ -493,15 +599,25 @@ function createCommunityRouter({
         storagePath = fileKey;
       } else if (body.imageUrl || body.image_url) {
         const candidateUrl = String(body.imageUrl || body.image_url).trim();
-        if (!isSafeHttpsUrl(candidateUrl)) {
-          return res.status(400).json({
-            error: 'Photo URL must be a valid https:// image address.',
-          });
+        const ytFromImageField = parseSafeYouTubeUrl(candidateUrl);
+        if (ytFromImageField) {
+          finalImageUrl = ytFromImageField.thumbnailUrl;
+          if (!cleanVideoUrl) {
+            cleanVideoUrl = ytFromImageField.url;
+          }
+        } else {
+          if (!isSafeHttpsUrl(candidateUrl)) {
+            return res.status(400).json({
+              error: 'Photo URL must be a valid https:// image address.',
+            });
+          }
+          finalImageUrl = candidateUrl;
         }
-        finalImageUrl = candidateUrl;
+      } else if (autoYoutubeThumb) {
+        finalImageUrl = autoYoutubeThumb;
       } else {
         return res.status(400).json({
-          error: 'Please upload an event photo or provide a valid HTTPS image URL.',
+          error: 'Please upload a photo, provide an HTTPS photo URL, or enter a valid YouTube video URL.',
         });
       }
 
@@ -543,15 +659,16 @@ function createCommunityRouter({
         registration_open: registrationOpen,
         max_team_size: maxTeamSize,
         registration_deadline: registrationDeadline,
+        ...(cleanVideoUrl ? { video_url: cleanVideoUrl } : {}),
       };
 
       let { data, error } = await runDbWithRlsFallback(req, (db) =>
         db.from('alumni_events').insert([extendedRecord]).select().single()
       );
 
-      // Compatibility fallback if phase 4 columns haven't been migrated yet & post doesn't require team registration
+      // Compatibility fallback if phase 4 / 4.1 columns haven't been migrated yet & post doesn't require them
       if (error && isMissingEventColumnError(error)) {
-        if (registrationOpen || category === 'event') {
+        if (registrationOpen || category === 'event' || cleanVideoUrl) {
           if (storagePath && uploadDb?.storage) {
             await uploadDb.storage.from(EVENT_BUCKET).remove([storagePath]).catch(() => {});
           }
@@ -618,6 +735,11 @@ function createCommunityRouter({
           return res.status(400).json({ error: 'Event date must be YYYY-MM-DD.' });
         }
         updates.event_date = parsedDate;
+        if (isPastEventDate(parsedDate)) {
+          updates.category = 'memory';
+          updates.registration_open = false;
+          updates.registration_deadline = null;
+        }
       }
       if (typeof body.isFeatured === 'boolean' || typeof body.is_featured === 'boolean') {
         const nextFeatured = Boolean(body.isFeatured ?? body.is_featured);
@@ -639,9 +761,19 @@ function createCommunityRouter({
           return res.status(400).json({ error: 'Category must be either "event" or "memory".' });
         }
         updates.category = nextCat;
+        if (nextCat === 'memory') {
+          updates.registration_open = false;
+          updates.registration_deadline = null;
+        }
       }
       if (typeof body.registrationOpen === 'boolean' || typeof body.registration_open === 'boolean') {
-        updates.registration_open = Boolean(body.registrationOpen ?? body.registration_open);
+        const requestedOpen = Boolean(body.registrationOpen ?? body.registration_open);
+        if (updates.category !== 'memory') {
+          updates.registration_open = requestedOpen;
+          if (requestedOpen && !updates.category) {
+            updates.category = 'event';
+          }
+        }
       }
       if (body.maxTeamSize !== undefined || body.max_team_size !== undefined) {
         const parsedMax = sanitizeTeamSize(body.maxTeamSize ?? body.max_team_size, null);
@@ -657,6 +789,20 @@ function createCommunityRouter({
           return res.status(400).json({ error: 'Registration deadline must be YYYY-MM-DD.' });
         }
         updates.registration_deadline = parsedDeadline;
+      }
+      if (body.videoUrl !== undefined || body.video_url !== undefined) {
+        const rawVideo = body.videoUrl ?? body.video_url;
+        if (!rawVideo || String(rawVideo).trim() === '') {
+          updates.video_url = null;
+        } else {
+          const parsedYt = parseSafeYouTubeUrl(String(rawVideo));
+          if (!parsedYt) {
+            return res.status(400).json({
+              error: 'Video link must be a valid YouTube URL (youtube.com or youtu.be).',
+            });
+          }
+          updates.video_url = parsedYt.url;
+        }
       }
 
       const { data, error } = await runDbWithRlsFallback(req, (db) =>
@@ -933,6 +1079,7 @@ function createCommunityRouter({
 const router = createCommunityRouter();
 router.createCommunityRouter = createCommunityRouter;
 router.isSafeHttpsUrl = isSafeHttpsUrl;
+router.parseSafeYouTubeUrl = parseSafeYouTubeUrl;
 router.parseImageDataUrl = parseImageDataUrl;
 router.sanitizeEventDate = sanitizeEventDate;
 

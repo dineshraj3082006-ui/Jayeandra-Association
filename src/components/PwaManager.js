@@ -106,11 +106,11 @@ export default function PwaManager() {
 
       {/* Install App Banner (only shown when genuinely installable or on iOS Safari) */}
       {showInstallBanner && !updateAvailable && !paymentBusy && isOnline && (
-        <aside className="pwa-floating-bar pwa-install-bar" aria-label="Install Jayeandra Association App">
+        <aside className="pwa-floating-bar pwa-install-bar" aria-label="Install Jayeandra Alumni Association App">
           <div className="pwa-floating-content d-flex align-items-center gap-2">
             <img
               src="/icons/icon-192.png"
-              alt="Jayeandra Association App Icon"
+              alt="Jayeandra Alumni Association App Icon"
               width={36}
               height={36}
               className="rounded-2 flex-shrink-0"
@@ -118,7 +118,7 @@ export default function PwaManager() {
             />
             <div className="pwa-floating-text">
               <div className="fw-bold text-white text-truncate" style={{ fontSize: '0.86rem' }}>
-                Install Jayeandra App
+                Install Jayeandra Alumni App
               </div>
               <div className="small" style={{ fontSize: '0.73rem', color: '#CBD5E1', lineHeight: 1.3 }}>
                 {isIosSafari
@@ -161,7 +161,7 @@ export default function PwaManager() {
               className="rounded-2"
               style={{ border: '1px solid var(--brand-gold)' }}
             />
-            <span>Install Jayeandra on iPhone / iPad</span>
+            <span>Install Jayeandra Alumni on iPhone / iPad</span>
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-4">
@@ -184,7 +184,7 @@ export default function PwaManager() {
             <div className="pwa-ios-step">
               <span className="pwa-ios-step-num">3</span>
               <div className="small">
-                Confirm the name <strong>Jayeandra</strong> and tap <FaCheckCircle className="mx-1" style={{ color: 'var(--brand-forest)' }} aria-hidden="true" /> <strong>Add</strong> in the top-right corner.
+                Confirm the name <strong>Jayeandra Alumni</strong> and tap <FaCheckCircle className="mx-1" style={{ color: 'var(--brand-forest)' }} aria-hidden="true" /> <strong>Add</strong> in the top-right corner.
               </div>
             </div>
           </div>

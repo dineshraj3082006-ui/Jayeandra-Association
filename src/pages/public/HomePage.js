@@ -297,11 +297,11 @@ export default function HomePage() {
                         className={heroWordClass}
                         style={{ '--intro-delay': '160ms' }}
                       >
-                        Association
+                        Alumni Association
                       </span>
                     </>
                   ) : (
-                    'Jayeandra Association'
+                    'Jayeandra Alumni Association'
                   )}
                 </h1>
 
@@ -545,7 +545,7 @@ export default function HomePage() {
                       “The strength of an association is not measured by how many people belong to it, but by how strongly its members stand together.”
                     </p>
                     <footer className="fw-bold small" style={{ color: 'var(--brand-maroon)' }}>
-                      — Jayeandra Association Charter
+                      — Jayeandra Alumni Association Charter
                     </footer>
                   </blockquote>
                 </Col>

@@ -10,13 +10,16 @@ import { fetchPublicEvents, registerEventTeam } from '../../services/communitySe
 import { formatDate } from '../../utils/formatters';
 import {
   FaCalendarAlt, FaMapMarkerAlt, FaUsers, FaImages, FaTrophy,
-  FaCheckCircle, FaChevronLeft, FaChevronRight, FaUserFriends, FaClock
+  FaCheckCircle, FaChevronLeft, FaChevronRight, FaUserFriends, FaClock,
+  FaYoutube, FaExternalLinkAlt, FaPlay
 } from 'react-icons/fa';
+import { resolveEventMedia } from '../../utils/youtube';
+import { isEffectiveUpcomingEvent, isPastEventDate } from '../../utils/eventClassification';
+
+const FALLBACK_MEDIA_IMAGE = `${process.env.PUBLIC_URL || ''}/images/sjsv.jpeg`;
 
 function isDeadlinePassed(deadline) {
-  if (!deadline) return false;
-  const todayStr = new Date().toISOString().slice(0, 10);
-  return String(deadline) < todayStr;
+  return isPastEventDate(deadline);
 }
 
 export default function EventsPage() {
@@ -111,8 +114,8 @@ export default function EventsPage() {
     }
   }
 
-  const upcomingEvents = events.filter((ev) => ev.category === 'event' || ev.registrationOpen);
-  const memoryPosts = events.filter((ev) => ev.category !== 'event');
+  const upcomingEvents = events.filter((ev) => isEffectiveUpcomingEvent(ev));
+  const memoryPosts = events.filter((ev) => !isEffectiveUpcomingEvent(ev));
   const displayedMemories = filterTab === 'events' ? [] : memoryPosts;
   const displayedEvents = filterTab === 'memories' ? [] : upcomingEvents;
 
@@ -184,35 +187,84 @@ export default function EventsPage() {
                   const deadlineExpired = isDeadlinePassed(ev.registrationDeadline);
                   const canRegister = ev.registrationOpen && !deadlineExpired;
                   const globalIdx = photoItems.findIndex((item) => item.id === ev.id);
+                  const { video: safeYt, displayImageUrl } = resolveEventMedia(ev);
 
                   return (
                     <Col xs={12} md={6} lg={4} key={ev.id}>
                       <div className="surface-card h-100 overflow-hidden d-flex flex-column">
-                        <div
-                          className="position-relative"
-                          style={{ height: 210, background: '#102035', cursor: 'pointer' }}
-                          onClick={() => globalIdx >= 0 && setLightboxIdx(globalIdx)}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if ((e.key === 'Enter' || e.key === ' ') && globalIdx >= 0) {
-                              e.preventDefault();
-                              setLightboxIdx(globalIdx);
-                            }
-                          }}
-                          aria-label={`View photo for ${ev.title}`}
-                        >
-                          <img
-                            src={ev.imageUrl}
-                            alt={ev.title}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                          />
-                          <div className="position-absolute top-0 start-0 m-2 d-flex gap-1 flex-wrap">
-                            <Badge bg={canRegister ? 'success' : 'secondary'}>
-                              {canRegister ? 'Team Registration Open' : deadlineExpired ? 'Deadline Passed' : 'Registration Closed'}
-                            </Badge>
+                        {safeYt ? (
+                          <a
+                            href={safeYt.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="position-relative d-block text-decoration-none"
+                            style={{ height: 210, background: '#102035' }}
+                            aria-label={`Watch ${ev.title} on YouTube`}
+                          >
+                            <img
+                              src={displayImageUrl || FALLBACK_MEDIA_IMAGE}
+                              alt={ev.title}
+                              onError={(e) => {
+                                if (e.currentTarget.src !== FALLBACK_MEDIA_IMAGE) {
+                                  e.currentTarget.src = FALLBACK_MEDIA_IMAGE;
+                                }
+                              }}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                            />
+                            <div className="video-play-overlay" aria-hidden="true">
+                              <span className="video-play-btn">
+                                <FaPlay size={18} style={{ marginLeft: 3 }} />
+                              </span>
+                            </div>
+                            <div className="position-absolute top-0 start-0 m-2 d-flex gap-1 flex-wrap">
+                              {ev.registrationOpen ? (
+                                <Badge bg={canRegister ? 'success' : 'secondary'}>
+                                  {canRegister ? 'Team Registration Open' : 'Registration Deadline Passed'}
+                                </Badge>
+                              ) : (
+                                <Badge bg="primary">Upcoming Event</Badge>
+                              )}
+                              <Badge bg="danger" className="d-inline-flex align-items-center gap-1">
+                                <FaYoutube size={11} /> YouTube Video
+                              </Badge>
+                            </div>
+                          </a>
+                        ) : (
+                          <div
+                            className="position-relative"
+                            style={{ height: 210, background: '#102035', cursor: 'pointer' }}
+                            onClick={() => globalIdx >= 0 && setLightboxIdx(globalIdx)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if ((e.key === 'Enter' || e.key === ' ') && globalIdx >= 0) {
+                                e.preventDefault();
+                                setLightboxIdx(globalIdx);
+                              }
+                            }}
+                            aria-label={`View photo for ${ev.title}`}
+                          >
+                            <img
+                              src={displayImageUrl || FALLBACK_MEDIA_IMAGE}
+                              alt={ev.title}
+                              onError={(e) => {
+                                if (e.currentTarget.src !== FALLBACK_MEDIA_IMAGE) {
+                                  e.currentTarget.src = FALLBACK_MEDIA_IMAGE;
+                                }
+                              }}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                            />
+                            <div className="position-absolute top-0 start-0 m-2 d-flex gap-1 flex-wrap">
+                              {ev.registrationOpen ? (
+                                <Badge bg={canRegister ? 'success' : 'secondary'}>
+                                  {canRegister ? 'Team Registration Open' : 'Registration Deadline Passed'}
+                                </Badge>
+                              ) : (
+                                <Badge bg="primary">Upcoming Event</Badge>
+                              )}
+                            </div>
                           </div>
-                        </div>
+                        )}
 
                         <div className="p-3 p-sm-4 d-flex flex-column flex-grow-1">
                           <h3 className="h6 fw-bold mb-2" style={{ color: 'var(--brand-navy)', fontSize: '1.05rem' }}>
@@ -240,27 +292,31 @@ export default function EventsPage() {
                             </p>
                           )}
 
-                          <div className="d-flex flex-wrap gap-2 mb-3 small">
-                            <span className="badge rounded-pill px-2 py-1" style={{ background: 'var(--brand-ivory)', color: 'var(--brand-navy)', border: '1px solid var(--border-stone)' }}>
-                              <FaUserFriends className="me-1" aria-hidden="true" /> Max {ev.maxTeamSize || 5} / team
-                            </span>
-                            <span className="badge rounded-pill px-2 py-1" style={{ background: '#E7EEF6', color: 'var(--brand-navy)' }}>
-                              <FaUsers className="me-1" aria-hidden="true" /> {ev.teamCount || 0} team{(ev.teamCount || 0) === 1 ? '' : 's'} joined
-                            </span>
-                            {ev.registrationDeadline && (
-                              <span className="badge rounded-pill px-2 py-1" style={{ background: 'var(--brand-gold-soft)', color: 'var(--brand-navy)' }}>
-                                <FaClock className="me-1" aria-hidden="true" /> Due {formatDate(ev.registrationDeadline, ev.registrationDeadline)}
-                              </span>
-                            )}
-                          </div>
+                          {ev.registrationOpen && (
+                            <>
+                              <div className="d-flex flex-wrap gap-2 mb-3 small">
+                                <span className="badge rounded-pill px-2 py-1" style={{ background: 'var(--brand-ivory)', color: 'var(--brand-navy)', border: '1px solid var(--border-stone)' }}>
+                                  <FaUserFriends className="me-1" aria-hidden="true" /> Max {ev.maxTeamSize || 5} / team
+                                </span>
+                                <span className="badge rounded-pill px-2 py-1" style={{ background: '#E7EEF6', color: 'var(--brand-navy)' }}>
+                                  <FaUsers className="me-1" aria-hidden="true" /> {ev.teamCount || 0} team{(ev.teamCount || 0) === 1 ? '' : 's'} joined
+                                </span>
+                                {ev.registrationDeadline && (
+                                  <span className="badge rounded-pill px-2 py-1" style={{ background: 'var(--brand-gold-soft)', color: 'var(--brand-navy)' }}>
+                                    <FaClock className="me-1" aria-hidden="true" /> Due {formatDate(ev.registrationDeadline, ev.registrationDeadline)}
+                                  </span>
+                                )}
+                              </div>
 
-                          <Button
-                            className={canRegister ? 'btn-heritage-maroon w-100 mt-auto' : 'btn-outline-secondary w-100 mt-auto'}
-                            disabled={!canRegister}
-                            onClick={() => openRegisterModal(ev)}
-                          >
-                            {canRegister ? 'Register Team' : 'Registration Unavailable'}
-                          </Button>
+                              <Button
+                                className={canRegister ? 'btn-heritage-maroon w-100 mt-auto' : 'btn-outline-secondary w-100 mt-auto'}
+                                disabled={!canRegister}
+                                onClick={() => openRegisterModal(ev)}
+                              >
+                                {canRegister ? 'Register Team' : 'Registration Deadline Passed'}
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </Col>
@@ -286,30 +342,32 @@ export default function EventsPage() {
               <Row className="g-3 g-md-4">
                 {displayedMemories.map((ev) => {
                   const globalIdx = photoItems.findIndex((item) => item.id === ev.id);
-                  return (
-                    <Col xs={12} sm={6} lg={4} key={ev.id}>
-                      <div
-                        className="surface-card h-100 overflow-hidden d-flex flex-column"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => globalIdx >= 0 && setLightboxIdx(globalIdx)}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if ((e.key === 'Enter' || e.key === ' ') && globalIdx >= 0) {
-                            e.preventDefault();
-                            setLightboxIdx(globalIdx);
-                          }
-                        }}
-                      >
-                        <div className="position-relative" style={{ height: 220, background: '#102035' }}>
-                          <img
-                            src={ev.imageUrl}
-                            alt={ev.title}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                          />
+                  const { video: safeYt, displayImageUrl } = resolveEventMedia(ev);
+
+                  const cardInner = (
+                    <>
+                      <div className="position-relative" style={{ height: 220, background: '#102035' }}>
+                        <img
+                          src={displayImageUrl || FALLBACK_MEDIA_IMAGE}
+                          alt={ev.title}
+                          onError={(e) => {
+                            if (e.currentTarget.src !== FALLBACK_MEDIA_IMAGE) {
+                              e.currentTarget.src = FALLBACK_MEDIA_IMAGE;
+                            }
+                          }}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                        {safeYt && (
+                          <div className="video-play-overlay" aria-hidden="true">
+                            <span className="video-play-btn">
+                              <FaPlay size={18} style={{ marginLeft: 3 }} />
+                            </span>
+                          </div>
+                        )}
+                        <div className="position-absolute top-0 start-0 m-2 d-flex gap-1 flex-wrap">
                           {ev.isFeatured && (
                             <span
-                              className="position-absolute top-0 start-0 m-2 px-2 py-1 rounded-pill fw-semibold"
+                              className="px-2 py-1 rounded-pill fw-semibold"
                               style={{
                                 fontSize: '0.72rem',
                                 background: 'rgba(16, 32, 53, 0.88)',
@@ -320,32 +378,81 @@ export default function EventsPage() {
                               Spotlight Memory
                             </span>
                           )}
-                        </div>
-                        <div className="p-3 p-sm-4 d-flex flex-column flex-grow-1">
-                          <h3 className="h6 fw-bold mb-2" style={{ color: 'var(--brand-navy)' }}>
-                            {ev.title}
-                          </h3>
-                          <div className="d-flex flex-wrap gap-2 small mb-2" style={{ color: 'var(--text-muted)' }}>
-                            {ev.eventDate && (
-                              <span className="d-inline-flex align-items-center gap-1">
-                                <FaCalendarAlt size={11} aria-hidden="true" />
-                                {formatDate(ev.eventDate, ev.eventDate)}
-                              </span>
-                            )}
-                            {ev.location && (
-                              <span className="d-inline-flex align-items-center gap-1">
-                                <FaMapMarkerAlt size={11} aria-hidden="true" />
-                                {ev.location}
-                              </span>
-                            )}
-                          </div>
-                          {ev.description && (
-                            <p className="small mb-0 flex-grow-1" style={{ color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-                              {ev.description}
-                            </p>
+                          {safeYt && (
+                            <span
+                              className="px-2 py-1 rounded-pill fw-semibold d-inline-flex align-items-center gap-1"
+                              style={{
+                                fontSize: '0.72rem',
+                                background: 'rgba(196, 22, 28, 0.92)',
+                                color: '#FFFFFF',
+                              }}
+                            >
+                              <FaYoutube size={12} aria-hidden="true" /> Video Memory
+                            </span>
                           )}
                         </div>
                       </div>
+                      <div className="p-3 p-sm-4 d-flex flex-column flex-grow-1">
+                        <h3 className="h6 fw-bold mb-2" style={{ color: 'var(--brand-navy)' }}>
+                          {ev.title}
+                        </h3>
+                        <div className="d-flex flex-wrap gap-2 small mb-2" style={{ color: 'var(--text-muted)' }}>
+                          {ev.eventDate && (
+                            <span className="d-inline-flex align-items-center gap-1">
+                              <FaCalendarAlt size={11} aria-hidden="true" />
+                              {formatDate(ev.eventDate, ev.eventDate)}
+                            </span>
+                          )}
+                          {ev.location && (
+                            <span className="d-inline-flex align-items-center gap-1">
+                              <FaMapMarkerAlt size={11} aria-hidden="true" />
+                              {ev.location}
+                            </span>
+                          )}
+                        </div>
+                        {ev.description && (
+                          <p className="small mb-2 flex-grow-1" style={{ color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                            {ev.description}
+                          </p>
+                        )}
+                        {safeYt && (
+                          <div className="small fw-semibold mt-auto pt-2 d-inline-flex align-items-center gap-1" style={{ color: '#B42318' }}>
+                            <FaYoutube size={14} aria-hidden="true" /> Watch on YouTube <FaExternalLinkAlt size={10} aria-hidden="true" />
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  );
+
+                  return (
+                    <Col xs={12} sm={6} lg={4} key={ev.id}>
+                      {safeYt ? (
+                        <a
+                          href={safeYt.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="surface-card h-100 overflow-hidden d-flex flex-column text-decoration-none"
+                          aria-label={`Watch ${ev.title} on YouTube`}
+                        >
+                          {cardInner}
+                        </a>
+                      ) : (
+                        <div
+                          className="surface-card h-100 overflow-hidden d-flex flex-column"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => globalIdx >= 0 && setLightboxIdx(globalIdx)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if ((e.key === 'Enter' || e.key === ' ') && globalIdx >= 0) {
+                              e.preventDefault();
+                              setLightboxIdx(globalIdx);
+                            }
+                          }}
+                        >
+                          {cardInner}
+                        </div>
+                      )}
                     </Col>
                   );
                 })}

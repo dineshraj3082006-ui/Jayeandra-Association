@@ -183,7 +183,7 @@ export default function LoginPage() {
             Admin Portal
           </h2>
           <p className="fw-semibold mb-1" style={{ fontSize: '0.96rem', color: 'var(--brand-maroon)' }}>
-            Jayeandra Association
+            Jayeandra Alumni Association
           </p>
           <p className="text-muted small">Sri Jayeandra Saraswathy Vidyaalayaa, Villupuram</p>
         </div>

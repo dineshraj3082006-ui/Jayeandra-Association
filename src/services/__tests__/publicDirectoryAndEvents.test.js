@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import MembersPage from '../../pages/public/MembersPage';
 import EventsPage from '../../pages/public/EventsPage';
+import EventShowcase from '../../components/EventShowcase';
 import { useAuth } from '../../contexts/AuthContext';
 import { subscribeToDirectoryMembers } from '../memberService';
 import { fetchPublicEvents, registerEventTeam } from '../communityService';
@@ -139,5 +140,69 @@ describe('Public Alumni Directory & Events/Team Registration Pages', () => {
         captainName: 'Praveen Kumar',
       })
     );
+  });
+
+  test('redirects directly to YouTube when clicking a video alumni memory on EventsPage and EventShowcase', async () => {
+    const ytMemory = {
+      id: 'mem-vid-1',
+      title: '2026 Alumni Reunion Video Highlights',
+      description: 'Watch the alumni meet cultural highlights.',
+      eventDate: '2026-08-15',
+      location: 'School Auditorium',
+      imageUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      category: 'memory',
+      isFeatured: true,
+    };
+
+    fetchPublicEvents.mockResolvedValue([ytMemory]);
+
+    render(
+      <MemoryRouter>
+        <EventsPage />
+      </MemoryRouter>
+    );
+
+    const watchLink = await screen.findByRole('link', { name: /Watch 2026 Alumni Reunion Video Highlights on YouTube/i });
+    expect(watchLink).toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(watchLink).toHaveAttribute('target', '_blank');
+    expect(watchLink).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText('Video Memory')).toBeInTheDocument();
+    expect(screen.getByText(/Watch on YouTube/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Register Team/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Registration Unavailable/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/teams joined/i)).not.toBeInTheDocument();
+
+    render(<EventShowcase events={[ytMemory]} loading={false} />);
+    const spotlightLinks = screen.getAllByRole('link', { name: /Watch 2026 Alumni Reunion Video Highlights on YouTube/i });
+    expect(spotlightLinks.length).toBeGreaterThanOrEqual(2);
+    expect(spotlightLinks[1]).toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  });
+
+  test('automatically classifies past-dated items (e.g., 2022-07-02) as Memories instead of Upcoming Events', async () => {
+    fetchPublicEvents.mockResolvedValue([
+      {
+        id: 'past-2022',
+        title: 'Alumini Meet (2022)',
+        eventDate: '2022-07-02',
+        location: 'Jayeandra School',
+        imageUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+        videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        category: 'event',
+        registrationOpen: false,
+      },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <EventsPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Alumini Meet (2022)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Events (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Memories (1)' })).toBeInTheDocument();
+    expect(screen.getByText('Video Memory')).toBeInTheDocument();
+    expect(screen.queryByText('Upcoming Event')).not.toBeInTheDocument();
   });
 });
